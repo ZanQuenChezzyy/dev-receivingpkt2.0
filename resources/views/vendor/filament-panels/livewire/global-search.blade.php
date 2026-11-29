@@ -78,6 +78,8 @@
                     type="search"
                     wire:key="global-search.field.input"
                     x-bind:id="$id('input')"
+                    x-on:focus="$dispatch('open-global-search-results')"
+                    x-on:keydown.escape.prevent.stop="$dispatch('close-global-search-results'); $el.blur()"
                     x-on:keydown.down.prevent.stop="$dispatch('focus-first-global-search-result')"
                     wire:model.live.debounce.{{ $debounce }}="search"
                     x-mousetrap.global.{{ collect($keyBindings)->map(fn (string $keyBinding): string => str_replace('+', '-', $keyBinding))->implode('.') }}="document.getElementById($id('input'))?.focus()"
@@ -139,8 +141,11 @@
                     },
                 }"
                 x-init="$nextTick(() => open())"
-                x-on:click.away="close()"
+                x-cloak
+                x-on:click.away="if (! $event.target.closest('.fi-global-search-field')) { close(); }"
                 x-on:keydown.escape.window="close()"
+                x-on:close-global-search-results.window="close()"
+                x-on:livewire:navigated.window="close()"
                 x-on:open-global-search-results.window="$nextTick(() => open())"
                 x-show="isOpen"
                 x-transition:enter-start="fi-transition-enter-start"
@@ -173,7 +178,12 @@
                         </div>
                         <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-medium text-slate-400 dark:text-slate-400 shrink-0">
                             <span>Arahkan kursor ke kategori</span>
-                            <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.08] font-mono text-[9px] text-slate-500 dark:text-slate-300">ESC</span>
+                            <button
+                                type="button"
+                                x-on:click="close()"
+                                title="Tutup pencarian (Esc)"
+                                class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.08] dark:hover:bg-white/[0.15] font-mono text-[9px] text-slate-500 dark:text-slate-300 transition-colors cursor-pointer"
+                            >ESC</button>
                         </span>
                     </div>
 
@@ -304,6 +314,7 @@
                                                             href="{{ $result->url }}"
                                                             target="_blank"
                                                             rel="noopener"
+                                                            x-on:click="close()"
                                                             title="Buka di tab baru"
                                                             aria-label="Buka di tab baru"
                                                             class="pkt-gs-newtab-btn"
