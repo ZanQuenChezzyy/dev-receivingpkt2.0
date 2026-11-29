@@ -42,6 +42,7 @@ class InvoicingOverviewWidget extends Widget implements HasSchemas
                     ->prefixIcon('heroicon-m-calendar-days')
                     ->native(false)
                     ->selectablePlaceholder(false)
+                    ->wrapOptionLabels(false)
                     ->live(),
             ]);
     }
@@ -66,7 +67,7 @@ class InvoicingOverviewWidget extends Widget implements HasSchemas
     {
         $options = [];
         $current = now()->startOfMonth();
-        $options[$current->format('Y-m')] = $this->formatMonthYear($current).' (Bulan Ini)';
+        $options[$current->format('Y-m')] = $this->formatMonthYear($current);
 
         for ($i = 1; $i <= 11; $i++) {
             $prev = (clone $current)->subMonths($i);

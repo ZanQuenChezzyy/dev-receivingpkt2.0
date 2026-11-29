@@ -53,11 +53,11 @@
             </div>
 
             {{-- Filter Periode (Native Filament Select Component) --}}
-            <div class="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+            <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
                 <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
                     Periode
                 </span>
-                <div class="flex-1 sm:flex-none sm:w-[230px]">
+                <div class="pkt-compact-period-select flex-1 sm:flex-none sm:w-[196px]">
                     {{ $this->periodForm }}
                 </div>
             </div>

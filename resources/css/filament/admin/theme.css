@@ -8126,6 +8126,40 @@ html.pkt-curtain-lock body {
     box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.22);
 }
 
+/* Compact Filament Select for Bento Card Period Filters */
+.pkt-compact-period-select .fi-select-input div[x-ref="select"],
+.pkt-compact-period-select .fi-select-input-btn {
+    min-height: 2rem !important;
+}
+
+.pkt-compact-period-select .fi-select-input-btn {
+    padding-top: 0.3rem !important;
+    padding-bottom: 0.3rem !important;
+    padding-left: 0.65rem !important;
+    padding-right: 1.9rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.15rem !important;
+    font-weight: 600 !important;
+    white-space: nowrap !important;
+}
+
+.pkt-compact-period-select .fi-input-wrp-prefix {
+    padding-left: 0.65rem !important;
+    padding-right: 0.55rem !important;
+}
+
+.pkt-compact-period-select .fi-input-wrp-prefix > .fi-icon {
+    width: 0.95rem !important;
+    height: 0.95rem !important;
+}
+
+.pkt-compact-period-select .fi-select-input-option {
+    font-size: 0.75rem !important;
+    line-height: 1.15rem !important;
+    padding-top: 0.45rem !important;
+    padding-bottom: 0.45rem !important;
+}
+
 .dark .pkt-bento-shortcut:hover {
     box-shadow: 0 12px 26px -14px rgba(0, 0, 0, 0.55);
 }
