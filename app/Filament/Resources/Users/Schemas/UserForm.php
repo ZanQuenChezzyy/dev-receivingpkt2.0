@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users\Schemas;
 
 use App\Models\User;
 use App\Services\BadgeMilestoneService;
+use App\Support\ProfileRewardCatalog;
 use App\Support\UserProfileFormSupport;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
@@ -151,6 +152,31 @@ class UserForm
                                             ->minLength(3)
                                             ->maxLength(255)
                                             ->unique(ignoreRecord: true)
+                                            ->live(onBlur: true),
+                                    ]),
+
+                                Grid::make(['default' => 1, 'md' => 2])
+                                    ->extraAttributes(['class' => 'gap-5 pt-5 border-t border-black/[0.06] dark:border-white/[0.08]'])
+                                    ->schema([
+                                        Select::make('cover_preset')
+                                            ->label('Preset Cover Profil')
+                                            ->helperText('Dipakai otomatis saat Foto Sampul unggahan kosong.')
+                                            ->prefixIcon('heroicon-o-photo')
+                                            ->native(false)
+                                            ->selectablePlaceholder(false)
+                                            ->default(ProfileRewardCatalog::COVER_DEFAULT)
+                                            ->options(fn (?User $record): array => ProfileRewardCatalog::coverSelectOptions(
+                                                $record,
+                                                unlockAllForEditor: (bool) Auth::user()?->hasRole('Developer')
+                                            ))
+                                            ->live(),
+
+                                        TextInput::make('profile_title')
+                                            ->label('Judul / Gelar Singkat')
+                                            ->placeholder('Contoh: Senior Receiving')
+                                            ->prefixIcon('heroicon-o-sparkles')
+                                            ->maxLength(60)
+                                            ->datalist(fn (?User $record): array => ProfileRewardCatalog::unlockedTitlePresets($record))
                                             ->live(onBlur: true),
                                     ]),
 

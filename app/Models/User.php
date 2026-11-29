@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'avatar_url', 'cover_photo_url', 'npk', 'is_active', 'left_rail_shortcuts', 'developer_badge_style', 'has_exclusive_badge', 'unlocked_exclusive_badges', 'badge_milestone_notified'])]
+#[Fillable(['name', 'email', 'password', 'avatar_url', 'cover_photo_url', 'cover_preset', 'profile_title', 'npk', 'is_active', 'left_rail_shortcuts', 'developer_badge_style', 'has_exclusive_badge', 'unlocked_exclusive_badges', 'badge_milestone_notified'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
@@ -387,5 +387,15 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function assignedPicMaterialAssignments(): HasMany
     {
         return $this->hasMany(PicMaterialAssignment::class, 'user_id');
+    }
+
+    public function receivedAppreciations(): HasMany
+    {
+        return $this->hasMany(UserAppreciation::class, 'to_user_id');
+    }
+
+    public function sentAppreciations(): HasMany
+    {
+        return $this->hasMany(UserAppreciation::class, 'from_user_id');
     }
 }

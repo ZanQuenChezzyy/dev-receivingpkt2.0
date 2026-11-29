@@ -43,8 +43,19 @@ class UserBadgeRenderer
             ? $overrideDeveloperStyle
             : static::resolveCachedDeveloperStyle($user);
 
+        $topChampion = null;
+        try {
+            $topChampion = app(UserProfileGamificationService::class)->isLastMonthTopContributor((int) $user->getKey());
+        } catch (\Throwable) {
+            $topChampion = null;
+        }
+
+        $championCrown = $topChampion !== null
+            ? '<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400/20 text-amber-500 dark:text-amber-300 shrink-0" title="'.e('Top Kontributor '.$topChampion['month_label']).'"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2L1.5 7l5.25 3.5L12 4l5.25 6.5L22.5 7 21 16H3z" /></svg></span>'
+            : '';
+
         if (User::isExclusiveBadgeStyle($developerStyle)) {
-            $pillHtml = static::renderAnimatedDeveloperPill($user, $avatarUrl, $onlineDot, $developerStyle);
+            $pillHtml = static::renderAnimatedDeveloperPill($user, $avatarUrl, $onlineDot, $developerStyle, $championCrown);
 
             return $clickable ? static::wrapWithProfileTrigger($user, $pillHtml) : $pillHtml;
         }
@@ -69,8 +80,11 @@ class UserBadgeRenderer
                     '.$onlineDot.'
                 </div>
                 <div class="flex flex-col text-left leading-none min-w-0 flex-1 overflow-hidden">
-                    <span class="text-xs font-semibold text-slate-900 dark:text-slate-100 tracking-tight block truncate" title="'.e($user->name).'">
-                        '.e($user->name).'
+                    <span class="inline-flex items-center gap-1 min-w-0">
+                        <span class="text-xs font-semibold text-slate-900 dark:text-slate-100 tracking-tight block truncate" title="'.e($user->name).'">
+                            '.e($user->name).'
+                        </span>
+                        '.$championCrown.'
                     </span>
                     '.$npkText.'
                 </div>
@@ -140,7 +154,7 @@ class UserBadgeRenderer
     /**
      * Merender kapsul user (Avatar + Nama + NPK) dengan efek animasi looping khusus Developer.
      */
-    protected static function renderAnimatedDeveloperPill(User $user, string $avatarUrl, string $onlineDot, string $style): string
+    protected static function renderAnimatedDeveloperPill(User $user, string $avatarUrl, string $onlineDot, string $style, string $championCrown = ''): string
     {
         $validStyle = User::isExclusiveBadgeStyle($style) ? $style : User::DEVELOPER_BADGE_ELECTRIC;
 
@@ -211,8 +225,11 @@ class UserBadgeRenderer
                         '.$onlineDot.'
                     </div>
                     <div class="flex flex-col text-left leading-none min-w-0 flex-1 overflow-hidden">
-                        <span class="pkt-user-pill-name truncate" title="'.e($user->name).'">
-                            '.e($user->name).'
+                        <span class="inline-flex items-center gap-1 min-w-0">
+                            <span class="pkt-user-pill-name truncate" title="'.e($user->name).'">
+                                '.e($user->name).'
+                            </span>
+                            '.$championCrown.'
                         </span>
                         '.$npkLine.'
                     </div>
@@ -255,6 +272,7 @@ class UserBadgeRenderer
     public static function flushCache(): void
     {
         static::$developerStyleCache = [];
+        UserProfileGamificationService::flushMemoryCache();
     }
 
     /**

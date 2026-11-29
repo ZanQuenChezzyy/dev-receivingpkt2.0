@@ -8,6 +8,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\UserBadgeRenderer;
 use App\Services\UserImpersonationService;
+use App\Support\ProfileRewardCatalog;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -16,6 +17,7 @@ use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
 
 class EditUser extends EditRecord
 {
@@ -80,6 +82,7 @@ class EditUser extends EditRecord
         /** @var User $user */
         $user = $this->record;
         $data['developer_badge_style'] = $user->resolvedDeveloperBadgeStyle();
+        $data['cover_preset'] = $user->cover_preset ?: ProfileRewardCatalog::COVER_DEFAULT;
 
         return $data;
     }
@@ -109,6 +112,25 @@ class EditUser extends EditRecord
             }
         } elseif (! $user->canUseBadgeStyle($chosen)) {
             $data['developer_badge_style'] = User::DEVELOPER_BADGE_NONE;
+        }
+
+        if (! DatabaseSchema::hasColumn('users', 'cover_preset')) {
+            unset($data['cover_preset']);
+        } elseif (! $isEditorDeveloper) {
+            $chosenCover = (string) ($data['cover_preset'] ?? ProfileRewardCatalog::COVER_DEFAULT);
+            if (! ProfileRewardCatalog::canUseCoverPreset($user, $chosenCover)) {
+                $data['cover_preset'] = $user->cover_preset ?: ProfileRewardCatalog::COVER_DEFAULT;
+            }
+        }
+
+        if (! DatabaseSchema::hasColumn('users', 'profile_title')) {
+            unset($data['profile_title']);
+        } elseif (array_key_exists('profile_title', $data)) {
+            $data['profile_title'] = ProfileRewardCatalog::sanitizeProfileTitle(
+                $user,
+                is_string($data['profile_title']) ? $data['profile_title'] : null,
+                allowAnyForEditor: $isEditorDeveloper,
+            );
         }
 
         return $data;

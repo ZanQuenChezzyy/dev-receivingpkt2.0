@@ -3,7 +3,10 @@
 namespace App\Filament\Pages;
 
 use App\Models\User;
+use App\Services\BadgeMilestoneService;
 use App\Services\UserActivityLogService;
+use App\Services\UserProfileGamificationService;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Enums\Width;
@@ -66,6 +69,40 @@ class MemberProfile extends Page
         $this->limit += 25;
     }
 
+    public function appreciateMember(): void
+    {
+        /** @var ?User $viewer */
+        $viewer = filament()->auth()->user();
+        if (! $viewer instanceof User) {
+            return;
+        }
+
+        $target = $this->profileUser;
+        $result = app(UserProfileGamificationService::class)->giveAppreciation($viewer, $target);
+
+        if ($result['ok']) {
+            Notification::make()
+                ->title('Apresiasi terkirim')
+                ->body("Terima kasih! Apresiasi Anda untuk {$target->name} telah dicatat.")
+                ->success()
+                ->send();
+
+            return;
+        }
+
+        $message = match ($result['reason']) {
+            'self_appreciation' => 'Anda tidak dapat memberikan apresiasi ke profil sendiri.',
+            'already_today' => "Anda sudah memberikan apresiasi untuk {$target->name} hari ini.",
+            default => 'Apresiasi belum dapat diproses saat ini.',
+        };
+
+        Notification::make()
+            ->title('Info Apresiasi')
+            ->body($message)
+            ->warning()
+            ->send();
+    }
+
     public function getProfileUserProperty(): User
     {
         return User::query()->with('roles')->findOrFail($this->profileUserId);
@@ -77,6 +114,46 @@ class MemberProfile extends Page
     public function getSummaryCountsProperty(): array
     {
         return app(UserActivityLogService::class)->getSummaryCounts($this->profileUser);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getBadgeProgressProperty(): array
+    {
+        return app(BadgeMilestoneService::class)->getProgress($this->profileUser);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getMonthlyStandingProperty(): array
+    {
+        return app(UserProfileGamificationService::class)->getUserMonthlyStanding($this->profileUser);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getActivityHeatmapProperty(): array
+    {
+        return app(UserProfileGamificationService::class)->getActivityHeatmap($this->profileUser, 90);
+    }
+
+    /**
+     * @return array{
+     *     total: int,
+     *     has_appreciated_today: bool,
+     *     can_appreciate: bool,
+     *     recent_senders: list<array{id: int, name: string, date_label: string}>
+     * }
+     */
+    public function getAppreciationSummaryProperty(): array
+    {
+        /** @var ?User $viewer */
+        $viewer = filament()->auth()->user();
+
+        return app(UserProfileGamificationService::class)->getAppreciationSummary($this->profileUser, $viewer);
     }
 
     /**

@@ -47,6 +47,11 @@ class UserProfileFormSupport
 
         $avatarUrl = static::resolvePreviewAvatarUrl($get('avatar_url'), $user, $displayName);
         $coverUrl = static::resolvePreviewCoverUrl($get('cover_photo_url'), $user);
+        $selectedCoverPreset = (string) ($get('cover_preset') ?? $user->cover_preset ?? ProfileRewardCatalog::COVER_DEFAULT);
+        if (! $allowAnyStylePreview && ! ProfileRewardCatalog::canUseCoverPreset($user, $selectedCoverPreset)) {
+            $selectedCoverPreset = (string) ($user->cover_preset ?? ProfileRewardCatalog::COVER_DEFAULT);
+        }
+        $displayProfileTitle = trim((string) ($get('profile_title') ?? $user->profile_title ?? ''));
 
         $avatarHtml = DeveloperBadgeRenderer::renderAvatar(
             avatarUrl: $avatarUrl,
@@ -69,12 +74,10 @@ class UserProfileFormSupport
             ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Aktif</span>'
             : '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/12 text-rose-600 dark:text-rose-400 border border-rose-500/25"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Nonaktif</span>';
 
-        $coverHtml = $coverUrl
-            ? '<img src="'.e($coverUrl).'" alt="Foto Sampul" class="w-full h-full object-cover" />'
-                .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent"></div>'
-            : '<div class="w-full h-full bg-gradient-to-r from-[#0054A6] via-[#0B67C2] to-[#F47920]"></div>'
-                .'<div class="absolute inset-0 opacity-20" style="background-image: radial-gradient(circle at 20% 50%, #ffffff 1px, transparent 1px), radial-gradient(circle at 80% 30%, #ffffff 1px, transparent 1px); background-size: 22px 22px;"></div>'
-                .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent"></div>';
+        $coverHtml = ProfileRewardCatalog::renderCoverHtml($coverUrl, $selectedCoverPreset, 'Foto Sampul');
+        $profileTitleHtml = $displayProfileTitle !== ''
+            ? '<div class="text-xs font-semibold text-[#0054A6] dark:text-[#93C5FD]">'.e($displayProfileTitle).'</div>'
+            : '';
 
         return new HtmlString(
             '<div class="w-full flex flex-col">'
@@ -95,6 +98,7 @@ class UserProfileFormSupport
             .'<h2 class="text-lg sm:text-xl font-bold text-[#10141A] dark:text-white tracking-tight leading-tight">'.e($displayName).'</h2>'
             .$roleBadgeHtml
             .'</div>'
+            .$profileTitleHtml
             .'<div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">'
             .'<span class="font-mono font-semibold text-slate-700 dark:text-slate-300">NPK '.e($displayNpk).'</span>'
             .'<span class="text-slate-300 dark:text-slate-600">&bull;</span>'

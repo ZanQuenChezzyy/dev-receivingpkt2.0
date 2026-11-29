@@ -5,11 +5,13 @@ namespace App\Filament\Pages;
 use App\Models\User;
 use App\Services\BadgeMilestoneService;
 use App\Services\UserBadgeRenderer;
+use App\Support\ProfileRewardCatalog;
 use App\Support\UserProfileFormSupport;
 use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -23,6 +25,7 @@ use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Password;
 
@@ -229,6 +232,60 @@ class EditProfile extends BaseEditProfile
                                             ->live(onBlur: true),
                                     ]),
 
+                                Grid::make(['default' => 1, 'md' => 2])
+                                    ->extraAttributes(['class' => 'gap-5 pt-5 border-t border-black/[0.06] dark:border-white/[0.08]'])
+                                    ->schema([
+                                        Select::make('cover_preset')
+                                            ->label('Preset Cover Profil Eksklusif')
+                                            ->helperText('Dipakai otomatis saat Foto Sampul unggahan kosong. Preset tambahan terbuka sesuai pencapaian aktivitas atau Top Kontributor Bulanan.')
+                                            ->prefixIcon('heroicon-o-photo')
+                                            ->native(false)
+                                            ->selectablePlaceholder(false)
+                                            ->default(ProfileRewardCatalog::COVER_DEFAULT)
+                                            ->options(function (): array {
+                                                /** @var ?User $user */
+                                                $user = filament()->auth()->user();
+
+                                                return ProfileRewardCatalog::coverSelectOptions($user);
+                                            })
+                                            ->disableOptionWhen(function (string $value): bool {
+                                                /** @var ?User $user */
+                                                $user = filament()->auth()->user();
+
+                                                return ! ProfileRewardCatalog::canUseCoverPreset($user, $value);
+                                            })
+                                            ->in(function (): array {
+                                                /** @var ?User $user */
+                                                $user = filament()->auth()->user();
+
+                                                return ProfileRewardCatalog::allowedCoverPresetKeys($user);
+                                            })
+                                            ->live(),
+
+                                        TextInput::make('profile_title')
+                                            ->label('Judul / Gelar Singkat')
+                                            ->placeholder('Contoh: Senior Receiving atau motto kerja singkat')
+                                            ->prefixIcon('heroicon-o-sparkles')
+                                            ->maxLength(60)
+                                            ->datalist(function (): array {
+                                                /** @var ?User $user */
+                                                $user = filament()->auth()->user();
+
+                                                return ProfileRewardCatalog::unlockedTitlePresets($user);
+                                            })
+                                            ->helperText(function (): string {
+                                                /** @var ?User $user */
+                                                $user = filament()->auth()->user();
+
+                                                if (ProfileRewardCatalog::canUseCustomTitle($user)) {
+                                                    return 'Tampil di bawah nama pada halaman Profil. Anda bebas menulis judul/motto singkat sendiri atau memilih saran preset.';
+                                                }
+
+                                                return 'Pilih dari daftar saran preset. Teks kustom bebas terbuka mulai 1.000 Aktivitas atau sebagai Top Kontributor Bulanan.';
+                                            })
+                                            ->live(onBlur: true),
+                                    ]),
+
                                 TextEntry::make('password_section_header')
                                     ->hiddenLabel()
                                     ->state(new HtmlString(
@@ -355,6 +412,7 @@ class EditProfile extends BaseEditProfile
         $user = $this->getUser();
         if ($user) {
             $data['developer_badge_style'] = $user->resolvedDeveloperBadgeStyle();
+            $data['cover_preset'] = $user->cover_preset ?: ProfileRewardCatalog::COVER_DEFAULT;
         }
 
         return $data;
@@ -372,6 +430,26 @@ class EditProfile extends BaseEditProfile
             $chosen = (string) ($data['developer_badge_style'] ?? User::DEVELOPER_BADGE_NONE);
             if (! $user->canUseBadgeStyle($chosen)) {
                 $data['developer_badge_style'] = User::DEVELOPER_BADGE_NONE;
+            }
+
+            if (DatabaseSchema::hasColumn('users', 'cover_preset')) {
+                $chosenCover = (string) ($data['cover_preset'] ?? ProfileRewardCatalog::COVER_DEFAULT);
+                if (! ProfileRewardCatalog::canUseCoverPreset($user, $chosenCover)) {
+                    $data['cover_preset'] = $user->cover_preset ?: ProfileRewardCatalog::COVER_DEFAULT;
+                }
+            } else {
+                unset($data['cover_preset']);
+            }
+
+            if (DatabaseSchema::hasColumn('users', 'profile_title')) {
+                if (array_key_exists('profile_title', $data)) {
+                    $data['profile_title'] = ProfileRewardCatalog::sanitizeProfileTitle(
+                        $user,
+                        is_string($data['profile_title']) ? $data['profile_title'] : null,
+                    );
+                }
+            } else {
+                unset($data['profile_title']);
             }
         }
 
