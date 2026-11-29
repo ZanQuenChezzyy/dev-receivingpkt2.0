@@ -2123,8 +2123,52 @@ body.has-filament-modal-open .fi-section {
 /* =========================================================
    10. BADGES (Apple Status Pills)
    ========================================================= */
-.fi-badge:not(.fi-sidebar-item-badge-ctn *) {
+.fi-badge:not(.fi-sidebar-item-badge-ctn *):not(.fi-icon-btn-badge-ctn *) {
     @apply !rounded-full !px-3 !py-1 !text-xs !font-semibold !backdrop-blur-md !border-0 !shadow-none tracking-tight;
+}
+
+/* Compact Circular Notification Counter Badge on Icon Buttons (Bell, etc.) */
+.fi-icon-btn > .fi-icon-btn-badge-ctn {
+    top: -3px !important;
+    inset-inline-start: auto !important;
+    inset-inline-end: -3px !important;
+    transform: none !important;
+    background: transparent !important;
+    border-radius: 9999px !important;
+    padding: 0 !important;
+    pointer-events: none !important;
+    z-index: 5 !important;
+}
+
+.fi-icon-btn > .fi-icon-btn-badge-ctn .fi-badge {
+    min-width: 1.15rem !important;
+    height: 1.15rem !important;
+    padding: 0 0.3rem !important;
+    border-radius: 9999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    font-size: 0.625rem !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    font-variant-numeric: tabular-nums !important;
+    background: #F47920 !important;
+    color: #FFFFFF !important;
+    border: 2px solid #FFFFFF !important;
+    box-shadow: 0 2px 6px rgba(244, 121, 32, 0.45) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+.fi-icon-btn > .fi-icon-btn-badge-ctn .fi-badge * {
+    color: #FFFFFF !important;
+    line-height: 1 !important;
+}
+
+.dark .fi-icon-btn > .fi-icon-btn-badge-ctn .fi-badge {
+    border-color: #151B24 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55) !important;
 }
 
 /* =========================================================
