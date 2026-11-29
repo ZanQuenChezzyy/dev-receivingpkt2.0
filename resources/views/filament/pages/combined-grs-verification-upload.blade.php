@@ -1,138 +1,197 @@
 @php
     $config = $this->getPageConfig();
+    $uploaderName = auth()->user()?->name;
 @endphp
 
 <x-filament-panels::page>
     <style>
         .combined-dropzone {
-            border-color: #cbd5e1;
-            background-color: #f8fafc;
+            border-color: rgba(15, 23, 42, 0.14);
+            background-color: rgba(248, 250, 252, 0.85);
         }
         .combined-dropzone:hover {
-            border-color: #94a3b8;
-            background-color: #f1f5f9;
+            border-color: rgba(244, 121, 32, 0.55);
+            background-color: rgba(244, 121, 32, 0.04);
         }
         html.dark .combined-dropzone,
         .dark .combined-dropzone {
-            border-color: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.12);
             background-color: rgba(255, 255, 255, 0.025);
         }
         html.dark .combined-dropzone:hover,
         .dark .combined-dropzone:hover {
-            border-color: rgba(255, 255, 255, 0.25);
-            background-color: rgba(255, 255, 255, 0.05);
+            border-color: rgba(244, 121, 32, 0.6);
+            background-color: rgba(244, 121, 32, 0.07);
         }
         .combined-dropzone.is-dragging {
-            border-color: #0ea5e9 !important;
-            background-color: rgba(14, 165, 233, 0.08) !important;
+            border-color: #F47920 !important;
+            background-color: rgba(244, 121, 32, 0.09) !important;
         }
         html.dark .combined-dropzone.is-dragging,
         .dark .combined-dropzone.is-dragging {
-            border-color: #38bdf8 !important;
-            background-color: rgba(56, 189, 248, 0.14) !important;
+            border-color: #fb923c !important;
+            background-color: rgba(244, 121, 32, 0.15) !important;
         }
     </style>
 
     <div
-        class="space-y-5"
+        class="space-y-4"
         x-data="combinedGrsVerificationUpload(@js($config))"
         x-init="init()"
     >
-        {{-- Baris Pengaturan Sesi --}}
-        <div class="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900/70 p-4 sm:p-5 shadow-xs">
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                <div class="md:col-span-4 space-y-1.5">
-                    <label for="combined-tx-date" class="block text-xs font-semibold text-gray-700 dark:text-gray-200">
-                        Tanggal Transaksi GRS / RDTV
-                    </label>
+        {{-- Bento Card Utama: Pengaturan Sesi & Dropzone --}}
+        <div class="pkt-bento-card relative rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs overflow-hidden p-4 sm:p-5 space-y-4">
+            {{-- Ambient Glow & PKT Watermark --}}
+            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.07),transparent_46%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.08),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.18),transparent_50%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.14),transparent_48%)]"></div>
+            <div class="pointer-events-none absolute -top-10 -right-10 w-44 h-44 select-none overflow-hidden">
+                <img
+                    src="{{ asset('images/pattern/pkt-pattern-dark.png') }}"
+                    alt=""
+                    class="w-full h-full object-contain dark:hidden opacity-[0.06]"
+                />
+                <img
+                    src="{{ asset('images/pattern/pkt-pattern-white.png') }}"
+                    alt=""
+                    class="w-full h-full object-contain hidden dark:block opacity-[0.05]"
+                />
+            </div>
+
+            {{-- Header Bar Bento --}}
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-col min-w-0 gap-0.5">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                            Penerimaan Jasa / Invoice
+                        </span>
+                        @if ($uploaderName)
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-white/[0.07] text-slate-600 dark:text-slate-300">
+                                <x-heroicon-m-user class="w-3 h-3 text-[#F47920]" />
+                                <span>PIC Pengunggah: {{ $uploaderName }}</span>
+                            </span>
+                        @endif
+                    </div>
+                    <h3 class="text-base sm:text-lg font-extrabold tracking-tight text-[#10141A] dark:text-white leading-snug">
+                        Pengaturan Sesi &amp; Unggah Dokumen
+                    </h3>
+                </div>
+
+                {{-- Status Konfigurasi Email Pill --}}
+                <div class="shrink-0">
+                    <template x-if="config.emailTestModeEnabled">
+                        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-amber-500/12 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                            <span>Mode Uji Coba:</span>
+                            <span class="font-mono font-bold truncate max-w-[200px]" x-text="config.emailTestModeEmail || '(belum diatur)'"></span>
+                        </div>
+                    </template>
+                    <template x-if="!config.emailTestModeEnabled">
+                        <div
+                            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-semibold border"
+                            :class="config.emailAutoSendEnabled
+                                ? 'bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                : 'bg-slate-500/10 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border-black/[0.06] dark:border-white/[0.08]'"
+                        >
+                            <span
+                                class="w-1.5 h-1.5 rounded-full shrink-0"
+                                :class="config.emailAutoSendEnabled ? 'bg-emerald-500' : 'bg-slate-400'"
+                            ></span>
+                            <span x-text="config.emailAutoSendEnabled ? 'Email Otomatis: Aktif (Produksi)' : 'Email Otomatis: Nonaktif'"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            {{-- Baris Pengaturan Sesi (2 Kartu Bento Ringkas) --}}
+            <div class="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div class="md:col-span-5 rounded-2xl p-3.5 sm:p-4 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07] space-y-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-xl bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center shrink-0">
+                            <x-heroicon-m-calendar-days class="w-4 h-4" />
+                        </span>
+                        <label for="combined-tx-date" class="text-xs font-bold text-[#10141A] dark:text-white">
+                            Tanggal Transaksi GRS / RDTV
+                        </label>
+                    </div>
                     <input
                         id="combined-tx-date"
                         type="date"
                         x-model="transactionDate"
                         @change="schedulePrecheck()"
                         :disabled="isCommitting"
-                        class="w-full rounded-xl border border-gray-300 dark:border-white/15 bg-white dark:bg-gray-950 px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500"
+                        class="w-full rounded-xl border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#0F141C] px-3 py-2 text-sm font-medium text-[#10141A] dark:text-white focus:border-[#F47920] focus:ring-1 focus:ring-[#F47920] disabled:opacity-60 transition"
                     />
-                    <p class="text-[11px] text-gray-500 dark:text-gray-400">
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                         Digunakan sebagai tanggal batch GRS / RDTV dan referensi default pembuatan Invoice Barang.
                     </p>
                 </div>
 
-                <div class="md:col-span-5 space-y-1.5">
-                    <span class="block text-xs font-semibold text-gray-700 dark:text-gray-200">
-                        Pengiriman Email Otomatis ke Vendor
-                    </span>
-                    <label class="flex items-start gap-3 rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/70 dark:bg-white/[0.03] px-3.5 py-2.5 cursor-pointer">
+                <div class="md:col-span-7 rounded-2xl p-3.5 sm:p-4 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07] flex flex-col justify-between gap-2.5">
+                    <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-xl bg-[#F47920]/12 dark:bg-[#F47920]/20 text-[#F47920] dark:text-orange-300 inline-flex items-center justify-center shrink-0">
+                            <x-heroicon-m-envelope class="w-4 h-4" />
+                        </span>
+                        <span class="text-xs font-bold text-[#10141A] dark:text-white">
+                            Pengiriman Email Otomatis ke Vendor
+                        </span>
+                    </div>
+
+                    <label class="flex items-start gap-3 rounded-xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#0F141C] px-3.5 py-2.5 cursor-pointer hover:border-[#F47920]/40 transition">
                         <input
                             type="checkbox"
                             x-model="sendEmail"
                             :disabled="isCommitting"
-                            class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-white/20 text-primary-600 focus:ring-primary-500"
+                            class="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-white/20 text-[#F47920] focus:ring-[#F47920]"
                         />
                         <div class="min-w-0 text-xs">
-                            <span class="font-semibold text-gray-800 dark:text-gray-100 block">
+                            <span class="font-semibold text-[#10141A] dark:text-white block">
                                 Kirim email ke vendor untuk dokumen Terverifikasi (2 lampiran lengkap)
                             </span>
-                            <span class="text-[11px] text-gray-500 dark:text-gray-400 block mt-0.5">
+                            <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                                 Baris "Slip Saja" tidak mengirim email hingga Surat Verifikasi diunggah di kemudian hari.
                             </span>
                         </div>
                     </label>
                 </div>
-
-                <div class="md:col-span-3 space-y-2">
-                    <span class="block text-xs font-semibold text-gray-700 dark:text-gray-200">
-                        Status Konfigurasi Email
-                    </span>
-                    <template x-if="config.emailTestModeEnabled">
-                        <div class="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
-                            <div class="font-bold">Mode Uji Coba Aktif</div>
-                            <div class="mt-0.5 break-all">
-                                Email dialihkan ke: <span class="font-mono font-semibold" x-text="config.emailTestModeEmail || '(belum diatur)'"></span>
-                            </div>
-                        </div>
-                    </template>
-                    <template x-if="!config.emailTestModeEnabled">
-                        <div class="rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 text-[11px] text-emerald-800 dark:text-emerald-200">
-                            <div class="font-bold" x-text="config.emailAutoSendEnabled ? 'Mode Produksi (Aktif)' : 'Auto-Kirim Global Nonaktif'"></div>
-                            <div class="mt-0.5" x-text="config.emailAutoSendEnabled ? 'Email terkirim ke alamat vendor terdaftar.' : 'Diatur nonaktif pada halaman Template Email GRS/RDTV.'"></div>
-                        </div>
-                    </template>
-                </div>
             </div>
-        </div>
 
-        {{-- Area Dropzone Gabungan --}}
-        <div
-            class="combined-dropzone relative rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition-all duration-150 cursor-pointer"
-            :class="isDragging ? 'is-dragging' : ''"
-            @dragover.prevent="isDragging = true"
-            @dragleave.prevent="isDragging = false"
-            @drop.prevent="handleDrop($event)"
-            @click="if (!isCommitting) $refs.fileInput.click()"
-        >
-            <input
-                type="file"
-                x-ref="fileInput"
-                @change="handleFileSelect($event)"
-                multiple
-                accept="application/pdf"
-                class="hidden"
-            />
+            {{-- Area Dropzone Gabungan --}}
+            <div
+                class="combined-dropzone relative z-10 rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition-all duration-150 cursor-pointer"
+                :class="isDragging ? 'is-dragging' : ''"
+                @dragover.prevent="isDragging = true"
+                @dragleave.prevent="isDragging = false"
+                @drop.prevent="handleDrop($event)"
+                @click="if (!isCommitting) $refs.fileInput.click()"
+            >
+                <input
+                    type="file"
+                    x-ref="fileInput"
+                    @change="handleFileSelect($event)"
+                    multiple
+                    accept="application/pdf"
+                    class="hidden"
+                />
 
-            <div class="flex flex-col items-center justify-center space-y-2.5 pointer-events-none">
-                <div class="p-3.5 rounded-2xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 border border-primary-100 dark:border-primary-900/50">
-                    <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                    </svg>
-                </div>
-                <div class="space-y-1">
-                    <p class="text-sm sm:text-base font-semibold text-gray-900 dark:text-white">
-                        Pilih atau seret seluruh berkas PDF (Slip GRS/RDTV dan Surat Verifikasi) ke sini
-                    </p>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 max-w-2xl mx-auto">
-                        Anda dapat mencampur berkas Slip GRS (105/101), Verifikasi GRS, Slip RDTV (124), maupun Verifikasi RDTV sekaligus dalam satu unggahan (maks. 25 MB per berkas). Berkas tanpa pasangan tetap dapat diproses.
-                    </p>
+                <div class="flex flex-col items-center justify-center space-y-3 pointer-events-none">
+                    <div class="w-12 h-12 rounded-2xl bg-[#F47920]/12 dark:bg-[#F47920]/20 text-[#F47920] dark:text-orange-300 border border-[#F47920]/20 inline-flex items-center justify-center shadow-2xs">
+                        <x-heroicon-o-cloud-arrow-up class="w-6 h-6" />
+                    </div>
+                    <div class="space-y-1">
+                        <p class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">
+                            Pilih atau seret seluruh berkas PDF (Slip GRS/RDTV dan Surat Verifikasi) ke sini
+                        </p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                            Anda dapat mencampur berkas Slip GRS (105/101), Verifikasi GRS, Slip RDTV (124), maupun Verifikasi RDTV sekaligus dalam satu unggahan. Berkas tanpa pasangan tetap dapat diproses.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/[0.08]">Slip GRS (105/101)</span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/[0.08]">Verifikasi GRS</span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/[0.08]">Slip RDTV (124)</span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-white dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 border border-black/[0.06] dark:border-white/[0.08]">Verifikasi RDTV</span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#F47920]/10 text-[#F47920] dark:text-orange-300 border border-[#F47920]/20">PDF maks. 25 MB</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -141,21 +200,21 @@
         <div
             x-show="isScanning || isPrechecking || isCommitting"
             x-cloak
-            class="rounded-2xl border border-primary-200 dark:border-primary-800/60 bg-primary-50/70 dark:bg-primary-950/40 p-4 space-y-2"
+            class="rounded-[20px] bg-white dark:bg-[#151B24] border border-[#F47920]/30 dark:border-[#F47920]/35 p-4 space-y-2.5 shadow-xs"
         >
-            <div class="flex items-center justify-between gap-2 text-xs text-primary-900 dark:text-primary-200">
+            <div class="flex items-center justify-between gap-2 text-xs text-[#10141A] dark:text-white">
                 <div class="flex items-center gap-2 min-w-0">
-                    <svg class="w-4 h-4 shrink-0 animate-spin text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 shrink-0 animate-spin text-[#F47920]" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                     </svg>
-                    <span class="font-medium truncate" x-text="activityMessage"></span>
+                    <span class="font-semibold truncate" x-text="activityMessage"></span>
                 </div>
-                <span class="font-mono font-bold shrink-0" x-text="progressPercent + '%'"></span>
+                <span class="font-mono font-extrabold text-[#F47920] dark:text-orange-300 tabular-nums shrink-0" x-text="progressPercent + '%'"></span>
             </div>
-            <div class="w-full h-2 rounded-full bg-primary-200/70 dark:bg-primary-900/60 overflow-hidden">
+            <div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden">
                 <div
-                    class="h-2 rounded-full bg-primary-600 dark:bg-primary-400 transition-all duration-200"
+                    class="h-2 rounded-full bg-gradient-to-r from-[#F47920] to-amber-400 transition-all duration-200"
                     :style="'width: ' + progressPercent + '%'"
                 ></div>
             </div>
@@ -164,50 +223,85 @@
         {{-- Ringkasan & Tabel Pemetaan --}}
         <template x-if="files.length > 0">
             <div class="space-y-4">
-                {{-- Kartu Ringkasan --}}
+                {{-- Kartu Ringkasan Bento (6 KPI) --}}
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <div class="rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900/70 p-3">
-                        <div class="text-[11px] font-medium text-gray-500 dark:text-gray-400">Total Berkas</div>
-                        <div class="text-xl font-bold text-gray-900 dark:text-white mt-0.5" x-text="files.length"></div>
+                    <div class="rounded-2xl p-3.5 bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Total Berkas</span>
+                            <span class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-white/[0.07] text-slate-600 dark:text-slate-300 inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-document-duplicate class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white tabular-nums leading-none" x-text="files.length"></div>
                     </div>
-                    <div class="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3">
-                        <div class="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">Pasangan Lengkap</div>
-                        <div class="text-xl font-bold text-emerald-800 dark:text-emerald-300 mt-0.5" x-text="countByMode('pair')"></div>
+
+                    <div class="rounded-2xl p-3.5 bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Pasangan Lengkap</span>
+                            <span class="w-7 h-7 rounded-xl bg-emerald-500/12 dark:bg-emerald-500/18 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-link class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight text-emerald-600 dark:text-emerald-400 tabular-nums leading-none" x-text="countByMode('pair')"></div>
                     </div>
-                    <div class="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/30 p-3">
-                        <div class="text-[11px] font-medium text-sky-700 dark:text-sky-400">Slip Saja</div>
-                        <div class="text-xl font-bold text-sky-800 dark:text-sky-300 mt-0.5" x-text="countByMode('slip_only')"></div>
+
+                    <div class="rounded-2xl p-3.5 bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Slip Saja</span>
+                            <span class="w-7 h-7 rounded-xl bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-document-text class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight text-[#0054A6] dark:text-[#93C5FD] tabular-nums leading-none" x-text="countByMode('slip_only')"></div>
                     </div>
-                    <div class="rounded-xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/70 dark:bg-indigo-950/30 p-3">
-                        <div class="text-[11px] font-medium text-indigo-700 dark:text-indigo-400">Verifikasi Saja</div>
-                        <div class="text-xl font-bold text-indigo-800 dark:text-indigo-300 mt-0.5" x-text="countByMode('verif_only')"></div>
+
+                    <div class="rounded-2xl p-3.5 bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Verifikasi Saja</span>
+                            <span class="w-7 h-7 rounded-xl bg-indigo-500/12 dark:bg-indigo-500/18 text-indigo-700 dark:text-indigo-300 inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-document-check class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight text-indigo-600 dark:text-indigo-400 tabular-nums leading-none" x-text="countByMode('verif_only')"></div>
                     </div>
-                    <div class="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30 p-3">
-                        <div class="text-[11px] font-medium text-amber-700 dark:text-amber-400">Perlu Perhatian</div>
-                        <div class="text-xl font-bold text-amber-800 dark:text-amber-300 mt-0.5" x-text="attentionCount"></div>
+
+                    <div class="rounded-2xl p-3.5 bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Perlu Perhatian</span>
+                            <span class="w-7 h-7 rounded-xl bg-amber-500/14 dark:bg-amber-500/18 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-exclamation-triangle class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight text-amber-600 dark:text-amber-400 tabular-nums leading-none" x-text="attentionCount"></div>
                     </div>
-                    <div class="rounded-xl border border-teal-200 dark:border-teal-900/60 bg-teal-50/70 dark:bg-teal-950/30 p-3">
-                        <div class="text-[11px] font-medium text-teal-700 dark:text-teal-400">Berhasil Disimpan</div>
-                        <div class="text-xl font-bold text-teal-800 dark:text-teal-300 mt-0.5" x-text="successCount"></div>
+
+                    <div class="rounded-2xl p-3.5 bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">Berhasil Disimpan</span>
+                            <span class="w-7 h-7 rounded-xl bg-teal-500/12 dark:bg-teal-500/18 text-teal-700 dark:text-teal-300 inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-check-circle class="w-3.5 h-3.5" />
+                            </span>
+                        </div>
+                        <div class="text-2xl font-extrabold tracking-tight text-teal-600 dark:text-teal-400 tabular-nums leading-none" x-text="successCount"></div>
                     </div>
                 </div>
 
-                {{-- Filter & Toolbar --}}
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-1.5">
+                {{-- Filter Segmented Bento Pill Bar & Toolbar --}}
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-2xs">
                         <template x-for="tab in filterTabs" :key="tab.key">
                             <button
                                 type="button"
                                 @click="activeFilter = tab.key"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer"
                                 :class="activeFilter === tab.key
-                                    ? 'bg-primary-600 text-white border-primary-600'
-                                    : 'bg-white dark:bg-gray-900/70 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5'"
+                                    ? 'bg-[#F47920] text-white shadow-xs'
+                                    : 'text-slate-600 hover:text-[#10141A] hover:bg-slate-100/80 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/[0.06]'"
                             >
                                 <span x-text="tab.label"></span>
                                 <span
-                                    class="px-1.5 py-0.5 rounded-md text-[10px] font-mono"
-                                    :class="activeFilter === tab.key ? 'bg-white/20 text-white' : 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300'"
+                                    class="px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums"
+                                    :class="activeFilter === tab.key ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300'"
                                     x-text="getFilterCount(tab.key)"
                                 ></span>
                             </button>
@@ -219,7 +313,7 @@
                             type="button"
                             @click="runPrecheck()"
                             :disabled="isScanning || isPrechecking || isCommitting || rows.length === 0"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-gray-300 dark:border-white/15 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 disabled:opacity-50 transition"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-black/[0.08] dark:border-white/[0.1] bg-white dark:bg-[#151B24] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/[0.05] disabled:opacity-50 shadow-2xs transition cursor-pointer disabled:cursor-not-allowed"
                         >
                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -231,8 +325,9 @@
                             type="button"
                             @click="clearAll()"
                             :disabled="isCommitting"
-                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-rose-200 dark:border-rose-800/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60 disabled:opacity-50 transition"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-rose-500/25 bg-rose-500/10 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/15 dark:hover:bg-rose-500/25 disabled:opacity-50 transition cursor-pointer disabled:cursor-not-allowed"
                         >
+                            <x-heroicon-m-trash class="w-3.5 h-3.5" />
                             <span>Kosongkan Daftar</span>
                         </button>
                     </div>
@@ -240,20 +335,25 @@
 
                 {{-- Pemberitahuan Khusus Email Ditahan / Gagal --}}
                 <template x-if="emailRetryableCount > 0">
-                    <div class="rounded-2xl border border-amber-300 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-0.5 text-xs">
-                            <div class="font-bold text-amber-900 dark:text-amber-200">
-                                <span x-text="emailRetryableCount"></span> dokumen berhasil disimpan & Terverifikasi, namun pengiriman emailnya ditahan / gagal
+                    <div class="rounded-[20px] border border-amber-500/30 bg-amber-50/90 dark:bg-amber-500/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                        <div class="flex items-start gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center shrink-0 mt-0.5">
+                                <x-heroicon-m-envelope-open class="w-4 h-4" />
+                            </span>
+                            <div class="space-y-0.5 text-xs">
+                                <div class="font-bold text-amber-900 dark:text-amber-200">
+                                    <span x-text="emailRetryableCount"></span> dokumen berhasil disimpan &amp; Terverifikasi, namun pengiriman emailnya ditahan / gagal
+                                </div>
+                                <p class="text-amber-800/90 dark:text-amber-300/90 leading-relaxed">
+                                    Silakan lengkapi atau perbaiki alamat <strong>Email Vendor</strong> pada baris yang ditandai <strong>Email Ditahan / Gagal</strong> di bawah, lalu klik <strong>Simpan &amp; Kirim</strong> per baris atau tombol kirim massal di samping.
+                                </p>
                             </div>
-                            <p class="text-amber-800 dark:text-amber-300/90 leading-relaxed">
-                                Silakan lengkapi atau perbaiki alamat <strong>Email Vendor</strong> pada baris yang ditandai <strong>Email Ditahan / Gagal</strong> di bawah, lalu klik <strong>Simpan & Kirim</strong> per baris atau tombol kirim massal di samping.
-                            </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                                 type="button"
                                 @click="activeFilter = 'email_pending'"
-                                class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-amber-400/70 dark:border-amber-700 bg-white dark:bg-gray-900 text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition"
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold border border-amber-500/35 bg-white dark:bg-[#151B24] text-amber-900 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-500/15 transition cursor-pointer"
                             >
                                 Lihat Daftar (<span x-text="emailRetryableCount"></span>)
                             </button>
@@ -261,7 +361,7 @@
                                 type="button"
                                 @click="resendAllSkippedEmails()"
                                 :disabled="isCommitting || isResendingBatch"
-                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50 transition"
+                                class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#F47920] hover:bg-[#dc6815] text-white disabled:opacity-50 transition cursor-pointer"
                                 x-text="isResendingBatch ? 'Mengirim Email...' : ('Kirim Semua Email Tertahan (' + emailRetryableCount + ')')"
                             ></button>
                         </div>
@@ -270,13 +370,16 @@
 
                 {{-- Berkas Belum Terklasifikasi (jika ada) --}}
                 <template x-if="unknownFiles.length > 0">
-                    <div class="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 p-4 space-y-3">
-                        <div class="flex items-start justify-between gap-2">
+                    <div class="rounded-[20px] border border-amber-500/30 bg-amber-50/85 dark:bg-amber-500/[0.08] p-4 space-y-3 shadow-2xs">
+                        <div class="flex items-start gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center shrink-0">
+                                <x-heroicon-m-question-mark-circle class="w-4 h-4" />
+                            </span>
                             <div>
-                                <h3 class="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                <h3 class="text-xs font-bold uppercase tracking-[0.1em] text-amber-800 dark:text-amber-300">
                                     Berkas Perlu Penentuan Peran (<span x-text="unknownFiles.length"></span>)
                                 </h3>
-                                <p class="text-xs text-amber-700 dark:text-amber-200/80 mt-0.5">
+                                <p class="text-xs text-amber-800/85 dark:text-amber-200/80 mt-0.5">
                                     Sistem belum dapat memastikan apakah berkas berikut merupakan Slip GRS/RDTV atau Surat Verifikasi. Pilih peran berkas agar masuk ke tabel pemetaan.
                                 </p>
                             </div>
@@ -284,23 +387,23 @@
 
                         <div class="space-y-2">
                             <template x-for="f in unknownFiles" :key="f.id">
-                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-gray-900/80 p-3 text-xs">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24] p-3 text-xs">
                                     <div class="min-w-0">
                                         <a
                                             :href="f.objectUrl"
                                             target="_blank"
                                             rel="noopener"
-                                            class="font-semibold text-primary-600 dark:text-primary-400 hover:underline truncate block"
+                                            class="font-semibold text-[#0054A6] dark:text-[#93C5FD] hover:underline truncate block"
                                             x-text="f.name"
                                         ></a>
-                                        <span class="text-[11px] text-gray-500 dark:text-gray-400" x-text="formatBytes(f.size) + (f.scan_note ? ' • ' + f.scan_note : '')"></span>
+                                        <span class="text-[11px] text-slate-500 dark:text-slate-400" x-text="formatBytes(f.size) + (f.scan_note ? ' • ' + f.scan_note : '')"></span>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                                        <button type="button" @click="setFileRole(f.id, 'grs_slip')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Slip GRS</button>
-                                        <button type="button" @click="setFileRole(f.id, 'verifikasi_grs')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">Verifikasi GRS</button>
-                                        <button type="button" @click="setFileRole(f.id, 'rdtv_slip')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700">Slip RDTV</button>
-                                        <button type="button" @click="setFileRole(f.id, 'verifikasi_rdtv')" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">Verifikasi RDTV</button>
-                                        <button type="button" @click="removeFile(f.id)" class="px-2 py-1 rounded-lg border border-gray-300 dark:border-white/15 text-gray-600 dark:text-gray-300 hover:text-rose-600">Hapus</button>
+                                        <button type="button" @click="setFileRole(f.id, 'grs_slip')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 cursor-pointer">Slip GRS</button>
+                                        <button type="button" @click="setFileRole(f.id, 'verifikasi_grs')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 cursor-pointer">Verifikasi GRS</button>
+                                        <button type="button" @click="setFileRole(f.id, 'rdtv_slip')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 cursor-pointer">Slip RDTV</button>
+                                        <button type="button" @click="setFileRole(f.id, 'verifikasi_rdtv')" class="px-2.5 py-1 rounded-lg bg-[#F47920] text-white font-semibold hover:bg-[#dc6815] cursor-pointer">Verifikasi RDTV</button>
+                                        <button type="button" @click="removeFile(f.id)" class="px-2.5 py-1 rounded-lg border border-black/[0.08] dark:border-white/[0.12] text-slate-600 dark:text-slate-300 hover:text-rose-600 cursor-pointer">Hapus</button>
                                     </div>
                                 </div>
                             </template>
@@ -309,33 +412,33 @@
                 </template>
 
                 {{-- Tampilan Tabel Desktop (lg+) --}}
-                <div class="hidden lg:block rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900/70 overflow-hidden shadow-xs">
+                <div class="hidden lg:block rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] overflow-hidden shadow-xs">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse text-xs">
                             <thead>
-                                <tr class="border-b border-gray-200 dark:border-white/10 bg-gray-50/90 dark:bg-white/[0.03] text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                    <th class="py-3 pl-4 pr-2 w-10">
+                                <tr class="border-b border-black/[0.06] dark:border-white/[0.08] bg-slate-50/90 dark:bg-white/[0.03] text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">
+                                    <th class="py-3.5 pl-4 pr-2 w-10">
                                         <input
                                             type="checkbox"
                                             :checked="allSelectableChecked"
                                             @change="toggleSelectAll($event.target.checked)"
                                             :disabled="isCommitting"
-                                            class="h-4 w-4 rounded border-gray-300 dark:border-white/20 text-primary-600 focus:ring-primary-500"
+                                            class="h-4 w-4 rounded border-slate-300 dark:border-white/20 text-[#F47920] focus:ring-[#F47920]"
                                             title="Pilih semua baris yang siap diproses"
                                         />
                                     </th>
-                                    <th class="py-3 px-2.5 w-36">Mode & Jenis</th>
-                                    <th class="py-3 px-2.5 min-w-[210px]">Berkas Slip GRS/RDTV</th>
-                                    <th class="py-3 px-2.5 min-w-[230px]">Pasangan Surat Verifikasi</th>
-                                    <th class="py-3 px-2.5 min-w-[215px]">Nomor Dokumen & PO</th>
-                                    <th class="py-3 px-2.5 min-w-[230px]">Status Validasi / Hasil</th>
-                                    <th class="py-3 pl-2 pr-4 w-16 text-right">Aksi</th>
+                                    <th class="py-3.5 px-2.5 w-36">Mode &amp; Jenis</th>
+                                    <th class="py-3.5 px-2.5 min-w-[210px]">Berkas Slip GRS/RDTV</th>
+                                    <th class="py-3.5 px-2.5 min-w-[230px]">Pasangan Surat Verifikasi</th>
+                                    <th class="py-3.5 px-2.5 min-w-[215px]">Nomor Dokumen &amp; PO</th>
+                                    <th class="py-3.5 px-2.5 min-w-[230px]">Status Validasi / Hasil</th>
+                                    <th class="py-3.5 pl-2 pr-4 w-16 text-right">Aksi</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100 dark:divide-white/10">
+                            <tbody class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                                 <template x-if="filteredRows.length === 0">
                                     <tr>
-                                        <td colspan="7" class="py-8 text-center text-gray-500 dark:text-gray-400">
+                                        <td colspan="7" class="py-10 text-center text-slate-500 dark:text-slate-400">
                                             Tidak ada baris pada filter ini.
                                         </td>
                                     </tr>
@@ -344,9 +447,9 @@
                                     <tr
                                         class="align-top transition"
                                         :class="{
-                                            'bg-emerald-50/40 dark:bg-emerald-950/15': row.commit_status === 'success',
-                                            'bg-rose-50/40 dark:bg-rose-950/15': row.commit_status === 'error' || row.precheck_status === 'blocked',
-                                            'hover:bg-gray-50/70 dark:hover:bg-white/[0.025]': row.commit_status === 'idle' && row.precheck_status !== 'blocked'
+                                            'bg-emerald-500/[0.05] dark:bg-emerald-500/[0.07]': row.commit_status === 'success',
+                                            'bg-rose-500/[0.05] dark:bg-rose-500/[0.07]': row.commit_status === 'error' || row.precheck_status === 'blocked',
+                                            'hover:bg-slate-50/80 dark:hover:bg-white/[0.025]': row.commit_status === 'idle' && row.precheck_status !== 'blocked'
                                         }"
                                     >
                                         {{-- Checkbox --}}
@@ -356,7 +459,7 @@
                                                 :checked="row.selected"
                                                 @change="toggleRowSelection(row.row_id, $event.target.checked)"
                                                 :disabled="isCommitting || row.precheck_status === 'blocked' || row.commit_status === 'success'"
-                                                class="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-white/20 text-primary-600 focus:ring-primary-500 disabled:opacity-40"
+                                                class="mt-0.5 h-4 w-4 rounded border-slate-300 dark:border-white/20 text-[#F47920] focus:ring-[#F47920] disabled:opacity-40"
                                             />
                                         </td>
 
@@ -364,11 +467,11 @@
                                         <td class="py-3.5 px-2.5 space-y-1.5">
                                             <div>
                                                 <span
-                                                    class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                                    class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold"
                                                     :class="{
-                                                        'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': row.mode === 'pair',
-                                                        'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300': row.mode === 'slip_only',
-                                                        'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300': row.mode === 'verif_only',
+                                                        'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-300': row.mode === 'pair',
+                                                        'bg-[#0054A6]/12 text-[#0054A6] dark:bg-[#83A2DB]/18 dark:text-[#93C5FD]': row.mode === 'slip_only',
+                                                        'bg-indigo-500/12 text-indigo-700 dark:bg-indigo-500/18 dark:text-indigo-300': row.mode === 'verif_only',
                                                     }"
                                                     x-text="getModeLabel(row.mode)"
                                                 ></span>
@@ -379,14 +482,14 @@
                                                     @click="toggleRowJenis(row)"
                                                     :disabled="isCommitting || row.commit_status === 'success'"
                                                     title="Klik untuk mengganti jenis GRS / RDTV"
-                                                    class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer disabled:cursor-default"
+                                                    class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:cursor-default"
                                                     :class="row.jenis === 'RDTV'
-                                                        ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                                                        : 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800'"
+                                                        ? 'bg-rose-500/10 text-rose-700 border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-300'
+                                                        : 'bg-teal-500/10 text-teal-700 border-teal-500/25 dark:bg-teal-500/15 dark:text-teal-300'"
                                                     x-text="row.jenis === 'RDTV' ? 'RDTV (124)' : 'GRS (105/101)'"
                                                 ></button>
                                             </div>
-                                            <div class="text-[10px] text-gray-500 dark:text-gray-400 leading-snug" x-text="row.pair_reason"></div>
+                                            <div class="text-[10px] text-slate-500 dark:text-slate-400 leading-snug" x-text="row.pair_reason"></div>
                                         </td>
 
                                         {{-- Slip GRS/RDTV --}}
@@ -397,12 +500,12 @@
                                                         :href="row.slipFile.objectUrl"
                                                         target="_blank"
                                                         rel="noopener"
-                                                        class="font-semibold text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 hover:underline break-all block"
+                                                        class="font-semibold text-[#10141A] dark:text-white hover:text-[#F47920] dark:hover:text-orange-300 hover:underline break-all block"
                                                         x-text="row.slipFile.name"
                                                     ></a>
-                                                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400">
-                                                        <span class="font-mono bg-gray-100 dark:bg-white/10 px-1.5 py-0.5 rounded" x-text="row.document_code || '-'"></span>
-                                                        <span x-text="formatBytes(row.slipFile.size)"></span>
+                                                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                                        <span class="font-mono bg-slate-100 dark:bg-white/[0.07] px-1.5 py-0.5 rounded-md text-[10px]" x-text="row.document_code || '-'"></span>
+                                                        <span class="tabular-nums" x-text="formatBytes(row.slipFile.size)"></span>
                                                     </div>
                                                     <div class="flex items-center gap-2 pt-0.5">
                                                         <button
@@ -410,7 +513,7 @@
                                                             x-show="row.commit_status !== 'success'"
                                                             @click="swapSingleFileRole(row.slipFile.id)"
                                                             :disabled="isCommitting"
-                                                            class="text-[10px] font-medium text-gray-500 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 underline"
+                                                            class="text-[10px] font-semibold text-slate-500 hover:text-[#F47920] dark:text-slate-400 dark:hover:text-orange-300 underline cursor-pointer"
                                                         >
                                                             Ubah ke Surat Verifikasi
                                                         </button>
@@ -418,7 +521,7 @@
                                                 </div>
                                             </template>
                                             <template x-if="!row.slipFile">
-                                                <div class="text-[11px] text-gray-400 dark:text-gray-500 italic">
+                                                <div class="text-[11px] text-slate-400 dark:text-slate-500 italic">
                                                     Tidak ada Slip di unggahan ini (mencocokkan ke Invoice Barang eksisting).
                                                 </div>
                                             </template>
@@ -432,7 +535,7 @@
                                                         :value="row.verifFile ? row.verifFile.id : ''"
                                                         @change="setManualPair(row.slipFile.id, $event.target.value)"
                                                         :disabled="isCommitting || row.commit_status === 'success'"
-                                                        class="w-full rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-gray-950 px-2.5 py-1.5 text-xs text-gray-900 dark:text-white focus:border-primary-500 focus:ring-1 focus:ring-primary-500 disabled:opacity-60"
+                                                        class="w-full rounded-xl border border-black/[0.08] dark:border-white/[0.12] bg-slate-50/90 dark:bg-[#0F141C] px-2.5 py-1.5 text-xs text-[#10141A] dark:text-white focus:border-[#F47920] focus:ring-1 focus:ring-[#F47920] disabled:opacity-60"
                                                     >
                                                         <option value="">— Tanpa Verifikasi (Slip Saja) —</option>
                                                         <template x-for="vf in getSelectableVerifsForSlip(row.slipFile.id)" :key="vf.id">
@@ -450,10 +553,10 @@
                                                                 :href="row.verifFile.objectUrl"
                                                                 target="_blank"
                                                                 rel="noopener"
-                                                                class="text-primary-600 dark:text-primary-400 hover:underline truncate"
+                                                                class="font-medium text-[#0054A6] dark:text-[#93C5FD] hover:underline truncate"
                                                                 x-text="'Pratinjau: ' + row.verifFile.name"
                                                             ></a>
-                                                            <span class="text-gray-400 shrink-0" x-text="formatBytes(row.verifFile.size)"></span>
+                                                            <span class="text-slate-400 tabular-nums shrink-0" x-text="formatBytes(row.verifFile.size)"></span>
                                                         </div>
                                                     </template>
                                                 </div>
@@ -465,16 +568,16 @@
                                                         :href="row.verifFile.objectUrl"
                                                         target="_blank"
                                                         rel="noopener"
-                                                        class="font-semibold text-gray-900 dark:text-white hover:text-primary-600 dark:hover:text-primary-400 hover:underline break-all block"
+                                                        class="font-semibold text-[#10141A] dark:text-white hover:text-[#F47920] dark:hover:text-orange-300 hover:underline break-all block"
                                                         x-text="row.verifFile.name"
                                                     ></a>
-                                                    <div class="text-[11px] text-gray-500 dark:text-gray-400" x-text="formatBytes(row.verifFile.size)"></div>
+                                                    <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums" x-text="formatBytes(row.verifFile.size)"></div>
                                                     <button
                                                         type="button"
                                                         x-show="row.commit_status !== 'success'"
                                                         @click="swapSingleFileRole(row.verifFile.id)"
                                                         :disabled="isCommitting"
-                                                        class="text-[10px] font-medium text-gray-500 hover:text-primary-600 dark:text-gray-400 dark:hover:text-primary-400 underline"
+                                                        class="text-[10px] font-semibold text-slate-500 hover:text-[#F47920] dark:text-slate-400 dark:hover:text-orange-300 underline cursor-pointer"
                                                     >
                                                         Ubah ke Slip GRS/RDTV
                                                     </button>
@@ -485,10 +588,10 @@
                                         {{-- Nomor Dokumen, PO, Vendor & Alasan RDTV --}}
                                         <td class="py-3.5 px-2.5 space-y-2">
                                             <div class="grid grid-cols-1 gap-1.5">
-                                                <div class="flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] px-2 py-1">
+                                                <div class="flex items-center gap-1.5 rounded-xl border border-black/[0.06] dark:border-white/[0.09] bg-slate-50/90 dark:bg-[#0F141C] px-2.5 py-1.5 focus-within:border-[#F47920]">
                                                     <span
                                                         class="text-[10px] font-bold uppercase w-10 shrink-0"
-                                                        :class="row.jenis === 'RDTV' ? 'text-rose-600 dark:text-rose-400' : 'text-gray-500 dark:text-gray-400'"
+                                                        :class="row.jenis === 'RDTV' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'"
                                                         x-text="row.jenis === 'RDTV' ? 'RDTV' : 'GRS'"
                                                     ></span>
                                                     <input
@@ -497,29 +600,29 @@
                                                         @input="updateRowDocNumber(row, $event.target.value)"
                                                         :disabled="isCommitting || row.commit_status === 'success'"
                                                         placeholder="500xxxxxxx"
-                                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono font-semibold text-gray-900 dark:text-white focus:ring-0 placeholder-gray-400"
+                                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono font-semibold text-[#10141A] dark:text-white focus:ring-0 placeholder-slate-400"
                                                     />
                                                 </div>
 
-                                                <div class="flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] px-2 py-1">
-                                                    <span class="text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 w-10 shrink-0">PO</span>
+                                                <div class="flex items-center gap-1.5 rounded-xl border border-black/[0.06] dark:border-white/[0.09] bg-slate-50/90 dark:bg-[#0F141C] px-2.5 py-1.5 focus-within:border-[#F47920]">
+                                                    <span class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 w-10 shrink-0">PO</span>
                                                     <input
                                                         type="text"
                                                         :value="row.no_po"
                                                         @input="updateRowPoNumber(row, $event.target.value)"
                                                         :disabled="isCommitting || row.commit_status === 'success'"
                                                         placeholder="530xxxxxxx"
-                                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono text-gray-800 dark:text-gray-200 focus:ring-0 placeholder-gray-400"
+                                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono text-slate-800 dark:text-slate-200 focus:ring-0 placeholder-slate-400"
                                                     />
                                                 </div>
                                             </div>
 
-                                            <div class="text-[11px] text-gray-500 dark:text-gray-400 truncate" x-show="row.vendor_name && row.vendor_name !== '-'">
-                                                Vendor: <span class="font-medium text-gray-700 dark:text-gray-200" x-text="row.vendor_name"></span>
+                                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate" x-show="row.vendor_name && row.vendor_name !== '-'">
+                                                Vendor: <span class="font-semibold text-slate-700 dark:text-slate-200" x-text="row.vendor_name"></span>
                                             </div>
 
                                             <template x-if="row.will_auto_create_do && row.mode !== 'verif_only'">
-                                                <div class="flex items-center gap-1.5 rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/50 dark:bg-sky-950/25 px-2 py-1">
+                                                <div class="flex items-center gap-1.5 rounded-xl border border-sky-500/25 bg-sky-500/[0.07] px-2.5 py-1.5">
                                                     <span class="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-400 shrink-0">Lokasi</span>
                                                     <input
                                                         type="text"
@@ -527,7 +630,7 @@
                                                         @input="updateRowLokasi(row, $event.target.value)"
                                                         :disabled="isCommitting || row.commit_status === 'success'"
                                                         placeholder="Gudang Banyuwangi..."
-                                                        class="w-full bg-transparent border-0 p-0 text-[11px] font-medium text-gray-900 dark:text-white focus:ring-0 placeholder-sky-400"
+                                                        class="w-full bg-transparent border-0 p-0 text-[11px] font-medium text-[#10141A] dark:text-white focus:ring-0 placeholder-sky-500/70"
                                                     />
                                                 </div>
                                             </template>
@@ -539,7 +642,7 @@
                                                     @input="updateRowReason(row, $event.target.value)"
                                                     :disabled="isCommitting || row.commit_status === 'success'"
                                                     placeholder="Alasan penolakan RDTV (opsional)..."
-                                                    class="w-full rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 px-2.5 py-1 text-[11px] text-gray-900 dark:text-white placeholder-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                                                    class="w-full rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-2.5 py-1.5 text-[11px] text-[#10141A] dark:text-white placeholder-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
                                                 />
                                             </template>
                                         </td>
@@ -548,14 +651,14 @@
                                         <td class="py-3.5 px-2.5 space-y-1.5">
                                             <div class="flex flex-wrap items-center gap-1.5">
                                                 <span
-                                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold"
                                                     :class="getRowBadgeClass(row)"
                                                     x-text="getRowBadgeLabel(row)"
                                                 ></span>
 
                                                 <template x-if="row.email_status && row.email_status !== 'disabled'">
                                                     <span
-                                                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                                                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border"
                                                         :class="getEmailBadgeClass(row.email_status)"
                                                         x-text="getEmailBadgeLabel(row.email_status)"
                                                     ></span>
@@ -568,7 +671,7 @@
                                                     'text-emerald-700 dark:text-emerald-300': row.commit_status === 'success' && row.email_status !== 'skipped' && row.email_status !== 'failed',
                                                     'text-amber-700 dark:text-amber-300 font-medium': (row.commit_status === 'success' && (row.email_status === 'skipped' || row.email_status === 'failed')) || (row.commit_status === 'idle' && row.precheck_status === 'warning'),
                                                     'text-rose-700 dark:text-rose-300 font-medium': row.commit_status === 'error' || row.precheck_status === 'blocked',
-                                                    'text-gray-600 dark:text-gray-400': row.commit_status === 'idle' && (row.precheck_status === 'ready' || row.precheck_status === 'pending'),
+                                                    'text-slate-600 dark:text-slate-400': row.commit_status === 'idle' && (row.precheck_status === 'ready' || row.precheck_status === 'pending'),
                                                 }"
                                                 x-text="row.commit_status !== 'idle' ? row.commit_message : row.precheck_message"
                                             ></p>
@@ -583,14 +686,14 @@
                                                             @input="updateRowVendorEmail(row, $event.target.value)"
                                                             :disabled="isCommitting || row.is_resending_email"
                                                             placeholder="Isi email vendor (mis. vendor@email.com)..."
-                                                            class="w-full rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 px-2.5 py-1 text-[11px] text-gray-900 dark:text-white placeholder-amber-500/80 focus:border-amber-500 focus:ring-1 focus:ring-amber-500"
+                                                            class="w-full rounded-xl border border-amber-500/35 bg-amber-50/70 dark:bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-[#10141A] dark:text-white placeholder-amber-600/70 dark:placeholder-amber-300/60 focus:border-[#F47920] focus:ring-1 focus:ring-[#F47920]"
                                                         />
                                                         <template x-if="row.commit_status === 'success' && row.saved_receipt_id">
                                                             <button
                                                                 type="button"
                                                                 @click="resendRowEmail(row)"
                                                                 :disabled="isCommitting || isResendingBatch || row.is_resending_email"
-                                                                class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50 transition"
+                                                                class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#F47920] hover:bg-[#dc6815] text-white disabled:opacity-50 transition cursor-pointer"
                                                                 x-text="row.is_resending_email ? 'Mengirim...' : 'Simpan & Kirim'"
                                                             ></button>
                                                         </template>
@@ -605,7 +708,7 @@
                                                 type="button"
                                                 x-show="row.commit_status !== 'committing'"
                                                 @click="removeRow(row)"
-                                                class="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                                                class="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
                                                 title="Hapus baris dari antrean"
                                             >
                                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -623,18 +726,18 @@
                 {{-- Tampilan Kartu Mobile (< lg) --}}
                 <div class="lg:hidden space-y-3">
                     <template x-if="filteredRows.length === 0">
-                        <div class="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900/70 p-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                        <div class="rounded-[20px] border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24] p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                             Tidak ada baris pada filter ini.
                         </div>
                     </template>
 
                     <template x-for="row in filteredRows" :key="row.row_id">
                         <div
-                            class="rounded-2xl border bg-white dark:bg-gray-900/80 p-4 space-y-3 text-xs shadow-xs"
+                            class="rounded-[20px] border bg-white dark:bg-[#151B24] p-4 space-y-3 text-xs shadow-xs"
                             :class="{
-                                'border-emerald-300 dark:border-emerald-800': row.commit_status === 'success',
-                                'border-rose-300 dark:border-rose-800': row.commit_status === 'error' || row.precheck_status === 'blocked',
-                                'border-gray-200 dark:border-white/10': row.commit_status === 'idle' && row.precheck_status !== 'blocked'
+                                'border-emerald-500/35': row.commit_status === 'success',
+                                'border-rose-500/35': row.commit_status === 'error' || row.precheck_status === 'blocked',
+                                'border-black/[0.06] dark:border-white/[0.08]': row.commit_status === 'idle' && row.precheck_status !== 'blocked'
                             }"
                         >
                             {{-- Header Kartu --}}
@@ -645,14 +748,14 @@
                                         :checked="row.selected"
                                         @change="toggleRowSelection(row.row_id, $event.target.checked)"
                                         :disabled="isCommitting || row.precheck_status === 'blocked' || row.commit_status === 'success'"
-                                        class="h-4 w-4 rounded border-gray-300 dark:border-white/20 text-primary-600 focus:ring-primary-500 disabled:opacity-40"
+                                        class="h-4 w-4 rounded border-slate-300 dark:border-white/20 text-[#F47920] focus:ring-[#F47920] disabled:opacity-40"
                                     />
                                     <span
-                                        class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                        class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold"
                                         :class="{
-                                            'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': row.mode === 'pair',
-                                            'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300': row.mode === 'slip_only',
-                                            'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300': row.mode === 'verif_only',
+                                            'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-300': row.mode === 'pair',
+                                            'bg-[#0054A6]/12 text-[#0054A6] dark:bg-[#83A2DB]/18 dark:text-[#93C5FD]': row.mode === 'slip_only',
+                                            'bg-indigo-500/12 text-indigo-700 dark:bg-indigo-500/18 dark:text-indigo-300': row.mode === 'verif_only',
                                         }"
                                         x-text="getModeLabel(row.mode)"
                                     ></span>
@@ -660,10 +763,10 @@
                                         type="button"
                                         @click="toggleRowJenis(row)"
                                         :disabled="isCommitting || row.commit_status === 'success'"
-                                        class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border"
+                                        class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-bold border"
                                         :class="row.jenis === 'RDTV'
-                                            ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
-                                            : 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800'"
+                                            ? 'bg-rose-500/10 text-rose-700 border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-300'
+                                            : 'bg-teal-500/10 text-teal-700 border-teal-500/25 dark:bg-teal-500/15 dark:text-teal-300'"
                                         x-text="row.jenis === 'RDTV' ? 'RDTV (124)' : 'GRS (105/101)'"
                                     ></button>
                                 </div>
@@ -672,7 +775,7 @@
                                     type="button"
                                     x-show="row.commit_status !== 'committing'"
                                     @click="removeRow(row)"
-                                    class="p-1 text-gray-400 hover:text-rose-600"
+                                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-500/10"
                                     title="Hapus baris"
                                 >
                                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -682,22 +785,22 @@
                             </div>
 
                             {{-- File Slip & Pasangan --}}
-                            <div class="space-y-2 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] p-3 border border-gray-100 dark:border-white/5">
+                            <div class="space-y-2 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] p-3 border border-black/[0.05] dark:border-white/[0.06]">
                                 <template x-if="row.slipFile">
                                     <div class="space-y-1">
-                                        <div class="text-[10px] font-semibold uppercase text-gray-400">Slip GRS/RDTV</div>
-                                        <a :href="row.slipFile.objectUrl" target="_blank" rel="noopener" class="font-semibold text-primary-600 dark:text-primary-400 hover:underline break-all block" x-text="row.slipFile.name"></a>
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Slip GRS/RDTV</div>
+                                        <a :href="row.slipFile.objectUrl" target="_blank" rel="noopener" class="font-semibold text-[#0054A6] dark:text-[#93C5FD] hover:underline break-all block" x-text="row.slipFile.name"></a>
                                     </div>
                                 </template>
 
                                 <template x-if="row.slipFile">
                                     <div class="space-y-1 pt-1">
-                                        <div class="text-[10px] font-semibold uppercase text-gray-400">Pasangan Surat Verifikasi</div>
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pasangan Surat Verifikasi</div>
                                         <select
                                             :value="row.verifFile ? row.verifFile.id : ''"
                                             @change="setManualPair(row.slipFile.id, $event.target.value)"
                                             :disabled="isCommitting || row.commit_status === 'success'"
-                                            class="w-full rounded-lg border border-gray-300 dark:border-white/15 bg-white dark:bg-gray-950 px-2.5 py-1.5 text-xs text-gray-900 dark:text-white"
+                                            class="w-full rounded-xl border border-black/[0.08] dark:border-white/[0.12] bg-white dark:bg-[#0F141C] px-2.5 py-1.5 text-xs text-[#10141A] dark:text-white"
                                         >
                                             <option value="">— Tanpa Verifikasi (Slip Saja) —</option>
                                             <template x-for="vf in getSelectableVerifsForSlip(row.slipFile.id)" :key="vf.id">
@@ -713,40 +816,40 @@
 
                                 <template x-if="!row.slipFile && row.verifFile">
                                     <div class="space-y-1">
-                                        <div class="text-[10px] font-semibold uppercase text-gray-400">Surat Verifikasi</div>
-                                        <a :href="row.verifFile.objectUrl" target="_blank" rel="noopener" class="font-semibold text-primary-600 dark:text-primary-400 hover:underline break-all block" x-text="row.verifFile.name"></a>
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Surat Verifikasi</div>
+                                        <a :href="row.verifFile.objectUrl" target="_blank" rel="noopener" class="font-semibold text-[#0054A6] dark:text-[#93C5FD] hover:underline break-all block" x-text="row.verifFile.name"></a>
                                     </div>
                                 </template>
                             </div>
 
                             {{-- Input Nomor --}}
                             <div class="grid grid-cols-2 gap-2">
-                                <div class="rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] px-2.5 py-1.5">
-                                    <div class="text-[10px] font-bold uppercase text-gray-500" x-text="row.jenis === 'RDTV' ? 'No. RDTV' : 'No. GRS'"></div>
+                                <div class="rounded-xl border border-black/[0.06] dark:border-white/[0.09] bg-slate-50/90 dark:bg-[#0F141C] px-2.5 py-1.5">
+                                    <div class="text-[10px] font-bold uppercase text-slate-500" x-text="row.jenis === 'RDTV' ? 'No. RDTV' : 'No. GRS'"></div>
                                     <input
                                         type="text"
                                         :value="row.jenis === 'RDTV' ? row.no_rdtv : row.no_grs"
                                         @input="updateRowDocNumber(row, $event.target.value)"
                                         :disabled="isCommitting || row.commit_status === 'success'"
                                         placeholder="500xxxxxxx"
-                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono font-semibold text-gray-900 dark:text-white focus:ring-0"
+                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono font-semibold text-[#10141A] dark:text-white focus:ring-0"
                                     />
                                 </div>
-                                <div class="rounded-lg border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/[0.03] px-2.5 py-1.5">
-                                    <div class="text-[10px] font-bold uppercase text-gray-500">No. PO</div>
+                                <div class="rounded-xl border border-black/[0.06] dark:border-white/[0.09] bg-slate-50/90 dark:bg-[#0F141C] px-2.5 py-1.5">
+                                    <div class="text-[10px] font-bold uppercase text-slate-500">No. PO</div>
                                     <input
                                         type="text"
                                         :value="row.no_po"
                                         @input="updateRowPoNumber(row, $event.target.value)"
                                         :disabled="isCommitting || row.commit_status === 'success'"
                                         placeholder="530xxxxxxx"
-                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono text-gray-900 dark:text-white focus:ring-0"
+                                        class="w-full bg-transparent border-0 p-0 text-xs font-mono text-[#10141A] dark:text-white focus:ring-0"
                                     />
                                 </div>
                             </div>
 
                             <template x-if="row.will_auto_create_do && row.mode !== 'verif_only'">
-                                <div class="rounded-lg border border-sky-200 dark:border-sky-800/60 bg-sky-50/40 dark:bg-sky-950/20 px-2.5 py-1.5">
+                                <div class="rounded-xl border border-sky-500/25 bg-sky-500/[0.07] px-2.5 py-1.5">
                                     <div class="text-[10px] font-bold uppercase text-sky-700 dark:text-sky-400">Lokasi Penerimaan (Auto DO)</div>
                                     <input
                                         type="text"
@@ -754,7 +857,7 @@
                                         @input="updateRowLokasi(row, $event.target.value)"
                                         :disabled="isCommitting || row.commit_status === 'success'"
                                         placeholder="Gudang Banyuwangi..."
-                                        class="w-full bg-transparent border-0 p-0 text-xs text-gray-900 dark:text-white focus:ring-0"
+                                        class="w-full bg-transparent border-0 p-0 text-xs text-[#10141A] dark:text-white focus:ring-0"
                                     />
                                 </div>
                             </template>
@@ -766,18 +869,18 @@
                                     @input="updateRowReason(row, $event.target.value)"
                                     :disabled="isCommitting || row.commit_status === 'success'"
                                     placeholder="Alasan penolakan RDTV (opsional)..."
-                                    class="w-full rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 px-3 py-1.5 text-xs text-gray-900 dark:text-white"
+                                    class="w-full rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-3 py-1.5 text-xs text-[#10141A] dark:text-white"
                                 />
                             </template>
 
                             {{-- Status --}}
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" :class="getRowBadgeClass(row)" x-text="getRowBadgeLabel(row)"></span>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold" :class="getRowBadgeClass(row)" x-text="getRowBadgeLabel(row)"></span>
                                 <template x-if="row.email_status && row.email_status !== 'disabled'">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border" :class="getEmailBadgeClass(row.email_status)" x-text="getEmailBadgeLabel(row.email_status)"></span>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border" :class="getEmailBadgeClass(row.email_status)" x-text="getEmailBadgeLabel(row.email_status)"></span>
                                 </template>
                             </div>
-                            <p class="text-[11px] text-gray-600 dark:text-gray-300 leading-relaxed" x-text="row.commit_status !== 'idle' ? row.commit_message : row.precheck_message"></p>
+                            <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed" x-text="row.commit_status !== 'idle' ? row.commit_message : row.precheck_message"></p>
 
                             <template x-if="(row.mode !== 'slip_only' && row.commit_status === 'idle' && row.precheck_status !== 'pending' && row.precheck_status !== 'blocked' && row.vendor_emails.length === 0) || (row.commit_status === 'success' && (row.email_status === 'skipped' || row.email_status === 'failed'))">
                                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
@@ -787,14 +890,14 @@
                                         @input="updateRowVendorEmail(row, $event.target.value)"
                                         :disabled="isCommitting || row.is_resending_email"
                                         placeholder="Isi email vendor (mis. vendor@email.com)..."
-                                        class="w-full rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/30 px-2.5 py-1.5 text-xs text-gray-900 dark:text-white"
+                                        class="w-full rounded-xl border border-amber-500/35 bg-amber-50/70 dark:bg-amber-500/10 px-2.5 py-1.5 text-xs text-[#10141A] dark:text-white"
                                     />
                                     <template x-if="row.commit_status === 'success' && row.saved_receipt_id">
                                         <button
                                             type="button"
                                             @click="resendRowEmail(row)"
                                             :disabled="isCommitting || isResendingBatch || row.is_resending_email"
-                                            class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50 transition"
+                                            class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-[#F47920] hover:bg-[#dc6815] text-white disabled:opacity-50 transition"
                                             x-text="row.is_resending_email ? 'Mengirim...' : 'Simpan & Kirim'"
                                         ></button>
                                     </template>
@@ -804,11 +907,11 @@
                     </template>
                 </div>
 
-                {{-- Footer Action Bar --}}
-                <div class="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-gray-900/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                    <div class="text-xs text-gray-600 dark:text-gray-300 space-y-0.5">
-                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span><span class="font-bold text-gray-900 dark:text-white" x-text="readySelectedCount"></span> baris siap diproses</span>
+                {{-- Footer Action Bar Bento --}}
+                <div class="rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+                    <div class="text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                            <span><span class="font-extrabold text-[#10141A] dark:text-white" x-text="readySelectedCount"></span> baris siap diproses</span>
                             <span x-show="successCount > 0">
                                 • <span class="font-bold text-emerald-600 dark:text-emerald-400" x-text="successCount"></span> berhasil disimpan
                             </span>
@@ -822,7 +925,7 @@
                                 • <span class="font-bold text-rose-600 dark:text-rose-400" x-text="errorCount"></span> gagal
                             </span>
                         </div>
-                        <div class="text-[11px] text-gray-500 dark:text-gray-400">
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400">
                             Setiap baris disimpan secara atomik. Baris yang emailnya ditahan dapat diisi alamat email vendor lalu dikirim ulang langsung di halaman ini.
                         </div>
                     </div>
@@ -833,7 +936,7 @@
                             x-show="emailRetryableCount > 0 && !isCommitting"
                             @click="resendAllSkippedEmails()"
                             :disabled="isResendingBatch"
-                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-amber-400 dark:border-amber-700 bg-amber-600 hover:bg-amber-700 text-white disabled:opacity-50 transition"
+                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-200 hover:bg-amber-500/25 disabled:opacity-50 transition cursor-pointer"
                         >
                             <span x-text="isResendingBatch ? 'Mengirim Email...' : ('Kirim Email Tertahan (' + emailRetryableCount + ')')"></span>
                         </button>
@@ -842,7 +945,7 @@
                             type="button"
                             x-show="errorCount > 0 && !isCommitting"
                             @click="retryFailed()"
-                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-amber-300 dark:border-amber-700 bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-amber-900 transition"
+                            class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border border-rose-500/30 bg-rose-500/12 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
                         >
                             <span>Coba Ulang Gagal (<span x-text="errorCount"></span>)</span>
                         </button>
@@ -851,7 +954,7 @@
                             type="button"
                             @click="commitSelected()"
                             :disabled="isScanning || isPrechecking || isCommitting || readySelectedCount === 0"
-                            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition"
+                            class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#F47920] hover:bg-[#dc6815] disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition cursor-pointer"
                         >
                             <svg x-show="isCommitting" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -2023,12 +2126,12 @@
                 },
 
                 getRowBadgeClass(row) {
-                    if (row.commit_status === 'committing') return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300';
-                    if (row.commit_status === 'success') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
-                    if (row.commit_status === 'error' || row.precheck_status === 'blocked') return 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300';
-                    if (row.precheck_status === 'warning') return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
-                    if (row.precheck_status === 'ready') return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
-                    return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300';
+                    if (row.commit_status === 'committing') return 'bg-indigo-500/12 text-indigo-700 dark:bg-indigo-500/18 dark:text-indigo-300';
+                    if (row.commit_status === 'success') return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-300';
+                    if (row.commit_status === 'error' || row.precheck_status === 'blocked') return 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/18 dark:text-rose-300';
+                    if (row.precheck_status === 'warning') return 'bg-amber-500/14 text-amber-800 dark:bg-amber-500/18 dark:text-amber-300';
+                    if (row.precheck_status === 'ready') return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/18 dark:text-emerald-300';
+                    return 'bg-slate-500/12 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300';
                 },
 
                 getEmailBadgeLabel(status) {
@@ -2040,9 +2143,9 @@
                 },
 
                 getEmailBadgeClass(status) {
-                    if (status === 'sent') return 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800';
-                    if (status === 'skipped' || status === 'waiting_verification') return 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800';
-                    return 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800';
+                    if (status === 'sent') return 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300';
+                    if (status === 'skipped' || status === 'waiting_verification') return 'bg-amber-500/10 text-amber-800 border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-300';
+                    return 'bg-rose-500/10 text-rose-700 border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-300';
                 },
             };
         }
