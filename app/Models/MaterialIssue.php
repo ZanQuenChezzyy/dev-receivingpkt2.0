@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BadgeMilestoneService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -78,6 +79,10 @@ class MaterialIssue extends Model
                 }
                 $model->mir_number = "MIR/{$month}/".str_pad($nextId, 4, '0', STR_PAD_LEFT);
             }
+        });
+
+        static::created(function (MaterialIssue $materialIssue): void {
+            app(BadgeMilestoneService::class)->syncMilestonesForUsers([$materialIssue->created_by]);
         });
     }
 

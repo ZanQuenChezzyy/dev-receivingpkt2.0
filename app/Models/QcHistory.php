@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BadgeMilestoneService;
 use Illuminate\Database\Eloquent\Model;
 
 class QcHistory extends Model
@@ -33,6 +34,8 @@ class QcHistory extends Model
 
                 $doReceipt->save();
             }
+
+            app(BadgeMilestoneService::class)->syncMilestonesForUsers([$qcHistory->created_by]);
         });
     }
 }

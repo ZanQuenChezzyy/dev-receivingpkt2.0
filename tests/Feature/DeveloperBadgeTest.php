@@ -191,8 +191,8 @@ test('Regular staff user can customize Classic Clean badge while exclusive anima
         ->assertSee('Blazing Ember')
         ->assertSee('Solar Aurora')
         ->assertSee('Terkunci')
-        ->assertSee('Misi 1.000 lalu kelipatan 5.000 DO, GRS/RDTV & Gudang (1 badge/tahap) atau hak eksklusif Developer')
-        ->assertSee('Misi 50.000 DO, GRS/RDTV & Gudang atau hak eksklusif Developer')
+        ->assertSee('Misi 1.000 lalu kelipatan 5.000 Aktivitas (1 badge/tahap) atau hak eksklusif Developer')
+        ->assertSee('Misi 50.000 Aktivitas atau hak eksklusif Developer')
         ->fillForm([
             'name' => 'Staff Biasa',
             'npk' => '2100103',
@@ -473,7 +473,7 @@ test('EditUser page renders full profile editor with hero preview, cover photo, 
     Livewire::test(EditUser::class, ['record' => $target->getRouteKey()])
         ->assertSee('Tampilan di Tabel Sistem')
         ->assertSee('Foto Sampul (Cover Photo / GIF)')
-        ->assertSee('Misi Sekretaris — Penerimaan DO, GRS/RDTV & Pengiriman Gudang')
+        ->assertSee('Misi Total Aktivitas Sistem')
         ->assertSee('Gaya Badge')
         ->fillForm([
             'name' => 'Target Sekretaris Baru',
@@ -493,7 +493,7 @@ test('EditUser page renders full profile editor with hero preview, cover photo, 
         ->and(UserBadgeRenderer::render($target))->toContain('pkt-user-pill--emerald_sovereign');
 });
 
-test('BadgeMilestoneService resolves role-specific mission tracks accurately', function (): void {
+test('BadgeMilestoneService synchronizes mission progress with Total Aktivitas across all roles', function (): void {
     $service = app(BadgeMilestoneService::class);
 
     $operator = User::query()->create(['name' => 'Op 1', 'email' => 'op1@pkt.test', 'password' => bcrypt('password')]);
@@ -514,19 +514,13 @@ test('BadgeMilestoneService resolves role-specific mission tracks accurately', f
     $sekretaris = User::query()->create(['name' => 'Sekre 1', 'email' => 'sekre1@pkt.test', 'password' => bcrypt('password')]);
     $sekretaris->assignRole('Sekretaris');
 
-    expect($service->resolveMissionProfile($operator)['track'])->toBe(BadgeMilestoneService::TRACK_OPERATOR_DO)
-        ->and($service->resolveMissionProfile($operator)['unit_label'])->toBe('Penerimaan DO')
-        ->and($service->resolveMissionProfile($adminChem)['track'])->toBe(BadgeMilestoneService::TRACK_ADMIN_DO_GRS)
-        ->and($service->resolveMissionProfile($adminChem)['unit_label'])->toBe('DO & GRS/RDTV')
-        ->and($service->resolveMissionProfile($adminBb)['track'])->toBe(BadgeMilestoneService::TRACK_ADMIN_BAHAN_BAKU)
-        ->and($service->resolveMissionProfile($adminBb)['unit_label'])->toBe('DO, GRS/RDTV & NPK')
-        ->and($service->calculateMissionCount($adminBb, BadgeMilestoneService::TRACK_ADMIN_BAHAN_BAKU)['breakdown_text'])->toBe('0 DO • 0 GRS/RDTV • 0 Monitoring NPK')
-        ->and($service->resolveMissionProfile($adminSpare)['track'])->toBe(BadgeMilestoneService::TRACK_ADMIN_SPAREPART_WAREHOUSE)
-        ->and($service->resolveMissionProfile($adminSpare)['unit_label'])->toBe('DO, GRS/RDTV & Gudang')
-        ->and($service->calculateMissionCount($adminSpare, BadgeMilestoneService::TRACK_ADMIN_SPAREPART_WAREHOUSE)['breakdown_text'])->toBe('0 DO • 0 GRS/RDTV • 0 Pengiriman Gudang')
-        ->and($service->resolveMissionProfile($sekretaris)['track'])->toBe(BadgeMilestoneService::TRACK_ADMIN_SPAREPART_WAREHOUSE)
-        ->and($service->resolveMissionProfile($sekretaris)['unit_label'])->toBe('DO, GRS/RDTV & Gudang')
-        ->and($service->calculateMissionCount($sekretaris, BadgeMilestoneService::TRACK_ADMIN_SPAREPART_WAREHOUSE)['breakdown_text'])->toBe('0 DO • 0 GRS/RDTV • 0 Pengiriman Gudang')
-        ->and($service->resolveMissionProfile($staffInv)['track'])->toBe(BadgeMilestoneService::TRACK_STAFF_INVOICE)
-        ->and($service->resolveMissionProfile($staffInv)['unit_label'])->toBe('Invoice Ditangani');
+    foreach ([$operator, $adminChem, $adminSpare, $adminBb, $staffInv, $sekretaris] as $user) {
+        $profile = $service->resolveMissionProfile($user);
+        $metrics = $service->calculateMissionCount($user);
+
+        expect($profile['track'])->toBe(BadgeMilestoneService::TRACK_TOTAL_ACTIVITY)
+            ->and($profile['unit_label'])->toBe('Aktivitas')
+            ->and($profile['mission_title'])->toBe('Misi Total Aktivitas Sistem')
+            ->and($metrics['breakdown_text'])->toBe('0 Penerimaan & GRS • 0 Gudang & MIR • 0 Invoice & Monitoring');
+    }
 });

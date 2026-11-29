@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BadgeMilestoneService;
 use Illuminate\Database\Eloquent\Model;
 
 class Transmittal extends Model
@@ -27,6 +28,10 @@ class Transmittal extends Model
     protected static function boot()
     {
         parent::boot();
+
+        static::created(function (Transmittal $transmittal): void {
+            app(BadgeMilestoneService::class)->syncMilestonesForUsers([$transmittal->created_by]);
+        });
 
         static::deleting(function ($transmittal) {
             // Dapatkan ID DO yang terkait dengan transmittal ini

@@ -24,6 +24,8 @@ class BadgeMilestoneService
 
     public const MILESTONE_TIER_3 = 50000;
 
+    public const TRACK_TOTAL_ACTIVITY = 'total_activity';
+
     public const TRACK_OPERATOR_DO = 'operator_do';
 
     public const TRACK_ADMIN_DO_GRS = 'admin_do_grs';
@@ -88,79 +90,14 @@ class BadgeMilestoneService
             $roleNames = [];
         }
 
-        $lowerMap = [];
-        foreach ($roleNames as $roleName) {
-            $lowerMap[strtolower($roleName)] = $roleName;
-        }
-
-        // 1. Admin Bahan Baku / Staff Bahan Baku (DO + GRS/RDTV + Monitoring NPK)
-        foreach (self::ADMIN_BAHAN_BAKU_ROLES as $candidate) {
-            $key = strtolower($candidate);
-            if (array_key_exists($key, $lowerMap)) {
-                $displayRole = $lowerMap[$key];
-
-                return [
-                    'track' => self::TRACK_ADMIN_BAHAN_BAKU,
-                    'role_label' => $displayRole,
-                    'mission_title' => "Misi {$displayRole} — Penerimaan DO, GRS/RDTV & Monitoring NPK",
-                    'mission_description' => 'Selesaikan penerimaan DO, penerbitan GRS/RDTV, dan pencatatan Monitoring NPK sebanyak-banyaknya untuk membuka hadiah badge eksklusif dan tier tertinggi.',
-                    'unit_label' => 'DO, GRS/RDTV & NPK',
-                ];
-            }
-        }
-
-        // 2. Admin Sparepart / Staff Sparepart / Sekretaris (DO + GRS/RDTV + Pengiriman Gudang)
-        foreach (self::ADMIN_SPAREPART_WAREHOUSE_ROLES as $candidate) {
-            $key = strtolower($candidate);
-            if (array_key_exists($key, $lowerMap)) {
-                $displayRole = $lowerMap[$key];
-
-                return [
-                    'track' => self::TRACK_ADMIN_SPAREPART_WAREHOUSE,
-                    'role_label' => $displayRole,
-                    'mission_title' => "Misi {$displayRole} — Penerimaan DO, GRS/RDTV & Pengiriman Gudang",
-                    'mission_description' => 'Selesaikan penerimaan DO, penerbitan GRS/RDTV, dan pengiriman gudang sebanyak-banyaknya untuk membuka hadiah badge eksklusif dan tier tertinggi.',
-                    'unit_label' => 'DO, GRS/RDTV & Gudang',
-                ];
-            }
-        }
-
-        // 3. Admin Chemical / Staff Chemical (DO + GRS/RDTV)
-        foreach (self::ADMIN_DO_GRS_ROLES as $candidate) {
-            $key = strtolower($candidate);
-            if (array_key_exists($key, $lowerMap)) {
-                $displayRole = $lowerMap[$key];
-
-                return [
-                    'track' => self::TRACK_ADMIN_DO_GRS,
-                    'role_label' => $displayRole,
-                    'mission_title' => "Misi {$displayRole} — Penerimaan DO & GRS/RDTV",
-                    'mission_description' => 'Selesaikan penerimaan DO dan penerbitan GRS/RDTV sebanyak-banyaknya untuk membuka hadiah badge eksklusif dan tier tertinggi.',
-                    'unit_label' => 'DO & GRS/RDTV',
-                ];
-            }
-        }
-
-        // 4. Staff Invoice (Penanganan Invoice)
-        if (array_key_exists('staff invoice', $lowerMap)) {
-            return [
-                'track' => self::TRACK_STAFF_INVOICE,
-                'role_label' => $lowerMap['staff invoice'],
-                'mission_title' => 'Misi Staff Invoice — Penanganan Invoice',
-                'mission_description' => 'Tangani dokumen invoice sebagai PIC sebanyak-banyaknya untuk membuka hadiah badge eksklusif dan tier tertinggi.',
-                'unit_label' => 'Invoice Ditangani',
-            ];
-        }
-
-        // 5. Operator & Role Umum Lainnya (Penerimaan DO)
-        $displayRole = $lowerMap['operator'] ?? ($roleNames[0] ?? 'Operator');
+        $displayRole = $roleNames[0] ?? 'Pengguna';
 
         return [
-            'track' => self::TRACK_OPERATOR_DO,
+            'track' => self::TRACK_TOTAL_ACTIVITY,
             'role_label' => $displayRole,
-            'mission_title' => "Misi {$displayRole} — Penerimaan DO",
-            'mission_description' => 'Selesaikan penerimaan DO sebanyak-banyaknya untuk membuka hadiah badge eksklusif dan tier tertinggi.',
-            'unit_label' => 'Penerimaan DO',
+            'mission_title' => 'Misi Total Aktivitas Sistem',
+            'mission_description' => 'Kumpulkan total aktivitas operasional lintas modul (Penerimaan & GRS, Gudang & MIR, serta Invoice & Monitoring) untuk membuka hadiah badge eksklusif dan tier tertinggi.',
+            'unit_label' => 'Aktivitas',
         ];
     }
 
@@ -282,84 +219,42 @@ class BadgeMilestoneService
     }
 
     /**
-     * Menghitung skor misi sesuai track role pengguna beserta rincian sumbernya.
+     * Menghitung skor misi berdasarkan Total Aktivitas lintas modul (sinkron dengan UserActivityLogService).
      *
-     * @return array{total: int, do_count: int, grs_count: int, invoice_count: int, warehouse_count: int, npk_count: int, breakdown_text: ?string}
+     * @return array{
+     *     total: int,
+     *     receiving_grs_count: int,
+     *     warehouse_mir_count: int,
+     *     invoice_monitoring_count: int,
+     *     do_count: int,
+     *     grs_count: int,
+     *     invoice_count: int,
+     *     warehouse_count: int,
+     *     npk_count: int,
+     *     breakdown_text: ?string
+     * }
      */
-    public function calculateMissionCount(User $user, string $track): array
+    public function calculateMissionCount(User $user, string $track = self::TRACK_TOTAL_ACTIVITY): array
     {
-        if ($track === self::TRACK_STAFF_INVOICE) {
-            $invoiceCount = $this->countUserHandledInvoices($user);
-
-            return [
-                'total' => $invoiceCount,
-                'do_count' => 0,
-                'grs_count' => 0,
-                'invoice_count' => $invoiceCount,
-                'warehouse_count' => 0,
-                'npk_count' => 0,
-                'breakdown_text' => null,
-            ];
-        }
-
-        $doCount = $this->countUserDeliveryOrderReceipts($user);
-
-        if ($track === self::TRACK_ADMIN_BAHAN_BAKU) {
-            $grsCount = $this->countUserGrsRdtvs($user);
-            $npkCount = $this->countUserMonitoringNpks($user);
-
-            return [
-                'total' => $doCount + $grsCount + $npkCount,
-                'do_count' => $doCount,
-                'grs_count' => $grsCount,
-                'invoice_count' => 0,
-                'warehouse_count' => 0,
-                'npk_count' => $npkCount,
-                'breakdown_text' => number_format($doCount, 0, ',', '.').' DO • '
-                    .number_format($grsCount, 0, ',', '.').' GRS/RDTV • '
-                    .number_format($npkCount, 0, ',', '.').' Monitoring NPK',
-            ];
-        }
-
-        if ($track === self::TRACK_ADMIN_SPAREPART_WAREHOUSE) {
-            $grsCount = $this->countUserGrsRdtvs($user);
-            $warehouseCount = $this->countUserWarehouseDeliveries($user);
-
-            return [
-                'total' => $doCount + $grsCount + $warehouseCount,
-                'do_count' => $doCount,
-                'grs_count' => $grsCount,
-                'invoice_count' => 0,
-                'warehouse_count' => $warehouseCount,
-                'npk_count' => 0,
-                'breakdown_text' => number_format($doCount, 0, ',', '.').' DO • '
-                    .number_format($grsCount, 0, ',', '.').' GRS/RDTV • '
-                    .number_format($warehouseCount, 0, ',', '.').' Pengiriman Gudang',
-            ];
-        }
-
-        if ($track === self::TRACK_ADMIN_DO_GRS) {
-            $grsCount = $this->countUserGrsRdtvs($user);
-
-            return [
-                'total' => $doCount + $grsCount,
-                'do_count' => $doCount,
-                'grs_count' => $grsCount,
-                'invoice_count' => 0,
-                'warehouse_count' => 0,
-                'npk_count' => 0,
-                'breakdown_text' => number_format($doCount, 0, ',', '.').' DO • '.number_format($grsCount, 0, ',', '.').' GRS/RDTV',
-            ];
-        }
+        $summary = app(UserActivityLogService::class)->getSummaryCounts($user);
+        $total = (int) ($summary['total'] ?? 0);
+        $receivingGrs = (int) ($summary['receiving_grs'] ?? 0);
+        $warehouseMir = (int) ($summary['warehouse_mir'] ?? 0);
+        $invoiceMonitoring = (int) ($summary['invoice_monitoring'] ?? 0);
 
         return [
-            'total' => $doCount,
-            'do_count' => $doCount,
+            'total' => $total,
+            'receiving_grs_count' => $receivingGrs,
+            'warehouse_mir_count' => $warehouseMir,
+            'invoice_monitoring_count' => $invoiceMonitoring,
+            'do_count' => $receivingGrs,
             'grs_count' => 0,
-            'invoice_count' => 0,
-            'warehouse_count' => 0,
+            'invoice_count' => $invoiceMonitoring,
+            'warehouse_count' => $warehouseMir,
             'npk_count' => 0,
-            'breakdown_text' => null,
+            'breakdown_text' => number_format($receivingGrs, 0, ',', '.').' Penerimaan & GRS • '
+                .number_format($warehouseMir, 0, ',', '.').' Gudang & MIR • '
+                .number_format($invoiceMonitoring, 0, ',', '.').' Invoice & Monitoring',
         ];
     }
 
