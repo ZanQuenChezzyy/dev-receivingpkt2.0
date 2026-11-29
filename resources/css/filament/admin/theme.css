@@ -8338,10 +8338,11 @@ html.pkt-curtain-lock body {
 }
 
 /* =========================================================
-   H6. BENTO NOTIFICATION SLIDE-OVER & FRAMER MOTION SPRING UI
+   H6. UNIVERSAL BENTO SLIDE-OVER DRAWERS (FILTER, NOTIFIKASI, DLL.)
+       & FRAMER MOTION SPRING UI
    ========================================================= */
-.pkt-notifications-modal > .fi-modal-window-ctn,
-.fi-modal.pkt-notifications-modal > .fi-modal-window-ctn {
+.fi-modal.fi-modal-slide-over > .fi-modal-window-ctn,
+.pkt-notifications-modal > .fi-modal-window-ctn {
     display: flex !important;
     align-items: stretch !important;
     justify-content: flex-end !important;
@@ -8350,20 +8351,23 @@ html.pkt-curtain-lock body {
     box-sizing: border-box !important;
 }
 
+.fi-modal.fi-modal-slide-over.fi-modal-slide-over-from-start > .fi-modal-window-ctn {
+    justify-content: flex-start !important;
+}
+
 @media (max-width: 639px) {
-    .pkt-notifications-modal > .fi-modal-window-ctn,
-    .fi-modal.pkt-notifications-modal > .fi-modal-window-ctn {
+    .fi-modal.fi-modal-slide-over > .fi-modal-window-ctn,
+    .pkt-notifications-modal > .fi-modal-window-ctn {
         padding: 0 !important;
     }
 }
 
-.pkt-notifications-modal .fi-modal-window,
-.fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+.fi-modal.fi-modal-slide-over .fi-modal-window,
+.pkt-notifications-modal .fi-modal-window {
     margin: 0 !important;
     height: 100% !important;
     max-height: 100% !important;
     width: 100% !important;
-    max-width: 28rem !important;
     border-radius: 1.5rem !important;
     overflow: hidden !important;
     display: flex !important;
@@ -8378,53 +8382,66 @@ html.pkt-curtain-lock body {
     will-change: transform, opacity;
 }
 
-.pkt-notifications-modal .fi-modal-window.fi-transition-enter {
+.pkt-notifications-modal .fi-modal-window {
+    max-width: 28rem !important;
+}
+
+.fi-modal.fi-modal-slide-over.fi-modal-slide-over-from-start .fi-modal-window {
+    transform-origin: left center !important;
+}
+
+.fi-modal.fi-modal-slide-over .fi-modal-window.fi-transition-enter {
     transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.24s ease !important;
 }
 
-.pkt-notifications-modal .fi-modal-window.fi-transition-leave {
+.fi-modal.fi-modal-slide-over .fi-modal-window.fi-transition-leave {
     transition: transform 0.24s cubic-bezier(0.4, 0, 1, 1), opacity 0.2s ease !important;
 }
 
-.pkt-notifications-modal .fi-modal-window.fi-transition-enter-start,
-.pkt-notifications-modal .fi-modal-window.fi-transition-leave-end {
+.fi-modal.fi-modal-slide-over .fi-modal-window.fi-transition-enter-start,
+.fi-modal.fi-modal-slide-over .fi-modal-window.fi-transition-leave-end {
     --tw-translate-x: 0px !important;
     --tw-translate-y: 0px !important;
     transform: translate3d(44px, 0, 0) scale(0.97) !important;
     opacity: 0 !important;
 }
 
-.pkt-notifications-modal .fi-modal-window.fi-transition-enter-end,
-.pkt-notifications-modal .fi-modal-window.fi-transition-leave-start {
+.fi-modal.fi-modal-slide-over.fi-modal-slide-over-from-start .fi-modal-window.fi-transition-enter-start,
+.fi-modal.fi-modal-slide-over.fi-modal-slide-over-from-start .fi-modal-window.fi-transition-leave-end {
+    transform: translate3d(-44px, 0, 0) scale(0.97) !important;
+}
+
+.fi-modal.fi-modal-slide-over .fi-modal-window.fi-transition-enter-end,
+.fi-modal.fi-modal-slide-over .fi-modal-window.fi-transition-leave-start {
     --tw-translate-x: 0px !important;
     --tw-translate-y: 0px !important;
     transform: translate3d(0, 0, 0) scale(1) !important;
     opacity: 1 !important;
 }
 
-.pkt-notifications-modal .fi-modal-close-overlay {
+.fi-modal.fi-modal-slide-over .fi-modal-close-overlay {
     backdrop-filter: blur(4px) !important;
     -webkit-backdrop-filter: blur(4px) !important;
     transition: opacity 0.28s cubic-bezier(0.32, 0.72, 0, 1) !important;
 }
 
 @media (max-width: 639px) {
-    .pkt-notifications-modal .fi-modal-window,
-    .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+    .fi-modal.fi-modal-slide-over .fi-modal-window,
+    .pkt-notifications-modal .fi-modal-window {
         max-width: 100% !important;
         border-radius: 1.25rem 0 0 1.25rem !important;
     }
 }
 
-.dark .pkt-notifications-modal .fi-modal-window,
-.dark .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+.dark .fi-modal.fi-modal-slide-over .fi-modal-window,
+.dark .pkt-notifications-modal .fi-modal-window {
     background: #151B24 !important;
     border-color: rgba(255, 255, 255, 0.09) !important;
     box-shadow: 0 28px 72px -18px rgba(0, 0, 0, 0.78) !important;
 }
 
-.pkt-notifications-modal .fi-modal-header,
-.fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-header {
+.fi-modal.fi-modal-slide-over .fi-modal-header,
+.pkt-notifications-modal .fi-modal-header {
     position: relative !important;
     top: auto !important;
     margin: 0 !important;
@@ -8435,17 +8452,39 @@ html.pkt-curtain-lock body {
     border-bottom: 1px solid rgba(16, 20, 26, 0.07) !important;
 }
 
-.dark .pkt-notifications-modal .fi-modal-header,
-.dark .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-header {
+.dark .fi-modal.fi-modal-slide-over .fi-modal-header,
+.dark .pkt-notifications-modal .fi-modal-header {
     background: linear-gradient(135deg, rgba(0, 84, 166, 0.14) 0%, rgba(244, 121, 32, 0.09) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 
-.pkt-notifications-modal .fi-modal-close-btn {
+.fi-modal.fi-modal-slide-over .fi-modal-close-btn {
     position: absolute !important;
     top: 1.05rem !important;
     right: 1.05rem !important;
     margin: 0 !important;
+}
+
+.fi-modal.fi-modal-slide-over .fi-modal-content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    padding: 1.25rem !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent !important;
+}
+
+.fi-modal.fi-modal-slide-over .fi-modal-footer {
+    flex-shrink: 0 !important;
+    padding: 1rem 1.25rem !important;
+    background: rgba(248, 250, 252, 0.85) !important;
+    border-top: 1px solid rgba(16, 20, 26, 0.06) !important;
+}
+
+.dark .fi-modal.fi-modal-slide-over .fi-modal-footer {
+    background: rgba(15, 20, 28, 0.65) !important;
+    border-top-color: rgba(255, 255, 255, 0.07) !important;
 }
 
 .pkt-notifications-modal .pkt-no-header-actions {
@@ -8675,9 +8714,9 @@ html.pkt-curtain-lock body {
     animation: pkt-framer-badge-pop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.fi-dropdown-panel:has([data-pkt-user-menu-hero]) {
+.fi-dropdown-panel:has([data-pkt-user-menu-hero]),
+.fi-dropdown-panel:has(.fi-ta-filters) {
     border-radius: 1.35rem !important;
-    overflow: hidden !important;
     border: 1px solid rgba(16, 20, 26, 0.08) !important;
     background: #FFFFFF !important;
     box-shadow: 0 22px 54px -16px rgba(10, 25, 47, 0.24), 0 6px 18px -8px rgba(10, 25, 47, 0.1) !important;
@@ -8687,13 +8726,19 @@ html.pkt-curtain-lock body {
     will-change: transform, opacity;
 }
 
-.fi-dropdown-panel:has([data-pkt-user-menu-hero]).fi-opacity-0 {
+.fi-dropdown-panel:has([data-pkt-user-menu-hero]) {
+    overflow: hidden !important;
+}
+
+.fi-dropdown-panel:has([data-pkt-user-menu-hero]).fi-opacity-0,
+.fi-dropdown-panel:has(.fi-ta-filters).fi-opacity-0 {
     animation: none !important;
     opacity: 0 !important;
     transform: translate3d(0, -6px, 0) scale(0.95) !important;
 }
 
-.dark .fi-dropdown-panel:has([data-pkt-user-menu-hero]) {
+.dark .fi-dropdown-panel:has([data-pkt-user-menu-hero]),
+.dark .fi-dropdown-panel:has(.fi-ta-filters) {
     background: #151B24 !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
     box-shadow: 0 26px 64px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
