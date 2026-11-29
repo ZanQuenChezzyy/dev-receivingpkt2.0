@@ -7816,6 +7816,27 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     cursor: not-allowed;
 }
 
+.pkt-profile-radio-grid .fi-fo-radio > div:has(.pkt-badge-claim-btn) {
+    border: 1.5px solid rgba(244, 121, 32, 0.42);
+    background: rgba(244, 121, 32, 0.05);
+    opacity: 1;
+}
+
+.dark .pkt-profile-radio-grid .fi-fo-radio > div:has(.pkt-badge-claim-btn) {
+    border-color: rgba(244, 121, 32, 0.45);
+    background: rgba(244, 121, 32, 0.08);
+}
+
+.pkt-profile-radio-grid .fi-fo-radio > div:has(.pkt-badge-claim-btn):hover {
+    border-color: #F47920;
+    transform: translateY(-2px);
+}
+
+.pkt-profile-radio-grid .pkt-badge-claim-btn {
+    pointer-events: auto !important;
+    cursor: pointer !important;
+}
+
 /* Topbar User Menu Hero Header: Explicit Light & Dark Hover Surface */
 .pkt-user-menu-hero {
     background: transparent;

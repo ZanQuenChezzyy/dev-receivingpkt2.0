@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\BadgeMilestoneService;
 use App\Services\UserBadgeRenderer;
 use App\Support\UserProfileFormSupport;
+use Filament\Actions\Action;
 use Filament\Auth\Pages\EditProfile as BaseEditProfile;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Radio;
@@ -38,6 +39,31 @@ class EditProfile extends BaseEditProfile
         if ($user) {
             app(BadgeMilestoneService::class)->syncMilestonesAndNotify($user);
         }
+    }
+
+    public function claimBadgeGiftAction(): Action
+    {
+        return Action::make('claimBadgeGift')
+            ->label('Ambil Hadiah')
+            ->requiresConfirmation()
+            ->modalIcon('heroicon-o-gift')
+            ->modalIconColor('warning')
+            ->modalHeading('Ambil Hadiah Badge?')
+            ->modalDescription(function (array $arguments): string {
+                $style = (string) ($arguments['badgeStyle'] ?? '');
+                $badgeName = User::exclusiveAnimatedBadgeOptions()[$style] ?? 'badge pilihan Anda';
+
+                return "Apakah Anda yakin ingin mengambil hadiah badge \"{$badgeName}\"? Badge akan langsung terbuka dan aktif pada profil Anda, serta slot hadiah yang dipakai tidak dapat dibatalkan.";
+            })
+            ->modalSubmitActionLabel('Ya, Ambil Hadiah')
+            ->modalCancelActionLabel('Batal')
+            ->color('warning')
+            ->action(function (array $arguments): void {
+                $style = (string) ($arguments['badgeStyle'] ?? '');
+                if ($style !== '') {
+                    $this->claimBadgeGift($style);
+                }
+            });
     }
 
     public function claimBadgeGift(string $badgeStyle): void
@@ -306,7 +332,7 @@ class EditProfile extends BaseEditProfile
                                         /** @var ?User $user */
                                         $user = filament()->auth()->user();
 
-                                        return UserProfileFormSupport::badgeStyleRadioOptions($user);
+                                        return UserProfileFormSupport::badgeStyleRadioOptions($user, allowInlineClaimButtons: true);
                                     })
                                     ->in(function (): array {
                                         /** @var ?User $user */

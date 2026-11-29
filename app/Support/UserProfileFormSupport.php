@@ -144,59 +144,46 @@ class UserProfileFormSupport
         $giftBanner = '';
 
         if ($allowClaimButtons && $progress['has_any_pending_gift']) {
-            $buttons = [];
-
-            foreach ($progress['claimable_choice_badges'] as $badgeKey) {
-                $label = User::exclusiveAnimatedBadgeOptions()[$badgeKey] ?? $badgeKey;
-                $buttons[] = '<button type="button" wire:click="claimBadgeGift(\''.$badgeKey.'\')" wire:loading.attr="disabled" '
-                    .'class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-[#F47920] hover:bg-[#e06512] text-white shadow-sm transition-colors cursor-pointer">'
-                    .'<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2a2.5 2.5 0 0 0-2.45 2H4.75A1.75 1.75 0 0 0 3 5.75v2.5C3 9.216 3.784 10 4.75 10H9.25V5.5h1.5V10h4.5A1.75 1.75 0 0 0 17 8.25v-2.5A1.75 1.75 0 0 0 15.25 4h-2.8A2.5 2.5 0 0 0 10 2ZM4 11.5v4.75C4 17.216 4.784 18 5.75 18H9.25v-6.5H4Zm6.75 6.5h3.5A1.75 1.75 0 0 0 16 16.25V11.5h-5.25V18Z" /></svg>'
-                    .'Ambil '.e($label)
-                    .'</button>';
-            }
-
-            foreach ($progress['claimable_mythic_badges'] as $mythicKey) {
-                $mythicName = User::mythicBadgeOptions()[$mythicKey] ?? $mythicKey;
-                $btnGradient = match ($mythicKey) {
-                    User::DEVELOPER_BADGE_EMERALD_SOVEREIGN => 'from-[#065F46] via-[#0D9488] to-[#10B981]',
-                    User::DEVELOPER_BADGE_CRIMSON_ECLIPSE => 'from-[#881337] via-[#DC2626] to-[#FB7185]',
-                    default => 'from-[#0054A6] via-[#0B67C2] to-[#F47920]',
-                };
-                $buttons[] = '<button type="button" wire:click="claimBadgeGift(\''.$mythicKey.'\')" wire:loading.attr="disabled" '
-                    .'class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-gradient-to-r '.$btnGradient.' text-white shadow-md hover:opacity-95 transition-opacity cursor-pointer">'
-                    .'<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5l2.35 6.15L20.5 10l-6.15 2.35L12 18.5l-2.35-6.15L3.5 10l6.15-2.35L12 1.5z" /></svg>'
-                    .'Ambil '.e($mythicName)
-                    .'</button>';
-            }
-
             $slotRemaining = $progress['pending_choice_slots'];
-            $giftSubtitle = $slotRemaining > 0 && $progress['claimable_mythic_badges'] === []
-                ? "Anda memiliki {$slotRemaining} slot hadiah badge Eksklusif (misi 1.000 lalu kelipatan 5.000 {$progress['unit_label']}). Pilih badge yang ingin dibuka:"
-                : "Target misi {$progress['unit_label']} telah tercapai. Klik tombol di bawah untuk mengklaim hadiah badge Anda:";
+            $hasMythicGift = $progress['claimable_mythic_badges'] !== [];
+            $giftSubtitle = $slotRemaining > 0 && ! $hasMythicGift
+                ? "Anda memiliki {$slotRemaining} slot hadiah badge Eksklusif. Klik tombol Ambil Hadiah langsung pada kartu badge yang ingin Anda buka di bawah ini."
+                : 'Hadiah badge misi Anda sudah tersedia. Klik tombol Ambil Hadiah langsung pada kartu badge yang diinginkan di bawah ini.';
 
-            $giftBanner = '<div class="mb-4 rounded-2xl p-4 bg-gradient-to-r from-[#F47920]/12 via-amber-500/8 to-[#0054A6]/10 border border-[#F47920]/35 dark:border-[#F47920]/40">'
-                .'<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">'
-                .'<div class="flex items-start gap-3">'
+            $giftBanner = '<div class="mb-4 rounded-2xl p-3.5 bg-gradient-to-r from-[#F47920]/12 via-amber-500/8 to-[#0054A6]/10 border border-[#F47920]/35 dark:border-[#F47920]/40">'
+                .'<div class="flex items-center justify-between gap-3">'
+                .'<div class="flex items-center gap-3 min-w-0">'
                 .'<span class="w-9 h-9 rounded-2xl bg-[#F47920] text-white inline-flex items-center justify-center shrink-0 shadow-sm">'
-                .'<svg class="w-4.5 h-4.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2a2.5 2.5 0 0 0-2.45 2H4.75A1.75 1.75 0 0 0 3 5.75v2.5C3 9.216 3.784 10 4.75 10H9.25V5.5h1.5V10h4.5A1.75 1.75 0 0 0 17 8.25v-2.5A1.75 1.75 0 0 0 15.25 4h-2.8A2.5 2.5 0 0 0 10 2ZM4 11.5v4.75C4 17.216 4.784 18 5.75 18H9.25v-6.5H4Zm6.75 6.5h3.5A1.75 1.75 0 0 0 16 16.25V11.5h-5.25V18Z" /></svg>'
+                .'<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2a2.5 2.5 0 0 0-2.45 2H4.75A1.75 1.75 0 0 0 3 5.75v2.5C3 9.216 3.784 10 4.75 10H9.25V5.5h1.5V10h4.5A1.75 1.75 0 0 0 17 8.25v-2.5A1.75 1.75 0 0 0 15.25 4h-2.8A2.5 2.5 0 0 0 10 2ZM4 11.5v4.75C4 17.216 4.784 18 5.75 18H9.25v-6.5H4Zm6.75 6.5h3.5A1.75 1.75 0 0 0 16 16.25V11.5h-5.25V18Z" /></svg>'
                 .'</span>'
-                .'<div>'
+                .'<div class="min-w-0">'
                 .'<div class="text-sm font-bold text-[#10141A] dark:text-white">Hadiah Misi Badge Siap Diambil</div>'
                 .'<div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">'.e($giftSubtitle).'</div>'
                 .'</div>'
                 .'</div>'
-                .'<div class="flex flex-wrap items-center gap-2 shrink-0">'.implode('', $buttons).'</div>'
+                .'<span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F47920] text-white shrink-0">Pilih di Bawah</span>'
                 .'</div>'
                 .'</div>';
         }
 
         $cards = [];
         foreach ($progress['milestones'] as $milestone) {
-            $statusPill = match (true) {
-                $milestone['completed'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Diklaim</span>',
-                $milestone['reached'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/15 text-[#F47920] dark:text-orange-300">Siap Diambil</span>',
-                default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/75 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 tabular-nums">'.number_format(min($progress['mission_count'], $milestone['target']), 0, ',', '.').' / '.number_format($milestone['target'], 0, ',', '.').'</span>',
-            };
+            $customPill = $milestone['progress_pill'] ?? null;
+
+            if (is_string($customPill) && $customPill !== '') {
+                $pillColor = match (true) {
+                    $milestone['completed'] => 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold',
+                    $milestone['reached'] => 'bg-[#F47920]/15 text-[#F47920] dark:text-orange-300 font-bold',
+                    default => 'bg-slate-200/75 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 font-semibold',
+                };
+                $statusPill = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] tabular-nums '.$pillColor.'">'.e($customPill).'</span>';
+            } else {
+                $statusPill = match (true) {
+                    $milestone['completed'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Diklaim</span>',
+                    $milestone['reached'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/15 text-[#F47920] dark:text-orange-300">Siap Diambil</span>',
+                    default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/75 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 tabular-nums">'.number_format(min($progress['mission_count'], $milestone['target']), 0, ',', '.').' / '.number_format($milestone['target'], 0, ',', '.').'</span>',
+                };
+            }
 
             $barColor = match (true) {
                 $milestone['completed'] => 'bg-emerald-500',
@@ -249,13 +236,27 @@ class UserProfileFormSupport
         ?User $user,
         bool $unlockAllForEditor = false,
         ?bool $hasFullAccessOverride = null,
+        bool $allowInlineClaimButtons = false,
     ): array {
         $hasFullAccess = $hasFullAccessOverride ?? (bool) $user?->hasFullExclusiveBadgeAccess();
         $roleLabel = $user?->primaryAnimatedBadgeRole()
             ?? ($user?->roles->first()?->name ?? 'User');
 
+        $claimableBadgeKeys = [];
+        if ($allowInlineClaimButtons && $user && ! $hasFullAccess) {
+            $missionProgress = app(BadgeMilestoneService::class)->getProgress($user);
+            $claimableBadgeKeys = array_values(array_unique([
+                ...$missionProgress['claimable_choice_badges'],
+                ...$missionProgress['claimable_mythic_badges'],
+            ]));
+        }
+
         $lockIcon = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">'
             .'<path fill-rule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clip-rule="evenodd" />'
+            .'</svg>';
+
+        $giftIcon = '<svg class="w-3 h-3 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">'
+            .'<path d="M10 2a2.5 2.5 0 0 0-2.45 2H4.75A1.75 1.75 0 0 0 3 5.75v2.5C3 9.216 3.784 10 4.75 10H9.25V5.5h1.5V10h4.5A1.75 1.75 0 0 0 17 8.25v-2.5A1.75 1.75 0 0 0 15.25 4h-2.8A2.5 2.5 0 0 0 10 2ZM4 11.5v4.75C4 17.216 4.784 18 5.75 18H9.25v-6.5H4Zm6.75 6.5h3.5A1.75 1.75 0 0 0 16 16.25V11.5h-5.25V18Z" />'
             .'</svg>';
 
         $classicDefinitions = [
@@ -384,6 +385,18 @@ class UserProfileFormSupport
                     : 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
                 $statusChip = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold '.$chipColor.'">'.$meta['tier_chip'].' • Pilih Developer</span>';
                 $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Memilih badge ini otomatis membukanya untuk pengguna.</span>';
+            } elseif (in_array($key, $claimableBadgeKeys, true)) {
+                $claimBtnStyle = match ($key) {
+                    User::DEVELOPER_BADGE_EMERALD_SOVEREIGN => 'bg-gradient-to-r from-[#065F46] via-[#0D9488] to-[#10B981] text-white shadow-xs',
+                    User::DEVELOPER_BADGE_CRIMSON_ECLIPSE => 'bg-gradient-to-r from-[#881337] via-[#DC2626] to-[#FB7185] text-white shadow-xs',
+                    User::DEVELOPER_BADGE_PKT_COMBO => 'bg-gradient-to-r from-[#0054A6] via-[#0B67C2] to-[#F47920] text-white shadow-xs',
+                    default => 'bg-[#F47920] hover:bg-[#e06512] text-white shadow-xs',
+                };
+                $statusChip = '<button type="button" '
+                    .'x-on:click.prevent.stop="$wire.mountAction(\'claimBadgeGift\', { badgeStyle: \''.e($key).'\' })" '
+                    .'class="pkt-badge-claim-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer '.$claimBtnStyle.'">'
+                    .$giftIcon.'Ambil Hadiah</button>';
+                $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F47920] dark:text-orange-300 mt-0.5">'.$giftIcon.'Siap diklaim — klik tombol Ambil Hadiah di atas.</span>';
             } else {
                 $statusChip = '<span class="pkt-badge-locked-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/90 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300" title="'.e($meta['unlock_hint']).'">'.$lockIcon.'Terkunci</span>';
                 $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">'.$lockIcon.e($meta['unlock_hint']).'</span>';

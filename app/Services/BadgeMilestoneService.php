@@ -363,36 +363,51 @@ class BadgeMilestoneService
 
         $unit = $profile['unit_label'];
         $mythicNames = implode(', ', User::mythicBadgeOptions());
-        $maxExclusiveTarget = $exclusiveTargets !== [] ? end($exclusiveTargets) : self::MILESTONE_TIER_2;
 
-        // Kartu 1 menampilkan target slot Eksklusif aktif/berikutnya (1.000 -> 5.000 -> 10.000 -> ... -> 25.000)
         $claimedStandardCount = count($claimedStandardBadges);
-        $nextSlotIndex = min($totalStandardCount - 1, $claimedStandardCount);
-        $nextSlotNumber = min($totalStandardCount, $claimedStandardCount + 1);
-        $nextStepTarget = $exclusiveTargets[$nextSlotIndex] ?? self::MILESTONE_TIER_1;
-        $nextStepReached = $hasFullAccess || $missionCount >= $nextStepTarget;
-        $nextStepCompleted = $hasFullAccess || $claimedStandardCount >= $totalStandardCount;
+        $tier1Reached = $hasFullAccess || $missionCount >= self::MILESTONE_TIER_1;
+        $tier1Completed = $hasFullAccess || $claimedStandardCount >= 1;
+
+        // 5 tahap kelipatan 5.000 (5.000, 10.000, 15.000, 20.000, 25.000) untuk 5 badge Eksklusif berikutnya
+        $stepSize = self::MILESTONE_EXCLUSIVE_STEP;
+        $totalStepStages = max(1, $totalStandardCount - 1);
+        $completedStepStages = $hasFullAccess
+            ? $totalStepStages
+            : min($totalStepStages, intdiv(max(0, $missionCount), $stepSize));
+        $currentStepProgress = $completedStepStages >= $totalStepStages
+            ? $stepSize
+            : (max(0, $missionCount) % $stepSize);
+        $claimedStepStages = max(0, $claimedStandardCount - 1);
+        $stepHasUnclaimed = ! $hasFullAccess && $completedStepStages > $claimedStepStages;
+        $stepAllCompleted = $hasFullAccess || $claimedStandardCount >= $totalStandardCount;
+        $stepProgressPill = number_format($currentStepProgress, 0, ',', '.')
+            .'/'.number_format($stepSize, 0, ',', '.')
+            .' dari '.$completedStepStages.'/'.$totalStepStages;
 
         $milestones = [
             [
-                'key' => (string) $nextStepTarget,
-                'target' => $nextStepTarget,
-                'title' => 'Misi '.number_format($nextStepTarget, 0, ',', '.').' '.$unit,
-                'reward_label' => $nextStepCompleted
-                    ? "Seluruh {$totalStandardCount} slot badge Eksklusif (1.000 lalu kelipatan 5.000 {$unit}) telah diklaim."
-                    : "Hadiah Pilih 1 badge Eksklusif (Slot {$nextSlotNumber} dari {$totalStandardCount} — pertama di 1.000, lalu setiap kelipatan 5.000 {$unit}).",
-                'reached' => $nextStepReached,
-                'completed' => $nextStepCompleted,
-                'percent' => $hasFullAccess ? 100.0 : min(100.0, round(($missionCount / $nextStepTarget) * 100, 1)),
+                'key' => (string) self::MILESTONE_TIER_1,
+                'target' => self::MILESTONE_TIER_1,
+                'title' => 'Misi '.number_format(self::MILESTONE_TIER_1, 0, ',', '.').' '.$unit,
+                'reward_label' => $tier1Completed
+                    ? "Hadiah badge Eksklusif pertama (1.000 {$unit}) telah diklaim."
+                    : "Hadiah Pilih 1 badge Eksklusif pertama saat mencapai 1.000 {$unit}.",
+                'reached' => $tier1Reached,
+                'completed' => $tier1Completed,
+                'percent' => $hasFullAccess ? 100.0 : min(100.0, round(($missionCount / self::MILESTONE_TIER_1) * 100, 1)),
+                'progress_pill' => null,
             ],
             [
-                'key' => (string) $maxExclusiveTarget,
-                'target' => $maxExclusiveTarget,
-                'title' => 'Koleksi '.number_format($maxExclusiveTarget, 0, ',', '.').' '.$unit,
-                'reward_label' => "Membuka seluruh {$totalStandardCount} badge Eksklusif ({$claimedStandardCount}/{$totalStandardCount} terbuka: 1.000, lalu 5.000–25.000 {$unit}).",
-                'reached' => $hasFullAccess || $missionCount >= $maxExclusiveTarget,
-                'completed' => $hasFullAccess || $claimedStandardCount >= $totalStandardCount,
-                'percent' => $hasFullAccess ? 100.0 : min(100.0, round(($missionCount / $maxExclusiveTarget) * 100, 1)),
+                'key' => (string) self::MILESTONE_TIER_2,
+                'target' => $stepSize,
+                'title' => 'Koleksi Kelipatan 5.000 '.$unit,
+                'reward_label' => "Setiap 5.000 {$unit} membuka 1 badge Eksklusif tambahan ({$claimedStandardCount}/{$totalStandardCount} terbuka).",
+                'reached' => $stepHasUnclaimed || $stepAllCompleted,
+                'completed' => $stepAllCompleted,
+                'percent' => ($hasFullAccess || $completedStepStages >= $totalStepStages)
+                    ? 100.0
+                    : min(100.0, round(($currentStepProgress / $stepSize) * 100, 1)),
+                'progress_pill' => $stepProgressPill,
             ],
             [
                 'key' => (string) self::MILESTONE_TIER_3,
@@ -402,6 +417,7 @@ class BadgeMilestoneService
                 'reached' => $hasFullAccess || $missionCount >= self::MILESTONE_TIER_3,
                 'completed' => $hasFullAccess || count($claimedMythicBadges) >= count($mythicKeys),
                 'percent' => $hasFullAccess ? 100.0 : min(100.0, round(($missionCount / self::MILESTONE_TIER_3) * 100, 1)),
+                'progress_pill' => null,
             ],
         ];
 

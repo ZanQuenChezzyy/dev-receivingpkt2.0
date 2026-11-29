@@ -523,4 +523,21 @@ test('BadgeMilestoneService synchronizes mission progress with Total Aktivitas a
             ->and($profile['mission_title'])->toBe('Misi Total Aktivitas Sistem')
             ->and($metrics['breakdown_text'])->toBe('0 Penerimaan & GRS • 0 Gudang & MIR • 0 Invoice & Monitoring');
     }
+
+    // Uji tampilan step 5.000 (X/5.000 dari Y/5) dan tombol inline Ambil Hadiah + modal konfirmasi
+    $progressZero = $service->getProgress($adminSpare, 0);
+    $progressMid = $service->getProgress($adminSpare, 2385);
+    $progressStepOne = $service->getProgress($adminSpare, 7400);
+
+    expect($progressZero['milestones'][1]['progress_pill'])->toBe('0/5.000 dari 0/5')
+        ->and($progressMid['milestones'][1]['progress_pill'])->toBe('2.385/5.000 dari 0/5')
+        ->and($progressStepOne['milestones'][1]['progress_pill'])->toBe('2.400/5.000 dari 1/5');
+
+    // Simulasikan 1.000 aktivitas melalui override via claimBadgeGiftAction pada EditProfile
+    Auth::login($adminSpare);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    Livewire::test(EditProfile::class)
+        ->assertSee('0/5.000 dari 0/5')
+        ->assertActionExists('claimBadgeGift');
 });
