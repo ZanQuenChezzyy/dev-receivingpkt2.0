@@ -8335,21 +8335,30 @@ html.pkt-curtain-lock body {
 /* =========================================================
    H6. BENTO NOTIFICATION SLIDE-OVER & GSAP USER MENU POLISH
    ========================================================= */
-.pkt-notifications-modal .fi-modal-window-ctn {
+.pkt-notifications-modal > .fi-modal-window-ctn,
+.fi-modal.pkt-notifications-modal > .fi-modal-window-ctn {
+    display: flex !important;
+    align-items: stretch !important;
+    justify-content: flex-end !important;
     overflow: hidden !important;
     padding: 0.75rem !important;
+    box-sizing: border-box !important;
 }
 
 @media (max-width: 639px) {
-    .pkt-notifications-modal .fi-modal-window-ctn {
+    .pkt-notifications-modal > .fi-modal-window-ctn,
+    .fi-modal.pkt-notifications-modal > .fi-modal-window-ctn {
         padding: 0 !important;
     }
 }
 
 .pkt-notifications-modal .fi-modal-window,
 .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+    margin: 0 !important;
     height: 100% !important;
-    max-height: calc(100dvh - 1.5rem) !important;
+    max-height: 100% !important;
+    width: 100% !important;
+    max-width: 28rem !important;
     border-radius: 1.5rem !important;
     overflow: hidden !important;
     display: flex !important;
@@ -8364,7 +8373,7 @@ html.pkt-curtain-lock body {
 @media (max-width: 639px) {
     .pkt-notifications-modal .fi-modal-window,
     .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
-        max-height: 100dvh !important;
+        max-width: 100% !important;
         border-radius: 1.25rem 0 0 1.25rem !important;
     }
 }
@@ -8376,28 +8385,40 @@ html.pkt-curtain-lock body {
     box-shadow: 0 28px 72px -18px rgba(0, 0, 0, 0.78) !important;
 }
 
-.pkt-notifications-modal .fi-modal-header {
-    padding: 1.2rem 1.25rem 1rem !important;
-    padding-right: 3.75rem !important;
+.pkt-notifications-modal .fi-modal-header,
+.fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-header {
+    position: relative !important;
+    top: auto !important;
+    margin: 0 !important;
+    padding: 1.15rem 1.25rem 1rem !important;
+    padding-right: 3.5rem !important;
+    flex-shrink: 0 !important;
     background: linear-gradient(135deg, rgba(0, 84, 166, 0.05) 0%, rgba(244, 121, 32, 0.06) 100%) !important;
-    border-bottom: 1px solid rgba(16, 20, 26, 0.06) !important;
+    border-bottom: 1px solid rgba(16, 20, 26, 0.07) !important;
 }
 
-.dark .pkt-notifications-modal .fi-modal-header {
-    background: linear-gradient(135deg, rgba(0, 84, 166, 0.14) 0%, rgba(244, 121, 32, 0.1) 100%) !important;
+.dark .pkt-notifications-modal .fi-modal-header,
+.dark .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-header {
+    background: linear-gradient(135deg, rgba(0, 84, 166, 0.14) 0%, rgba(244, 121, 32, 0.09) 100%) !important;
     border-bottom-color: rgba(255, 255, 255, 0.08) !important;
 }
 
 .pkt-notifications-modal .fi-modal-close-btn {
-    top: 1.1rem !important;
-    right: 1.1rem !important;
+    position: absolute !important;
+    top: 1.05rem !important;
+    right: 1.05rem !important;
+    margin: 0 !important;
+}
+
+.pkt-notifications-modal .pkt-no-header-actions {
+    margin-top: 0.75rem !important;
 }
 
 .pkt-notifications-modal .pkt-no-header-actions .fi-link,
 .pkt-notifications-modal .pkt-no-header-actions button {
     font-size: 0.72rem !important;
     font-weight: 700 !important;
-    padding: 0.3rem 0.65rem !important;
+    padding: 0.35rem 0.7rem !important;
     border-radius: 0.65rem !important;
     background: rgba(15, 23, 42, 0.05) !important;
     transition: background-color 0.15s ease, color 0.15s ease !important;
@@ -8414,22 +8435,38 @@ html.pkt-curtain-lock body {
     color: #F47920 !important;
 }
 
-.pkt-notifications-modal .fi-modal-content {
+/* Override Filament's built-in .fi-no-database negative margins (-mx-6 -mt-6 -mb-6) & divide-y */
+.pkt-notifications-modal .fi-modal-content,
+.fi-no-database .pkt-notifications-modal .fi-modal-content,
+.fi-no-database.pkt-notifications-modal .fi-modal-content {
+    margin: 0 !important;
+    padding: 1rem !important;
     flex: 1 1 auto !important;
     min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    padding: 1rem !important;
+    gap: 0 !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
     scrollbar-width: thin !important;
     scrollbar-color: rgba(148, 163, 184, 0.28) transparent !important;
 }
 
+.pkt-notifications-modal .fi-modal-content > * {
+    border-top-width: 0 !important;
+}
+
 .pkt-notifications-modal .fi-modal-content:has(.pkt-no-empty-state) {
     overflow-y: hidden !important;
     justify-content: center !important;
     align-items: center !important;
+}
+
+.pkt-no-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.65rem !important;
+    width: 100% !important;
 }
 
 .pkt-no-empty-state {
@@ -8477,13 +8514,25 @@ html.pkt-curtain-lock body {
     border-color: rgba(244, 121, 32, 0.28);
 }
 
+/* Kill Filament's default straight vertical left line on unread container */
+.pkt-notifications-modal .fi-no-notification-unread-ctn::before {
+    display: none !important;
+    content: none !important;
+}
+
+.pkt-no-item {
+    position: relative;
+    border-radius: 1rem;
+    overflow: hidden;
+}
+
 .pkt-no-item .fi-no-notification {
     border-radius: 1rem !important;
     border: 1px solid rgba(16, 20, 26, 0.07) !important;
     background: #F8FAFC !important;
     box-shadow: none !important;
-    padding: 0.9rem 1rem !important;
-    transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease !important;
+    padding: 0.95rem 1rem !important;
+    transition: border-color 0.18s ease, background-color 0.18s ease !important;
 }
 
 .dark .pkt-no-item .fi-no-notification {
@@ -8492,20 +8541,46 @@ html.pkt-curtain-lock body {
 }
 
 .pkt-no-item-unread .fi-no-notification {
-    border-color: rgba(244, 121, 32, 0.3) !important;
-    background: rgba(244, 121, 32, 0.055) !important;
-    box-shadow: inset 3px 0 0 #F47920 !important;
+    border-color: rgba(244, 121, 32, 0.28) !important;
+    background: rgba(244, 121, 32, 0.05) !important;
+    padding-left: 1.15rem !important;
 }
 
 .dark .pkt-no-item-unread .fi-no-notification {
-    border-color: rgba(244, 121, 32, 0.36) !important;
-    background: rgba(244, 121, 32, 0.095) !important;
-    box-shadow: inset 3px 0 0 #F47920 !important;
+    border-color: rgba(244, 121, 32, 0.34) !important;
+    background: rgba(244, 121, 32, 0.08) !important;
+}
+
+/* Crisp inset pill indicator on unread notification cards (zero corner distortion) */
+.pkt-no-item-unread::after {
+    content: "";
+    position: absolute;
+    left: 6px;
+    top: 14px;
+    bottom: 14px;
+    width: 3px;
+    border-radius: 9999px;
+    background: #F47920;
+    pointer-events: none;
 }
 
 .pkt-no-item .fi-no-notification:hover {
-    transform: translateY(-1px);
-    border-color: rgba(244, 121, 32, 0.42) !important;
+    border-color: rgba(244, 121, 32, 0.45) !important;
+}
+
+.pkt-no-item .fi-no-notification-title {
+    font-size: 0.8125rem !important;
+    font-weight: 700 !important;
+    line-height: 1.35 !important;
+}
+
+.pkt-no-item .fi-no-notification-date {
+    font-size: 0.7rem !important;
+}
+
+.pkt-no-item .fi-no-notification-body {
+    font-size: 0.775rem !important;
+    line-height: 1.5 !important;
 }
 
 /* Smooth GSAP-driven User Menu Panel */

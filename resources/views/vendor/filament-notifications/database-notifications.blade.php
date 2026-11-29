@@ -28,18 +28,18 @@
         @endif
 
         <x-slot name="header">
-            <div class="pkt-no-header-inner">
-                <div class="flex flex-col gap-0.5 min-w-0">
+            <div class="pkt-no-header-inner w-full">
+                <div class="flex flex-col gap-1 min-w-0">
                     <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
                         Pusat Notifikasi
                     </span>
-                    <div class="flex items-center gap-2">
-                        <h2 class="fi-modal-heading text-base sm:text-lg font-extrabold tracking-tight text-[#10141A] dark:text-white leading-snug">
+                    <div class="inline-flex items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-[#10141A] dark:text-white leading-tight m-0">
                             {{ __('filament-notifications::database.modal.heading') }}
                         </h2>
                         @if ($unreadNotificationsCount > 0)
-                            <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-extrabold tabular-nums bg-[#F47920] text-white shadow-2xs">
+                            <span class="pkt-no-count-pill inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-extrabold tabular-nums bg-[#F47920] text-white shadow-2xs">
                                 {{ $unreadNotificationsCount }}
                             </span>
                         @endif
