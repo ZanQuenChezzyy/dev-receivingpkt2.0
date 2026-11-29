@@ -471,18 +471,18 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto pb-1">
-                <div class="inline-flex flex-col gap-1.5 min-w-full">
+            <div class="w-full">
+                <div class="flex flex-col gap-1.5 w-full">
                     {{-- Month Markers --}}
                     <div class="flex items-center gap-1 pl-8">
                         @foreach ($heatmap['month_markers'] as $mLabel)
-                            <span class="flex-1 min-w-[14px] text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+                            <span class="flex-1 min-w-0 truncate text-[10px] font-semibold text-slate-400 dark:text-slate-500">
                                 {{ $mLabel }}
                             </span>
                         @endforeach
                     </div>
 
-                    <div class="flex items-start gap-2">
+                    <div class="flex items-start gap-2 w-full">
                         {{-- Day of Week Labels --}}
                         <div class="grid grid-rows-7 gap-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500 w-6 shrink-0 pt-0.5">
                             <span class="h-3.5 leading-[14px]">Sen</span>
@@ -494,10 +494,10 @@
                             <span class="h-3.5 leading-[14px]">Min</span>
                         </div>
 
-                        {{-- 13 Weeks Grid --}}
-                        <div class="flex-1 grid gap-1" style="grid-template-columns: repeat({{ count($heatmap['weeks']) }}, minmax(14px, 1fr));">
+                        {{-- 13 Weeks Grid (minmax(0, 1fr) + hover ring without scale overflow -> zero horizontal scrollbar) --}}
+                        <div class="flex-1 min-w-0 grid gap-1" style="grid-template-columns: repeat({{ count($heatmap['weeks']) }}, minmax(0, 1fr));">
                             @foreach ($heatmap['weeks'] as $week)
-                                <div class="grid grid-rows-7 gap-1">
+                                <div class="grid grid-rows-7 gap-1 min-w-0">
                                     @foreach ($week as $cell)
                                         @php
                                             $heatClass = match ($cell['level']) {
@@ -514,7 +514,7 @@
                                         @endphp
                                         <span
                                             @if ($cellTooltip !== '') title="{{ $cellTooltip }}" @endif
-                                            class="h-3.5 w-full rounded-[4px] transition-transform hover:scale-110 {{ $heatClass }} {{ $cell['is_today'] ? 'ring-1 ring-[#0054A6] dark:ring-white' : '' }}"
+                                            class="h-3.5 w-full rounded-[4px] transition-all duration-150 {{ $heatClass }} {{ $cell['in_range'] ? 'hover:brightness-110 hover:ring-1 hover:ring-[#F47920]/75 dark:hover:ring-orange-300/80' : '' }} {{ $cell['is_today'] ? 'ring-1 ring-[#0054A6] dark:ring-white' : '' }}"
                                         ></span>
                                     @endforeach
                                 </div>
