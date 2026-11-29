@@ -51,7 +51,7 @@ class UserBadgeRenderer
         }
 
         $championCrown = $topChampion !== null
-            ? '<span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400/20 text-amber-500 dark:text-amber-300 shrink-0" title="'.e('Top Kontributor '.$topChampion['month_label']).'"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 18h18v2H3v-2zm0-2L1.5 7l5.25 3.5L12 4l5.25 6.5L22.5 7 21 16H3z" /></svg></span>'
+            ? '<span class="pkt-champion-crown inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-400/20 text-amber-500 dark:text-amber-300 shrink-0" title="'.e('Top Kontributor '.$topChampion['month_label']).'"></span>'
             : '';
 
         if (User::isExclusiveBadgeStyle($developerStyle)) {
