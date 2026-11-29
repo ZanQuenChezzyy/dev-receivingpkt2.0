@@ -2129,9 +2129,10 @@ body.has-filament-modal-open .fi-section {
 
 /* Compact Circular Notification Counter Badge on Topbar Bell Button ONLY */
 .fi-topbar-database-notifications-btn > .fi-icon-btn-badge-ctn {
-    top: -3px !important;
+    top: -2px !important;
     inset-inline-start: auto !important;
-    inset-inline-end: -3px !important;
+    inset-inline-end: -2px !important;
+    translate: none !important;
     transform: none !important;
     background: transparent !important;
     border-radius: 9999px !important;
