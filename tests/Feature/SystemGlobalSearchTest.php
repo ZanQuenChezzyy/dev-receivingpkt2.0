@@ -4,6 +4,8 @@ use App\Filament\GlobalSearch\SystemGlobalSearchProvider;
 use App\Models\DeliveryOrderReceipt;
 use App\Models\DeliveryOrderReceiptDetail;
 use App\Models\InvoicingReceipt;
+use App\Models\MaterialIssue;
+use App\Models\MaterialIssueDetail;
 use App\Models\PurchaseOrderIssued;
 use App\Models\User;
 use App\Models\Vendor;
@@ -162,6 +164,48 @@ beforeEach(function (): void {
         });
     }
 
+    if (! Schema::hasTable('material_issues')) {
+        Schema::create('material_issues', function (Blueprint $table): void {
+            $table->id();
+            $table->string('jenis_mir')->default('digital');
+            $table->string('image_path')->nullable();
+            $table->string('mir_number')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->unsignedBigInteger('purchase_order_issued_id')->nullable();
+            $table->string('po_number')->nullable();
+            $table->unsignedBigInteger('delivery_order_receipt_id')->nullable();
+            $table->string('no_hp')->nullable();
+            $table->string('no_reservasi')->nullable();
+            $table->string('departemen')->nullable();
+            $table->string('bagian')->nullable();
+            $table->string('no_jor_wo')->nullable();
+            $table->text('digunakan_untuk')->nullable();
+            $table->string('no_alat')->nullable();
+            $table->string('kode_biaya')->nullable();
+            $table->string('diminta_oleh')->nullable();
+            $table->string('npk')->nullable();
+            $table->string('disetujui_oleh')->nullable();
+            $table->string('diketahui_oleh')->nullable();
+            $table->string('diserahkan_oleh')->nullable();
+            $table->string('diterima_oleh')->nullable();
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('material_issue_details')) {
+        Schema::create('material_issue_details', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('material_issue_id')->nullable();
+            $table->unsignedBigInteger('delivery_order_receipt_detail_id')->nullable();
+            $table->decimal('diminta', 15, 2)->nullable();
+            $table->decimal('diserahkan', 15, 2)->nullable();
+            $table->decimal('boh', 15, 2)->nullable();
+            $table->string('stage_when_issued')->nullable();
+            $table->timestamps();
+        });
+    }
+
     $developerRole = Role::firstOrCreate(['name' => 'Developer', 'guard_name' => 'web']);
     $viewAnyUser = Permission::firstOrCreate(['name' => 'View Any User', 'guard_name' => 'web']);
     $viewUser = Permission::firstOrCreate(['name' => 'View User', 'guard_name' => 'web']);
@@ -217,13 +261,39 @@ test('SystemGlobalSearchProvider searches menus, DO, Invoice/GRS, PO, Vendor, an
         'received_date' => now()->toDateString(),
     ]);
 
-    DeliveryOrderReceiptDetail::query()->create([
+    $doDetail = DeliveryOrderReceiptDetail::query()->create([
         'delivery_order_receipt_id' => $do->id,
         'purchase_order_issued_id' => $po->id,
         'material_code' => '5001234',
         'description' => 'SACK UREA 50KG SPECIAL SEARCH',
         'quantity' => 500,
         'uoi' => 'PCS',
+    ]);
+
+    $digitalMir = MaterialIssue::query()->create([
+        'jenis_mir' => 'digital',
+        'mir_number' => 'MIR-20261129-TEST',
+        'tanggal' => now()->toDateString(),
+        'purchase_order_issued_id' => $po->id,
+        'po_number' => null,
+        'departemen' => 'Rendal Har',
+        'bagian' => 'Mekanik',
+        'diminta_oleh' => 'Budi Santoso',
+    ]);
+
+    MaterialIssueDetail::query()->create([
+        'material_issue_id' => $digitalMir->id,
+        'delivery_order_receipt_detail_id' => $doDetail->id,
+        'diminta' => 10,
+        'diserahkan' => 10,
+        'boh' => 490,
+    ]);
+
+    MaterialIssue::query()->create([
+        'jenis_mir' => 'manual',
+        'mir_number' => null,
+        'po_number' => '4500998877',
+        'delivery_order_receipt_id' => $do->id,
     ]);
 
     InvoicingReceipt::query()->create([
@@ -240,12 +310,34 @@ test('SystemGlobalSearchProvider searches menus, DO, Invoice/GRS, PO, Vendor, an
 
     $provider = new SystemGlobalSearchProvider;
 
-    // 1. Pencarian nomor PO menemukan DO, Detail DO, Invoice, dan PO Terbit sekaligus
+    // 1. Pencarian nomor PO menemukan DO, Detail DO, Invoice, PO Terbit, dan Material Issue (digital & manual) sekaligus
     $poResults = $provider->getResults('4500998877');
     $poTitles = $poResults->getCategories()->flatten(1)->pluck('title')->all();
     expect($poTitles)->toContain('DO DO-PKT-998877')
         ->and($poTitles)->toContain('Invoice INV-PKT-998877')
-        ->and($poTitles)->toContain('4500998877-00010');
+        ->and($poTitles)->toContain('4500998877-00010')
+        ->and($poTitles)->toContain('MIR MIR-20261129-TEST')
+        ->and($poTitles)->toContain('MIR Manual PO 4500998877');
+
+    $mirResults = $poResults->getCategories()->get(__('Material Issue (MIR)'));
+    $digitalMirResult = $mirResults->firstWhere('title', 'MIR MIR-20261129-TEST');
+    expect($digitalMirResult)->not->toBeNull()
+        ->and($digitalMirResult->details['No. PO'] ?? null)->toBe('4500998877');
+
+    // 1b. Pencarian nomor DO juga menemukan Material Issue digital & manual terkait
+    $doResults = $provider->getResults('DO-PKT-998877');
+    $doMirTitles = $doResults->getCategories()->get(__('Material Issue (MIR)'))->pluck('title')->all();
+    expect($doMirTitles)->toContain('MIR MIR-20261129-TEST')
+        ->and($doMirTitles)->toContain('MIR Manual PO 4500998877');
+
+    // 1c. Pencarian nomor MIR dan kode material menemukan Material Issue digital
+    $mirResultsByCode = $provider->getResults('MIR-20261129-TEST');
+    expect($mirResultsByCode->getCategories()->get(__('Material Issue (MIR)'))->pluck('title')->all())
+        ->toContain('MIR MIR-20261129-TEST');
+
+    $mirResultsByMaterial = $provider->getResults('5001234');
+    expect($mirResultsByMaterial->getCategories()->get(__('Material Issue (MIR)'))->pluck('title')->all())
+        ->toContain('MIR MIR-20261129-TEST');
 
     // 2. Pencarian nomor GRS menemukan Invoice terkait
     $grsResults = $provider->getResults('5000998877');

@@ -97,7 +97,7 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
         'cashier-transmittals' => ['kasir', 'akuntansi', 'kirim kasir', 'transmittal kasir'],
         'transmittals' => ['transmittal', 'serah terima', 'dokumen qc'],
         'purchase-order-issueds' => ['po', 'po terbit', 'sap', 'purchase order', 'order pembelian'],
-        'material-issues' => ['mir', 'pengeluaran material', 'reservasi', 'jor', 'wo', 'ambil barang'],
+        'material-issues' => ['mir', 'material issue', 'material issued', 'pengeluaran material', 'reservasi', 'jor', 'wo', 'ambil barang'],
         'monitoring-karungs' => ['karung', 'zpm', 'sack', 'packaging', 'kemasan'],
         'monitoring-chemicals' => ['chemical', 'kimia', 'simala', 'coa', 'zsm'],
         'monitoring-chemical-details' => ['detail chemical', 'rincian chemical', 'tahapan chemical'],
@@ -532,17 +532,40 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
                     'npk',
                     'diterima_oleh',
                     'jenis_mir',
+                    'purchaseOrderIssued.purchase_order_no',
+                    'purchaseOrderIssued.material_code',
+                    'purchaseOrderIssued.description',
+                    'purchaseOrderIssued.vendor_name',
                     'deliveryOrderReceipt.delivery_order_no',
+                    'deliveryOrderReceipt.document_code',
+                    'materialIssueDetails.deliveryOrderReceiptDetail.material_code',
+                    'materialIssueDetails.deliveryOrderReceiptDetail.description',
+                    'materialIssueDetails.deliveryOrderReceiptDetail.purchaseOrderIssued.purchase_order_no',
+                    'materialIssueDetails.deliveryOrderReceiptDetail.deliveryOrderReceipt.delivery_order_no',
                 ],
-                'title' => fn (MaterialIssue $r): string => filled($r->mir_number)
-                    ? "MIR {$r->mir_number}"
-                    : (filled($r->po_number) ? "Pengeluaran PO {$r->po_number}" : "Pengeluaran #{$r->id}"),
-                'details' => fn (MaterialIssue $r): array => $this->cleanDetails([
-                    'No. PO' => $r->po_number,
-                    'Departemen' => $r->departemen,
-                    'Diminta Oleh' => $r->diminta_oleh,
-                    'Tanggal' => $this->formatDate($r->tanggal),
-                ]),
+                'with' => ['purchaseOrderIssued', 'deliveryOrderReceipt'],
+                'title' => function (MaterialIssue $r): string {
+                    if (filled($r->mir_number)) {
+                        return "MIR {$r->mir_number}";
+                    }
+
+                    $poNo = $r->po_number ?: $r->purchaseOrderIssued?->purchase_order_no;
+
+                    return filled($poNo) ? "MIR Manual PO {$poNo}" : "Material Issue #{$r->id}";
+                },
+                'details' => function (MaterialIssue $r): array {
+                    $poNo = $r->po_number ?: $r->purchaseOrderIssued?->purchase_order_no;
+                    $jenis = filled($r->jenis_mir) ? ucfirst((string) $r->jenis_mir) : null;
+
+                    return $this->cleanDetails([
+                        'Jenis' => $jenis,
+                        'No. PO' => $poNo,
+                        'No. DO' => $r->deliveryOrderReceipt?->delivery_order_no,
+                        'Departemen' => $r->departemen,
+                        'Diminta Oleh' => $r->diminta_oleh,
+                        'Tanggal' => $this->formatDate($r->tanggal ?? $r->created_at),
+                    ]);
+                },
             ],
             [
                 'resource' => CashierTransmittalResource::class,

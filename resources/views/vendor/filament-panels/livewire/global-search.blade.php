@@ -165,7 +165,7 @@
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-[#F47920] shrink-0"></span>
                             <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0054A6] dark:text-[#83A2DB] truncate">
-                                Pencarian Terstruktur
+                                Pencarian
                             </span>
                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-slate-100 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 shrink-0">
                                 {{ $totalResults }} hasil &bull; {{ $categoryCount }} kategori
