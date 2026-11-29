@@ -102,10 +102,6 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(20),
             ])
             ->renderHook(
-                PanelsRenderHook::HEAD_END,
-                fn (): string => '<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>'
-            )
-            ->renderHook(
                 PanelsRenderHook::BODY_START,
                 fn (): string => view('filament.components.login-curtain')->render()
             )

@@ -657,7 +657,7 @@
             if (!window.__pktNavTapSpringInit) {
                 window.__pktNavTapSpringInit = true;
 
-                const springSelector = '.pkt-nav-pill, .pkt-rail-btn, .pkt-dock-slot, .pkt-dock-center-fab, .pkt-shortcut-tile, .pkt-mega-item, .pkt-mobile-search-toggle';
+                const springSelector = '.pkt-nav-pill, .pkt-rail-btn, .pkt-dock-slot, .pkt-dock-center-fab, .pkt-shortcut-tile, .pkt-mega-item, .pkt-mobile-search-toggle, .fi-user-menu-trigger';
 
                 document.addEventListener('pointerdown', (e) => {
                     if (!(e.target instanceof Element)) return;
@@ -737,207 +737,9 @@
         }
 
         // =========================================================
-        // 7. GSAP Smooth UI Motion (Notifications Drawer + User Menu)
-        //    & Live Topbar Profile Avatar / Badge Sync Without Refresh
+        // 7. Live Topbar Profile Avatar & User Menu Sync Without Refresh
+        //    (Framer-Motion-Style Elastic Spring Pop on Badge Update)
         // =========================================================
-        const prefersReducedMotionGsap = () =>
-            Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-
-        function animateNotificationsDrawer(modal) {
-            if (!modal || prefersReducedMotionGsap()) return;
-            const g = window.gsap;
-            if (!g) return;
-
-            const win = modal.querySelector('.fi-modal-window');
-            if (!win) return;
-
-            // Panel slide-in & slide-out ditangani sinkron oleh Alpine x-transition + CSS cubic-bezier
-            // agar tidak pernah kedap-kedip saat buka maupun tutup (klik tombol X).
-            // GSAP fokus menganimasikan item di dalam drawer secara halus (stagger).
-            const items = win.querySelectorAll('.pkt-no-item, .pkt-no-empty-card');
-            if (items.length === 0) return;
-
-            g.killTweensOf(items);
-            g.fromTo(
-                items,
-                { y: 12, opacity: 0 },
-                {
-                    y: 0,
-                    opacity: 1,
-                    duration: 0.32,
-                    stagger: 0.04,
-                    delay: 0.07,
-                    ease: 'power3.out',
-                    overwrite: true,
-                    clearProps: 'transform,opacity',
-                }
-            );
-        }
-
-        function animateUserMenuPanel(panel) {
-            if (!panel || prefersReducedMotionGsap()) return;
-            const g = window.gsap;
-            if (!g) return;
-
-            const hero = panel.querySelector('[data-pkt-user-menu-hero]');
-            const menuItems = panel.querySelectorAll('.fi-dropdown-list-item, .fi-theme-switcher');
-
-            g.killTweensOf(panel);
-            panel.style.setProperty('transition', 'none', 'important');
-            g.fromTo(
-                panel,
-                { opacity: 0, y: -10, scale: 0.94, transformOrigin: 'top right' },
-                {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.32,
-                    ease: 'power3.out',
-                    overwrite: true,
-                    onComplete: () => {
-                        panel.style.removeProperty('transition');
-                        g.set(panel, { clearProps: 'transform,opacity' });
-                    },
-                }
-            );
-
-            if (hero) {
-                g.killTweensOf(hero);
-                g.fromTo(
-                    hero,
-                    { opacity: 0, y: -5 },
-                    {
-                        opacity: 1,
-                        y: 0,
-                        duration: 0.26,
-                        ease: 'power2.out',
-                        overwrite: true,
-                        clearProps: 'transform,opacity',
-                    }
-                );
-            }
-
-            if (menuItems.length > 0) {
-                g.killTweensOf(menuItems);
-                g.fromTo(
-                    menuItems,
-                    { opacity: 0, y: 6 },
-                    {
-                        opacity: 1,
-                        y: 0,
-                        duration: 0.24,
-                        stagger: 0.028,
-                        delay: 0.04,
-                        ease: 'power2.out',
-                        overwrite: true,
-                        clearProps: 'transform,opacity',
-                    }
-                );
-            }
-        }
-
-        function syncGsapOverlays() {
-            // 7A. Notifications Slide-Over Drawer (stagger item di dalam drawer saat terbuka)
-            const notifModals = document.querySelectorAll('.pkt-notifications-modal, .fi-no-database .fi-modal');
-            notifModals.forEach((modal) => {
-                const isOpen = modal.classList.contains('fi-modal-open');
-                if (isOpen && modal.dataset.pktGsapOpen !== '1') {
-                    modal.dataset.pktGsapOpen = '1';
-                    animateNotificationsDrawer(modal);
-                } else if (!isOpen && modal.dataset.pktGsapOpen === '1') {
-                    delete modal.dataset.pktGsapOpen;
-                    const g = window.gsap;
-                    if (g) {
-                        const items = modal.querySelectorAll('.pkt-no-item, .pkt-no-empty-card');
-                        if (items.length > 0) {
-                            g.killTweensOf(items);
-                        }
-                    }
-                }
-            });
-
-            // 7B. User Menu Teleported Dropdown Panel
-            document.querySelectorAll('.fi-dropdown-panel').forEach((panel) => {
-                if (!panel.querySelector('[data-pkt-user-menu-hero]')) return;
-
-                const isVisible =
-                    panel.style.display !== 'none' &&
-                    !panel.hasAttribute('x-cloak') &&
-                    window.getComputedStyle(panel).display !== 'none';
-
-                if (isVisible && panel.dataset.pktUserMenuOpen !== '1') {
-                    panel.dataset.pktUserMenuOpen = '1';
-                    animateUserMenuPanel(panel);
-                } else if (!isVisible && panel.dataset.pktUserMenuOpen === '1') {
-                    delete panel.dataset.pktUserMenuOpen;
-                }
-            });
-        }
-
-        if (!window.__pktGsapOverlayWatcherInit) {
-            window.__pktGsapOverlayWatcherInit = true;
-
-            const gsapOverlayObserver = new MutationObserver((mutations) => {
-                let shouldCheck = false;
-                for (const m of mutations) {
-                    if (!(m.target instanceof Element)) continue;
-                    if (
-                        m.target.classList.contains('fi-dropdown-panel') ||
-                        m.target.classList.contains('pkt-notifications-modal') ||
-                        m.target.classList.contains('fi-modal') ||
-                        m.target.closest('.pkt-notifications-modal')
-                    ) {
-                        shouldCheck = true;
-                        break;
-                    }
-                }
-                if (shouldCheck) {
-                    syncGsapOverlays();
-                }
-            });
-
-            if (document.body) {
-                gsapOverlayObserver.observe(document.body, {
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ['class', 'style', 'x-cloak'],
-                });
-            }
-
-            // Tactile GSAP bounce on clicking top-right profile photo
-            document.addEventListener('pointerdown', (e) => {
-                if (!(e.target instanceof Element) || prefersReducedMotionGsap()) return;
-                const trigger = e.target.closest('.fi-user-menu-trigger');
-                if (!trigger || !window.gsap) return;
-
-                window.gsap.fromTo(
-                    trigger,
-                    { scale: 0.9 },
-                    { scale: 1, duration: 0.36, ease: 'back.out(2.4)', overwrite: 'auto', clearProps: 'transform' }
-                );
-            }, { passive: true });
-
-            document.addEventListener('click', (e) => {
-                if (!(e.target instanceof Element)) return;
-                if (e.target.closest('.fi-user-menu-trigger') || e.target.closest('.fi-topbar-database-notifications-btn')) {
-                    requestAnimationFrame(() => {
-                        syncGsapOverlays();
-                        setTimeout(syncGsapOverlays, 45);
-                    });
-                }
-            }, true);
-
-            window.addEventListener('open-modal', (e) => {
-                if (e.detail && e.detail.id === 'database-notifications') {
-                    requestAnimationFrame(() => {
-                        syncGsapOverlays();
-                        setTimeout(syncGsapOverlays, 40);
-                    });
-                }
-            });
-        }
-
-        // 7C. Instant Topbar Profile Avatar & User Menu Sync on Badge/Profile Save
         if (!window.__pktProfileBadgeSyncInit) {
             window.__pktProfileBadgeSyncInit = true;
 
@@ -957,15 +759,10 @@
 
                 document.querySelectorAll('.fi-user-menu-trigger').forEach((btn) => {
                     btn.classList.toggle('pkt-dev-avatar-trigger', Boolean(payload.has_animated_dev_ring));
-
-                    if (window.gsap && !prefersReducedMotionGsap()) {
-                        window.gsap.killTweensOf(btn);
-                        window.gsap.fromTo(
-                            btn,
-                            { scale: 0.76 },
-                            { scale: 1, duration: 0.55, ease: 'elastic.out(1, 0.55)', clearProps: 'transform' }
-                        );
-                    }
+                    btn.classList.remove('pkt-avatar-badge-pop');
+                    void btn.offsetWidth;
+                    btn.classList.add('pkt-avatar-badge-pop');
+                    window.setTimeout(() => btn.classList.remove('pkt-avatar-badge-pop'), 520);
                 });
 
                 if (typeof payload.menu_hero_avatar_html === 'string') {
