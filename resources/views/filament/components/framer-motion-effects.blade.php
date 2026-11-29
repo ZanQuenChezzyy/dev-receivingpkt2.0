@@ -803,6 +803,50 @@
             });
         }
 
+        // =========================================================
+        // 7B. Global Ctrl+K / Cmd+K Shortcut Capture Handler
+        //     Prevents Chrome/Edge default address-bar Google search
+        //     and reliably focuses Filament Global Search on desktop & mobile.
+        // =========================================================
+        if (!window.__pktGlobalSearchShortcutInit) {
+            window.__pktGlobalSearchShortcutInit = true;
+
+            window.addEventListener('keydown', (e) => {
+                if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+                const key = String(e.key || '').toLowerCase();
+                if (key !== 'k' && e.code !== 'KeyK') return;
+
+                const searchInput = document.querySelector('.fi-global-search-field input[type="search"], .fi-global-search-field input');
+                if (!searchInput) return;
+
+                e.preventDefault();
+                e.stopPropagation();
+
+                const mobileToggle = document.querySelector('.pkt-mobile-search-toggle');
+                const topbarCtn = document.querySelector('.pkt-topbar-ctn');
+                if (
+                    mobileToggle &&
+                    topbarCtn &&
+                    window.getComputedStyle(mobileToggle).display !== 'none' &&
+                    !topbarCtn.classList.contains('pkt-mobile-search-open')
+                ) {
+                    mobileToggle.click();
+                    window.setTimeout(() => {
+                        searchInput.focus();
+                        if (typeof searchInput.select === 'function') {
+                            searchInput.select();
+                        }
+                    }, 40);
+                    return;
+                }
+
+                searchInput.focus();
+                if (typeof searchInput.select === 'function') {
+                    searchInput.select();
+                }
+            }, true);
+        }
+
         function runAll() {
             initStatsSpringPhysics();
             initStatsCounter();
