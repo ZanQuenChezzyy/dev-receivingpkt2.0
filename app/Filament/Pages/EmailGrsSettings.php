@@ -62,6 +62,11 @@ class EmailGrsSettings extends Page implements HasForms
         return __('Template & Pengaturan Email GRS/RDTV');
     }
 
+    public function getSubheading(): string|Htmlable|null
+    {
+        return __('Kelola pengaturan pengiriman otomatis Zimbra, mode uji coba, dan template surat pemberitahuan GRS/RDTV untuk vendor.');
+    }
+
     public static function canAccess(): bool
     {
         $user = Auth::user();
