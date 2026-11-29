@@ -664,7 +664,12 @@ class CombinedGrsVerificationService
                         'status' => $existingByDocNo->delivery_order_receipt_id ? 'Matched' : 'Not Found',
                         'reason' => $jenis === 'RDTV' && $reason !== '' ? $reason : null,
                     ]);
-                    $existingByDocNo->update(['grs_rdtv_item_id' => $attachedItem->id]);
+                    $existingReceiptUpdates = ['grs_rdtv_item_id' => $attachedItem->id];
+                    if ($actorId !== null) {
+                        $existingReceiptUpdates['pic_id'] = $actorId;
+                    }
+                    $existingByDocNo->update($existingReceiptUpdates);
+                    $existingByDocNo->refresh()->loadMissing('pic');
 
                     if ($mode === 'slip_only') {
                         return [
@@ -674,6 +679,8 @@ class CombinedGrsVerificationService
                             'grs_rdtv_id' => $batch->id,
                             'grs_rdtv_item_id' => $attachedItem->id,
                             'receipt_id' => $existingByDocNo->id,
+                            'pic_id' => $existingByDocNo->pic_id,
+                            'pic_name' => $existingByDocNo->pic?->name,
                             'no_po' => $existingByDocNo->no_po,
                             'no_grs' => $existingByDocNo->no_grs,
                             'no_rdtv' => $existingByDocNo->no_rdtv,
@@ -806,6 +813,7 @@ class CombinedGrsVerificationService
                     category: $jenis,
                     transactionDate: $batch->transaction_date,
                     attachSlipAsFallbackVerif: false,
+                    overridePicId: $actorId,
                 );
 
                 if ($receipt) {
@@ -929,6 +937,8 @@ class CombinedGrsVerificationService
             'grs_rdtv_id' => $txResult['grs_rdtv_id'],
             'grs_rdtv_item_id' => $txResult['grs_rdtv_item_id'],
             'receipt_id' => $receipt?->id,
+            'pic_id' => $receipt?->pic_id,
+            'pic_name' => $receipt?->pic?->name,
             'no_po' => $receipt?->no_po,
             'no_grs' => $receipt?->no_grs,
             'no_rdtv' => $receipt?->no_rdtv,
@@ -1393,6 +1403,7 @@ class CombinedGrsVerificationService
                 $noGrs,
                 $noRdtv,
                 $noDo,
+                $actorId,
                 $overrideVendorEmail,
                 &$storedPath,
             ): void {
@@ -1400,6 +1411,10 @@ class CombinedGrsVerificationService
 
                 if ($storedPath !== null) {
                     $receipt->dokumen_verifikasi_grs = $storedPath;
+                }
+
+                if ($actorId !== null) {
+                    $receipt->pic_id = $actorId;
                 }
 
                 if ($receipt->status === 'Menunggu Verifikasi') {
@@ -1512,6 +1527,8 @@ class CombinedGrsVerificationService
             'mode' => 'verif_only',
             'jenis' => $resolvedJenis,
             'receipt_id' => $freshReceipt->id,
+            'pic_id' => $freshReceipt->pic_id,
+            'pic_name' => $freshReceipt->pic?->name,
             'no_po' => $freshReceipt->no_po,
             'no_grs' => $freshReceipt->no_grs,
             'no_rdtv' => $freshReceipt->no_rdtv,

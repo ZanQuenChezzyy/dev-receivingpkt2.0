@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\CombinedGrsVerificationService;
 use App\Services\GrsPdfParserService;
+use App\Services\GrsRdtvProcessingService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Http\UploadedFile;
@@ -924,17 +925,14 @@ test('Karung PO with missing material_type auto-classifies as ZPM, skips QC Kemb
 
     $slip = makeTextPdfUpload('5000009305-01-SJ9305.pdf', 'GOODS RECEIPT SLIP No Release GR : 5007761111 No PO : 5000009305');
 
-    $res = $this->actingAs($otherStaff)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
-        'mode' => 'slip_only',
-        'jenis' => 'GRS',
+    // Upload GRS/RDTV di menu Penerimaan tetap menggunakan penugasan PIC otomatis ZPM (bukan pengunggah)
+    $batch = GrsRdtv::create([
         'transaction_date' => '2026-11-24',
-        'send_email' => '0',
-        'no_grs' => '5007761111',
-        'no_po' => '5000009305',
-        'slip_file' => $slip,
+        'category' => 'GRS',
+        'created_by' => $otherStaff->id,
     ]);
 
-    $res->assertOk()->assertJsonPath('success', true);
+    app(GrsRdtvProcessingService::class)->processUploads($batch, [$slip]);
 
     $receipt = InvoicingReceipt::where('no_po', '5000009305')->first();
     expect($receipt)->not->toBeNull()
@@ -1152,7 +1150,7 @@ test('Missing DO auto-creates PO Terbit, new LocationReceiving, DO Receipt with 
     $receiptKarung = InvoicingReceipt::where('no_po', '5000009999')->first();
     expect($receiptKarung)->not->toBeNull()
         ->and($receiptKarung->material_type)->toBe('ZPM')
-        ->and((int) $receiptKarung->pic_id)->toBe($zpmPic->id)
+        ->and((int) $receiptKarung->pic_id)->toBe($actor->id)
         ->and($receiptKarung->status)->toBe('Terverifikasi');
 
     // 2. Sparepart (ZSP) tanpa DO -> Penerima = Michael Siburian; Bahan Baku (ZRM) tanpa DO -> Penerima = Dio Indranata
@@ -1550,5 +1548,123 @@ test('Verifying legacy Karung invoice auto-upgrades material_type to ZPM and bac
     $fresh = $legacyReceipt->fresh();
     expect($fresh->material_type)->toBe('ZPM')
         ->and($fresh->vendor_id)->toBe($vendor->id)
-        ->and($fresh->email_vendor)->toBe('info@murnimapan.com');
+        ->and($fresh->email_vendor)->toBe('info@murnimapan.com')
+        ->and((int) $fresh->pic_id)->toBe($user->id);
+});
+
+test('Combined upload assigns uploader as PIC and overwrites existing PIC from Penerimaan GRS upload (Alex -> Rizki)', function (): void {
+    fakeCombinedZimbraSuccess();
+
+    $adminSparepart = User::create([
+        'name' => 'Admin Sparepart',
+        'email' => 'admin_sparepart@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $adminSparepart->assignRole('Staff Invoice');
+
+    $alex = User::create([
+        'name' => 'Alex',
+        'email' => 'alex@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $alex->assignRole('Staff Invoice');
+
+    $rizki = User::create([
+        'name' => 'Rizki',
+        'email' => 'rizki@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $rizki->assignRole('Staff Invoice');
+
+    // Aturan PIC otomatis Penerimaan untuk STOK diarahkan ke Alex
+    $stokRule = PicMaterialAssignment::create([
+        'material_type' => 'STOK',
+        'assignment_mode' => 'user',
+        'user_id' => $alex->id,
+    ]);
+    $stokRule->users()->sync([$alex->id]);
+
+    createEligibleDoFixture('PKT-DO-9565', '5300069565', 'SJ-9565');
+
+    // 1. Admin Sparepart mengunggah GRS 5007769565 di menu Penerimaan -> PIC otomatis menjadi Alex (bukan pengunggah)
+    $penerimaanSlip = makeTextPdfUpload('PKT-DO-9565.pdf', 'GOODS RECEIPT SLIP No Release GR : 5007769565 No PO : 5300069565');
+    $penerimaanBatch = GrsRdtv::create([
+        'transaction_date' => '2026-11-24',
+        'category' => 'GRS',
+        'created_by' => $adminSparepart->id,
+    ]);
+
+    app(GrsRdtvProcessingService::class)->processUploads($penerimaanBatch, [$penerimaanSlip]);
+
+    $receipt = InvoicingReceipt::where('no_grs', '5007769565')->first();
+    expect($receipt)->not->toBeNull()
+        ->and((int) $receipt->pic_id)->toBe($alex->id);
+
+    // 2. Rizki mengunggah Gabungan GRS/RDTV & Verifikasi untuk 5007769565 (pair reuse slip) -> PIC berpindah dari Alex ke Rizki
+    $combinedSlip = makeTextPdfUpload('PKT-DO-9565.pdf', 'GOODS RECEIPT SLIP No Release GR : 5007769565 No PO : 5300069565');
+    $combinedVerif = makeTextPdfUpload('Verif_5007769565.pdf', 'VERIFIKASI PENERIMAAN BARANG Nomor GRS (105) 5007769565 Nomor PO 5300069565');
+
+    $pairRes = $this->actingAs($rizki)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'pair',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-11-24',
+        'send_email' => '1',
+        'no_grs' => '5007769565',
+        'no_po' => '5300069565',
+        'slip_file' => $combinedSlip,
+        'verif_file' => $combinedVerif,
+    ]);
+
+    $pairRes->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('receipt_id', $receipt->id)
+        ->assertJsonPath('pic_id', $rizki->id)
+        ->assertJsonPath('pic_name', 'Rizki')
+        ->assertJsonPath('status', 'Terverifikasi');
+
+    expect(InvoicingReceipt::where('no_grs', '5007769565')->count())->toBe(1)
+        ->and((int) $receipt->fresh()->pic_id)->toBe($rizki->id);
+
+    // 3. Upload Gabungan baru (belum ada di Penerimaan) oleh Rizki -> langsung menetapkan Rizki sebagai PIC, bukan Alex
+    createEligibleDoFixture('PKT-DO-9566', '5300069566', 'SJ-9566');
+    $newSlip = makeTextPdfUpload('PKT-DO-9566.pdf', 'GOODS RECEIPT SLIP No Release GR : 5007769566 No PO : 5300069566');
+
+    $newRes = $this->actingAs($rizki)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'slip_only',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-11-24',
+        'send_email' => '0',
+        'no_grs' => '5007769566',
+        'no_po' => '5300069566',
+        'slip_file' => $newSlip,
+    ]);
+
+    $newRes->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('pic_id', $rizki->id)
+        ->assertJsonPath('pic_name', 'Rizki');
+
+    $newReceipt = InvoicingReceipt::where('no_grs', '5007769566')->first();
+    expect($newReceipt)->not->toBeNull()
+        ->and((int) $newReceipt->pic_id)->toBe($rizki->id);
+
+    // 4. Upload Gabungan mode verif_only oleh Alex atas invoice milik Rizki -> PIC berpindah ke Alex (pengunggah)
+    $verifOnlyFile = makeTextPdfUpload('Verif_5007769566.pdf', 'VERIFIKASI PENERIMAAN BARANG Nomor GRS (105) 5007769566 Nomor PO 5300069566');
+
+    $verifOnlyRes = $this->actingAs($alex)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'verif_only',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-11-24',
+        'send_email' => '1',
+        'no_grs' => '5007769566',
+        'no_po' => '5300069566',
+        'verif_file' => $verifOnlyFile,
+    ]);
+
+    $verifOnlyRes->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('pic_id', $alex->id)
+        ->assertJsonPath('pic_name', 'Alex');
+
+    expect((int) $newReceipt->fresh()->pic_id)->toBe($alex->id);
 });

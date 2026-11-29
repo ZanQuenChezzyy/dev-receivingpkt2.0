@@ -711,5 +711,54 @@ test('BatchVerifikasiGrsUploadController verifies Karung GRS (101) PDF via backe
         ]);
 
     expect($receipt->fresh()->status)->toBe('Terverifikasi')
-        ->and($receipt->fresh()->dokumen_verifikasi_grs)->toStartWith('verifikasi-grs/');
+        ->and($receipt->fresh()->dokumen_verifikasi_grs)->toStartWith('verifikasi-grs/')
+        ->and((int) $receipt->fresh()->pic_id)->toBe($user->id);
+});
+
+test('BatchVerifikasiGrsUploadController reassigns existing PIC to the uploading user (Alex -> Rizki)', function () {
+    $alex = User::create([
+        'name' => 'Alex',
+        'email' => 'alex_batch_'.uniqid().'@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $alex->assignRole('super_admin');
+
+    $rizki = User::create([
+        'name' => 'Rizki',
+        'email' => 'rizki_batch_'.uniqid().'@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $rizki->assignRole('super_admin');
+
+    $receipt = InvoicingReceipt::create([
+        'jenis' => 'GRS',
+        'no_grs' => '5007769565',
+        'no_po' => '5300069565',
+        'pic_id' => $alex->id,
+        'status' => 'Menunggu Verifikasi',
+        'dokumen_verifikasi_grs' => null,
+    ]);
+
+    $file = UploadedFile::fake()->create('Verifikasi_5007769565.pdf', 150, 'application/pdf');
+
+    $response = $this->actingAs($rizki)
+        ->post(route('filament.admin.resources.invoicing-receipts.upload_verifikasi_grs_ocr'), [
+            'file' => $file,
+            'no_grs' => '5007769565',
+            'no_po' => '5300069565',
+            'original_name' => 'Verifikasi_5007769565.pdf',
+        ]);
+
+    $response->assertOk()
+        ->assertJson([
+            'success' => true,
+            'matched' => true,
+            'receipt_id' => $receipt->id,
+            'pic_id' => $rizki->id,
+            'pic_name' => 'Rizki',
+            'status' => 'Terverifikasi',
+        ]);
+
+    expect((int) $receipt->fresh()->pic_id)->toBe($rizki->id)
+        ->and($receipt->fresh()->status)->toBe('Terverifikasi');
 });

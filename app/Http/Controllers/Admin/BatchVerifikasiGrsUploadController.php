@@ -315,10 +315,16 @@ class BatchVerifikasiGrsUploadController extends Controller
                 }
             }
 
+            if ($request->user()?->id) {
+                $receipt->pic_id = (int) $request->user()->id;
+            }
+
             $receipt->save();
 
+            $freshReceipt = $receipt->fresh(['grsRdtvItem', 'vendor', 'pic']);
+
             $emailResult = app(InvoicingGrsEmailDispatcher::class)->dispatchIfEligible(
-                receipt: $receipt->fresh(['grsRdtvItem', 'vendor', 'pic']),
+                receipt: $freshReceipt,
                 triggerSource: 'batch_ocr',
                 userId: $request->user()?->id,
             );
@@ -335,6 +341,8 @@ class BatchVerifikasiGrsUploadController extends Controller
                 'success' => true,
                 'matched' => true,
                 'receipt_id' => $receipt->id,
+                'pic_id' => $freshReceipt?->pic_id,
+                'pic_name' => $freshReceipt?->pic?->name,
                 'jenis' => $resolvedJenis,
                 'no_grs' => $receipt->no_grs ?: ($noGrs ?: null),
                 'no_rdtv' => $receipt->no_rdtv ?: ($noRdtv ?: null),

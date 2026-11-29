@@ -730,6 +730,7 @@ class GrsRdtvProcessingService
         string $category,
         mixed $transactionDate,
         bool $attachSlipAsFallbackVerif = true,
+        ?int $overridePicId = null,
     ): ?InvoicingReceipt {
         if (! $do) {
             return null;
@@ -761,7 +762,7 @@ class GrsRdtvProcessingService
             $resolvedNoPo,
         );
 
-        $picId = $this->assignmentService->determinePicId(
+        $picId = $overridePicId ?? $this->assignmentService->determinePicId(
             $materialType,
             $materialCodes,
             $descriptions,
