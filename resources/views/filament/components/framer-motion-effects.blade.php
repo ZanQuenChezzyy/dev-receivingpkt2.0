@@ -748,53 +748,30 @@
             const g = window.gsap;
             if (!g) return;
 
-            const overlay = modal.querySelector('.fi-modal-close-overlay');
             const win = modal.querySelector('.fi-modal-window');
             if (!win) return;
 
+            // Panel slide-in & slide-out ditangani sinkron oleh Alpine x-transition + CSS cubic-bezier
+            // agar tidak pernah kedap-kedip saat buka maupun tutup (klik tombol X).
+            // GSAP fokus menganimasikan item di dalam drawer secara halus (stagger).
             const items = win.querySelectorAll('.pkt-no-item, .pkt-no-empty-card');
+            if (items.length === 0) return;
 
-            if (overlay) {
-                g.killTweensOf(overlay);
-                g.fromTo(
-                    overlay,
-                    { opacity: 0 },
-                    { opacity: 1, duration: 0.28, ease: 'power2.out', overwrite: true, clearProps: 'opacity' }
-                );
-            }
-
-            g.killTweensOf(win);
+            g.killTweensOf(items);
             g.fromTo(
-                win,
-                { x: 52, opacity: 0, scale: 0.985 },
+                items,
+                { y: 12, opacity: 0 },
                 {
-                    x: 0,
+                    y: 0,
                     opacity: 1,
-                    scale: 1,
-                    duration: 0.42,
+                    duration: 0.32,
+                    stagger: 0.04,
+                    delay: 0.07,
                     ease: 'power3.out',
                     overwrite: true,
                     clearProps: 'transform,opacity',
                 }
             );
-
-            if (items.length > 0) {
-                g.killTweensOf(items);
-                g.fromTo(
-                    items,
-                    { y: 16, opacity: 0 },
-                    {
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.34,
-                        stagger: 0.045,
-                        delay: 0.08,
-                        ease: 'power3.out',
-                        overwrite: true,
-                        clearProps: 'transform,opacity',
-                    }
-                );
-            }
         }
 
         function animateUserMenuPanel(panel) {
@@ -806,17 +783,21 @@
             const menuItems = panel.querySelectorAll('.fi-dropdown-list-item, .fi-theme-switcher');
 
             g.killTweensOf(panel);
+            panel.style.setProperty('transition', 'none', 'important');
             g.fromTo(
                 panel,
-                { opacity: 0, y: -12, scale: 0.92, transformOrigin: 'top right' },
+                { opacity: 0, y: -10, scale: 0.94, transformOrigin: 'top right' },
                 {
                     opacity: 1,
                     y: 0,
                     scale: 1,
-                    duration: 0.38,
+                    duration: 0.32,
                     ease: 'power3.out',
                     overwrite: true,
-                    clearProps: 'transform,opacity',
+                    onComplete: () => {
+                        panel.style.removeProperty('transition');
+                        g.set(panel, { clearProps: 'transform,opacity' });
+                    },
                 }
             );
 
@@ -824,11 +805,11 @@
                 g.killTweensOf(hero);
                 g.fromTo(
                     hero,
-                    { opacity: 0, y: -6 },
+                    { opacity: 0, y: -5 },
                     {
                         opacity: 1,
                         y: 0,
-                        duration: 0.3,
+                        duration: 0.26,
                         ease: 'power2.out',
                         overwrite: true,
                         clearProps: 'transform,opacity',
@@ -840,13 +821,13 @@
                 g.killTweensOf(menuItems);
                 g.fromTo(
                     menuItems,
-                    { opacity: 0, y: 8 },
+                    { opacity: 0, y: 6 },
                     {
                         opacity: 1,
                         y: 0,
-                        duration: 0.28,
-                        stagger: 0.032,
-                        delay: 0.05,
+                        duration: 0.24,
+                        stagger: 0.028,
+                        delay: 0.04,
                         ease: 'power2.out',
                         overwrite: true,
                         clearProps: 'transform,opacity',
@@ -856,15 +837,22 @@
         }
 
         function syncGsapOverlays() {
-            // 7A. Notifications Slide-Over Drawer
+            // 7A. Notifications Slide-Over Drawer (stagger item di dalam drawer saat terbuka)
             const notifModals = document.querySelectorAll('.pkt-notifications-modal, .fi-no-database .fi-modal');
             notifModals.forEach((modal) => {
                 const isOpen = modal.classList.contains('fi-modal-open');
                 if (isOpen && modal.dataset.pktGsapOpen !== '1') {
                     modal.dataset.pktGsapOpen = '1';
-                    requestAnimationFrame(() => animateNotificationsDrawer(modal));
+                    animateNotificationsDrawer(modal);
                 } else if (!isOpen && modal.dataset.pktGsapOpen === '1') {
                     delete modal.dataset.pktGsapOpen;
+                    const g = window.gsap;
+                    if (g) {
+                        const items = modal.querySelectorAll('.pkt-no-item, .pkt-no-empty-card');
+                        if (items.length > 0) {
+                            g.killTweensOf(items);
+                        }
+                    }
                 }
             });
 
@@ -879,7 +867,7 @@
 
                 if (isVisible && panel.dataset.pktUserMenuOpen !== '1') {
                     panel.dataset.pktUserMenuOpen = '1';
-                    requestAnimationFrame(() => animateUserMenuPanel(panel));
+                    animateUserMenuPanel(panel);
                 } else if (!isVisible && panel.dataset.pktUserMenuOpen === '1') {
                     delete panel.dataset.pktUserMenuOpen;
                 }

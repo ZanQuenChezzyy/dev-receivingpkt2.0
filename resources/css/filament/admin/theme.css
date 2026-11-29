@@ -8367,8 +8367,24 @@ html.pkt-curtain-lock body {
     background: #FFFFFF !important;
     border: 1px solid rgba(16, 20, 26, 0.08) !important;
     box-shadow: 0 24px 64px -18px rgba(10, 25, 47, 0.28) !important;
-    transition: none !important;
-    will-change: transform, opacity;
+    transition: translate 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease !important;
+    will-change: translate, transform, opacity;
+}
+
+.pkt-notifications-modal .fi-modal-window.fi-transition-enter-start,
+.pkt-notifications-modal .fi-modal-window.fi-transition-leave-end {
+    translate: 105% 0 !important;
+    opacity: 0 !important;
+}
+
+.pkt-notifications-modal .fi-modal-window.fi-transition-enter-end,
+.pkt-notifications-modal .fi-modal-window.fi-transition-leave-start {
+    translate: 0 0 !important;
+    opacity: 1 !important;
+}
+
+.pkt-notifications-modal .fi-modal-close-overlay {
+    transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 @media (max-width: 639px) {
@@ -8591,7 +8607,7 @@ html.pkt-curtain-lock body {
     border: 1px solid rgba(16, 20, 26, 0.08) !important;
     background: #FFFFFF !important;
     box-shadow: 0 22px 54px -16px rgba(10, 25, 47, 0.24), 0 6px 18px -8px rgba(10, 25, 47, 0.1) !important;
-    transition: none !important;
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
     will-change: transform, opacity;
 }
 
