@@ -305,6 +305,28 @@ class UserForm
                                         );
                                     }),
 
+                                Select::make('unlocked_exclusive_badges')
+                                    ->label('Koleksi Badge Eksklusif Terbuka (Kontrol Developer)')
+                                    ->helperText('Tambah, hapus, atau kosongkan daftar badge Eksklusif & Tier Tertinggi yang terbuka pada akun ini. Kosongkan jika ingin mengembalikan slot hadiah agar pengguna memilih ulang sendiri.')
+                                    ->options(User::exclusiveAnimatedBadgeOptions())
+                                    ->multiple()
+                                    ->native(false)
+                                    ->searchable()
+                                    ->preload()
+                                    ->visible(function (?User $record, Get $get): bool {
+                                        if (! (bool) Auth::user()?->hasRole('Developer') || ! $record) {
+                                            return false;
+                                        }
+
+                                        $fullAccessState = $get('has_exclusive_badge');
+                                        $effectiveFullAccess = is_bool($fullAccessState)
+                                            ? ($record->hasRole('Developer') || $fullAccessState)
+                                            : $record->hasFullExclusiveBadgeAccess();
+
+                                        return ! $effectiveFullAccess;
+                                    })
+                                    ->columnSpanFull(),
+
                                 Radio::make('developer_badge_style')
                                     ->label('Pilih Gaya Badge Profil & Tabel Pengguna')
                                     ->helperText(function (?User $record): string {

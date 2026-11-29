@@ -491,6 +491,18 @@ test('EditUser page renders full profile editor with hero preview, cover photo, 
         ->and($target->claimedExclusiveBadges())->toContain(User::DEVELOPER_BADGE_EMERALD_SOVEREIGN)
         ->and($target->resolvedDeveloperBadgeStyle())->toBe(User::DEVELOPER_BADGE_EMERALD_SOVEREIGN)
         ->and(UserBadgeRenderer::render($target))->toContain('pkt-user-pill--emerald_sovereign');
+
+    // Developer dapat mencabut badge berlebih dari koleksi pengguna lewat kontrol unlocked_exclusive_badges
+    Livewire::test(EditUser::class, ['record' => $target->getRouteKey()])
+        ->fillForm([
+            'unlocked_exclusive_badges' => [],
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $target->refresh();
+    expect($target->claimedExclusiveBadges())->toBe([])
+        ->and($target->resolvedDeveloperBadgeStyle())->toBe(User::DEVELOPER_BADGE_NONE);
 });
 
 test('BadgeMilestoneService synchronizes mission progress with Total Aktivitas across all roles', function (): void {

@@ -83,6 +83,7 @@ class EditUser extends EditRecord
         $user = $this->record;
         $data['developer_badge_style'] = $user->resolvedDeveloperBadgeStyle();
         $data['cover_preset'] = $user->cover_preset ?: ProfileRewardCatalog::COVER_DEFAULT;
+        $data['unlocked_exclusive_badges'] = $user->claimedExclusiveBadges();
 
         return $data;
     }
@@ -96,19 +97,33 @@ class EditUser extends EditRecord
         /** @var User $user */
         $user = $this->record;
         $isEditorDeveloper = (bool) Auth::user()?->hasRole('Developer');
+        $previousStyle = $user->resolvedDeveloperBadgeStyle();
         $chosen = (string) ($data['developer_badge_style'] ?? User::DEVELOPER_BADGE_NONE);
 
         if ($isEditorDeveloper) {
-            if (User::isExclusiveBadgeStyle($chosen)) {
-                $willHaveFullAccess = $user->hasRole('Developer')
-                    || (bool) ($data['has_exclusive_badge'] ?? $user->hasFullExclusiveBadgeAccess());
+            $validExclusiveKeys = array_keys(User::exclusiveAnimatedBadgeOptions());
+            $submittedUnlocked = array_key_exists('unlocked_exclusive_badges', $data) && is_array($data['unlocked_exclusive_badges'])
+                ? array_values(array_unique(array_filter(
+                    array_map('strval', $data['unlocked_exclusive_badges']),
+                    static fn (string $k): bool => in_array($k, $validExclusiveKeys, true)
+                )))
+                : $user->claimedExclusiveBadges();
 
-                if (! $willHaveFullAccess && ! in_array($chosen, $user->claimedExclusiveBadges(), true)) {
-                    $data['unlocked_exclusive_badges'] = array_values(array_unique([
-                        ...$user->claimedExclusiveBadges(),
-                        $chosen,
-                    ]));
+            $willHaveFullAccess = $user->hasRole('Developer')
+                || (bool) ($data['has_exclusive_badge'] ?? $user->hasFullExclusiveBadgeAccess());
+
+            if (! $willHaveFullAccess) {
+                if (User::isExclusiveBadgeStyle($chosen)) {
+                    if ($chosen !== $previousStyle && ! in_array($chosen, $submittedUnlocked, true)) {
+                        // Developer secara eksplisit memilih gaya baru pada kartu Radio -> otomatis buka badge tersebut
+                        $submittedUnlocked[] = $chosen;
+                    } elseif (! in_array($chosen, $submittedUnlocked, true)) {
+                        // Developer mencabut badge yang sebelumnya aktif dari daftar koleksi -> fallback ke badge tersisa atau Classic Amber
+                        $data['developer_badge_style'] = $submittedUnlocked[0] ?? User::DEVELOPER_BADGE_NONE;
+                    }
                 }
+
+                $data['unlocked_exclusive_badges'] = array_values(array_unique($submittedUnlocked));
             }
         } elseif (! $user->canUseBadgeStyle($chosen)) {
             $data['developer_badge_style'] = User::DEVELOPER_BADGE_NONE;
