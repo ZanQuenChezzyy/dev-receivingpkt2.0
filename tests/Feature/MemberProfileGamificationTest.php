@@ -225,3 +225,53 @@ test('EditProfile saves allowed cover_preset and profile_title while blocking lo
     expect($dev->cover_preset)->toBe(ProfileRewardCatalog::COVER_AURORA_CHAMPION)
         ->and($dev->profile_title)->toBe('Penggerak Sistem Receiving');
 });
+
+test('viewing another user profile hides personal badge mission warnings and shows third-person showcase copy', function (): void {
+    $viewer = User::query()->create([
+        'name' => 'User A Peninjau',
+        'npk' => '258001',
+        'email' => 'user.a@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => true,
+    ]);
+    $viewer->assignRole('Admin Sparepart');
+
+    $target = User::query()->create([
+        'name' => 'User B Rekan',
+        'npk' => '258002',
+        'email' => 'user.b@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => true,
+    ]);
+    $target->assignRole('Operator');
+
+    DB::table('delivery_order_receipts')->insert([
+        'delivery_order_no' => 'DO-USERB-01',
+        'created_by' => $target->id,
+        'created_at' => now()->toDateTimeString(),
+        'updated_at' => now()->toDateTimeString(),
+    ]);
+
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    // User A melihat profil User B: tidak boleh ada ajakan/peringatan misi pribadi
+    Auth::login($viewer);
+    Livewire::test(MemberProfile::class, ['user' => $target->id])
+        ->assertOk()
+        ->assertSee('Etalase Koleksi Badge')
+        ->assertDontSee('Etalase Koleksi Badge & Misi')
+        ->assertSee('Koleksi badge eksklusif milik User B Rekan')
+        ->assertSee('User B Rekan belum membuka badge Eksklusif.')
+        ->assertDontSee('Kumpulkan')
+        ->assertDontSee('Menuju 1.000 Aktivitas')
+        ->assertDontSee('Kurang ');
+
+    // User B melihat profilnya sendiri: progres misi pribadi tetap tampil
+    Auth::login($target);
+    Livewire::test(MemberProfile::class, ['user' => $target->id])
+        ->assertOk()
+        ->assertSee('Etalase Koleksi Badge & Misi')
+        ->assertSee('Kumpulkan')
+        ->assertSee('Menuju 1.000 Aktivitas')
+        ->assertSee('Kurang 999 aktivitas');
+});

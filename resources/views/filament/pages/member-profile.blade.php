@@ -235,10 +235,10 @@
                             </span>
                             <div class="leading-tight">
                                 <h2 class="text-sm font-extrabold text-[#10141A] dark:text-white">
-                                    Etalase Koleksi Badge &amp; Misi
+                                    {{ $isOwnProfile ? 'Etalase Koleksi Badge & Misi' : 'Etalase Koleksi Badge' }}
                                 </h2>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                    Koleksi badge eksklusif dan progres menuju hadiah berikutnya
+                                    {{ $isOwnProfile ? 'Koleksi badge eksklusif dan progres menuju hadiah berikutnya' : 'Koleksi badge eksklusif milik '.$member->name }}
                                 </p>
                             </div>
                         </div>
@@ -283,17 +283,36 @@
                         </div>
                     @else
                         <div class="rounded-2xl px-4 py-3.5 bg-slate-50/85 dark:bg-white/[0.025] border border-dashed border-black/[0.08] dark:border-white/[0.08] text-xs text-slate-500 dark:text-slate-400">
-                            Belum ada badge Eksklusif yang dibuka. Kumpulkan <strong>1.000 Aktivitas</strong> untuk membuka hadiah badge Eksklusif pertama.
+                            @if (! $isOwnProfile)
+                                {{ $member->name }} belum membuka badge Eksklusif.
+                            @elseif ($badgeProgress['has_any_pending_gift'])
+                                Belum ada badge Eksklusif yang dibuka. Target <strong>1.000 Aktivitas</strong> sudah tercapai; klik <strong>Ambil Hadiah</strong> untuk membuka badge Eksklusif pertama.
+                            @else
+                                Belum ada badge Eksklusif yang dibuka. Kumpulkan <strong>1.000 Aktivitas</strong> untuk membuka hadiah badge Eksklusif pertama.
+                            @endif
                         </div>
                     @endif
                 </div>
 
-                {{-- Compact Progress Bar to Next Reward --}}
+                {{-- Compact Progress Bar to Next Reward (Own Profile) or Neutral Summary (Other Profile) --}}
                 <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.07] space-y-2">
                     @if ($badgeProgress['has_full_access'])
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-semibold text-emerald-700 dark:text-emerald-300">Akses Penuh Seluruh Koleksi Badge &amp; Cover</span>
-                            <span class="font-bold text-slate-500 dark:text-slate-400 tabular-nums">{{ number_format($summary['total'], 0, ',', '.') }} Aktivitas</span>
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="font-semibold text-emerald-700 dark:text-emerald-300">
+                                {{ $isOwnProfile ? 'Akses Penuh Seluruh Koleksi Badge & Cover' : $member->name.' memiliki akses penuh koleksi badge & cover' }}
+                            </span>
+                            <span class="font-bold text-slate-500 dark:text-slate-400 tabular-nums shrink-0">{{ number_format($summary['total'], 0, ',', '.') }} Aktivitas</span>
+                        </div>
+                    @elseif (! $isOwnProfile)
+                        <div class="flex items-center justify-between gap-2 text-xs">
+                            <span class="text-slate-500 dark:text-slate-400">
+                                @if ($nextRewardTarget === null)
+                                    <span class="font-semibold text-emerald-700 dark:text-emerald-300">{{ $member->name }} telah mencapai seluruh target misi (50.000 Aktivitas).</span>
+                                @else
+                                    Total aktivitas tercatat milik <strong class="font-semibold text-slate-700 dark:text-slate-200">{{ $member->name }}</strong>
+                                @endif
+                            </span>
+                            <span class="font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">{{ number_format($badgeProgress['mission_count'], 0, ',', '.') }} Aktivitas</span>
                         </div>
                     @elseif ($nextRewardTarget !== null)
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -313,7 +332,7 @@
                         </div>
                         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                             <span>{{ number_format($badgeProgress['mission_count'], 0, ',', '.') }} / {{ number_format($nextRewardTarget, 0, ',', '.') }} Aktivitas</span>
-                            <span>{{ $badgeProgress['milestones'][1]['progress_pill'] ?? '' }}</span>
+                            <span>{{ number_format($nextPercent, 1, ',', '.') }}%</span>
                         </div>
                     @else
                         <div class="flex items-center justify-between text-xs">

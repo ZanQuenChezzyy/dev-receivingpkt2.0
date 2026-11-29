@@ -1,12 +1,23 @@
 @php
     $user = filament()->auth()->user();
     $isAuthRoute = request()->routeIs('filament.*.auth.*');
+    $isLivewireNavigate = request()->hasHeader('X-Livewire-Navigate');
     $curtainPayload = ($user && ! $isAuthRoute) ? session()->pull('pkt_login_curtain') : null;
+    $hasSessionCurtain = is_array($curtainPayload) && filled($curtainPayload['token'] ?? null);
+
+    // Tampilkan tirai pada setiap akses awal halaman panel admin (full page load dari beranda/URL langsung/refresh)
+    // maupun segera setelah login berhasil (termasuk jika redirect login memakai Livewire navigate),
+    // namun tidak diulang pada perpindahan menu internal SPA (X-Livewire-Navigate) di dalam panel admin.
+    $shouldShowCurtain = $user
+        && ! $isAuthRoute
+        && ($hasSessionCurtain || ! $isLivewireNavigate);
 @endphp
 
-@if (is_array($curtainPayload) && filled($curtainPayload['token'] ?? null))
+@if ($shouldShowCurtain)
     @php
-        $token = (string) $curtainPayload['token'];
+        $token = $hasSessionCurtain
+            ? (string) $curtainPayload['token']
+            : (string) \Illuminate\Support\Str::uuid();
         $badgeStyle = method_exists($user, 'resolvedDeveloperBadgeStyle')
             ? $user->resolvedDeveloperBadgeStyle()
             : \App\Models\User::DEVELOPER_BADGE_NONE;

@@ -76,9 +76,48 @@ test('successful login sets post-login curtain session flag and renders curtain 
         ->and($firstRender)->toContain('pkt-mythic-avatar--crimson_eclipse')
         ->and(session()->has('pkt_login_curtain'))->toBeFalse();
 
-    // Subsequent page render does NOT replay the curtain
-    $secondRender = trim(view('filament.components.login-curtain')->render());
-    expect($secondRender)->toBe('');
+    // Subsequent internal SPA navigation (X-Livewire-Navigate) does NOT replay the curtain
+    request()->headers->set('X-Livewire-Navigate', '1');
+    try {
+        $spaRender = trim(view('filament.components.login-curtain')->render());
+        expect($spaRender)->toBe('');
+    } finally {
+        request()->headers->remove('X-Livewire-Navigate');
+    }
+});
+
+test('already authenticated user entering admin panel via full page load renders curtain', function (): void {
+    $user = User::query()->create([
+        'name' => 'Budi Beranda',
+        'npk' => '2100779',
+        'email' => 'budi.beranda@pupukkaltim.com',
+        'password' => bcrypt('password123'),
+        'developer_badge_style' => User::DEVELOPER_BADGE_ELECTRIC,
+        'is_active' => true,
+    ]);
+    $user->assignRole('Operator');
+
+    Auth::login($user);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    session()->forget('pkt_login_curtain');
+
+    // Akses awal ke halaman panel admin (misalnya klik Dashboard dari beranda / buka URL langsung)
+    request()->headers->remove('X-Livewire-Navigate');
+    request()->headers->remove('X-Livewire');
+
+    $directEntryRender = view('filament.components.login-curtain')->render();
+    expect($directEntryRender)->toContain('id="pkt-login-curtain"')
+        ->and($directEntryRender)->toContain('Budi Beranda')
+        ->and($directEntryRender)->toContain('Menyiapkan ruang kerja Receiving PKT...');
+
+    // Navigasi SPA internal antar halaman panel admin tidak menampilkan ulang tirai
+    request()->headers->set('X-Livewire-Navigate', '1');
+    try {
+        $internalSpaRender = trim(view('filament.components.login-curtain')->render());
+        expect($internalSpaRender)->toBe('');
+    } finally {
+        request()->headers->remove('X-Livewire-Navigate');
+    }
 });
 
 test('failed login does not set post-login curtain session flag', function (): void {
