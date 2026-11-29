@@ -553,3 +553,36 @@ test('BadgeMilestoneService synchronizes mission progress with Total Aktivitas a
         ->assertSee('0/5.000 dari 0/5')
         ->assertActionExists('claimBadgeGift');
 });
+
+test('EditProfile dispatches instant topbar badge sync event on save without requiring refresh', function (): void {
+    $dev = User::query()->create([
+        'name' => 'Dev Live Sync',
+        'npk' => '2100999',
+        'email' => 'dev_live_sync@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'developer_badge_style' => User::DEVELOPER_BADGE_NONE,
+        'is_active' => true,
+    ]);
+    $dev->assignRole('Developer');
+
+    Auth::login($dev);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    Livewire::test(EditProfile::class)
+        ->fillForm([
+            'name' => 'Dev Live Sync',
+            'npk' => '2100999',
+            'email' => 'dev_live_sync@pupukkaltim.com',
+            'developer_badge_style' => User::DEVELOPER_BADGE_ELECTRIC,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors()
+        ->assertDispatched('pkt-profile-badge-updated', function (string $eventName, array $params): bool {
+            $payload = $params['payload'] ?? [];
+
+            return ($payload['has_animated_dev_ring'] ?? false) === true
+                && str_contains((string) ($payload['trigger_avatar_html'] ?? ''), 'pkt-dev-avatar-ring--electric')
+                && str_contains((string) ($payload['menu_hero_avatar_html'] ?? ''), 'pkt-dev-avatar-ring--electric')
+                && ($payload['name'] ?? null) === 'Dev Live Sync';
+        });
+});

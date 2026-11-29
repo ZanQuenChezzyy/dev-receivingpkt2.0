@@ -502,4 +502,55 @@ class UserProfileFormSupport
         return $user->primaryAnimatedBadgeRole()
             ?? ($user->roles->first()?->name ?? 'User');
     }
+
+    /**
+     * Membangun payload HTML segar untuk menyinkronkan avatar topbar dan kartu user menu
+     * secara langsung setelah perubahan profil atau badge disimpan tanpa perlu muat ulang halaman.
+     *
+     * @return array{
+     *     user_id: int,
+     *     name: string,
+     *     npk: string,
+     *     has_animated_dev_ring: bool,
+     *     trigger_avatar_html: string,
+     *     menu_hero_avatar_html: string,
+     *     menu_roles_html: string,
+     *     menu_cover_html: string
+     * }
+     */
+    public static function topbarSyncPayload(User $user): array
+    {
+        $freshUser = $user->fresh(['roles']) ?? $user;
+        $displayName = (string) ($freshUser->name ?? 'User');
+        $avatarUrl = $freshUser->getFilamentAvatarUrl()
+            ?? 'https://ui-avatars.com/api/?name='.urlencode($displayName).'&color=FFFFFF&background=F47920';
+        $style = $freshUser->resolvedDeveloperBadgeStyle();
+        $coverUrl = method_exists($freshUser, 'getCoverPhotoUrl') ? $freshUser->getCoverPhotoUrl() : null;
+        $coverPreset = is_string($freshUser->cover_preset ?? null) ? $freshUser->cover_preset : ProfileRewardCatalog::COVER_DEFAULT;
+
+        return [
+            'user_id' => (int) $freshUser->getKey(),
+            'name' => $displayName,
+            'npk' => trim((string) ($freshUser->npk ?? '')),
+            'has_animated_dev_ring' => User::isExclusiveBadgeStyle($style),
+            'trigger_avatar_html' => DeveloperBadgeRenderer::renderAvatar(
+                avatarUrl: $avatarUrl,
+                alt: $displayName,
+                style: $style,
+                imgClasses: 'w-9 h-9 shadow-xs',
+                size: 'sm',
+                fallbackRingClasses: 'ring-2 ring-slate-200 dark:ring-white/10 rounded-full',
+            ),
+            'menu_hero_avatar_html' => DeveloperBadgeRenderer::renderAvatar(
+                avatarUrl: $avatarUrl,
+                alt: $displayName,
+                style: $style,
+                imgClasses: 'w-12 h-12',
+                size: 'md',
+                fallbackRingClasses: 'ring-[3px] ring-white dark:ring-[#151B24] rounded-full shadow-md',
+            ),
+            'menu_roles_html' => DeveloperBadgeRenderer::renderUserRoles($freshUser, 'sm'),
+            'menu_cover_html' => ProfileRewardCatalog::renderCoverHtml($coverUrl, $coverPreset, 'Cover'),
+        ];
+    }
 }

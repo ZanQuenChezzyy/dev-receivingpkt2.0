@@ -8332,5 +8332,199 @@ html.pkt-curtain-lock body {
     }
 }
 
+/* =========================================================
+   H6. BENTO NOTIFICATION SLIDE-OVER & GSAP USER MENU POLISH
+   ========================================================= */
+.pkt-notifications-modal .fi-modal-window-ctn {
+    overflow: hidden !important;
+    padding: 0.75rem !important;
+}
+
+@media (max-width: 639px) {
+    .pkt-notifications-modal .fi-modal-window-ctn {
+        padding: 0 !important;
+    }
+}
+
+.pkt-notifications-modal .fi-modal-window,
+.fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+    height: 100% !important;
+    max-height: calc(100dvh - 1.5rem) !important;
+    border-radius: 1.5rem !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #FFFFFF !important;
+    border: 1px solid rgba(16, 20, 26, 0.08) !important;
+    box-shadow: 0 24px 64px -18px rgba(10, 25, 47, 0.28) !important;
+    transition: none !important;
+    will-change: transform, opacity;
+}
+
+@media (max-width: 639px) {
+    .pkt-notifications-modal .fi-modal-window,
+    .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+        max-height: 100dvh !important;
+        border-radius: 1.25rem 0 0 1.25rem !important;
+    }
+}
+
+.dark .pkt-notifications-modal .fi-modal-window,
+.dark .fi-modal.fi-modal-slide-over.pkt-notifications-modal .fi-modal-window {
+    background: #151B24 !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    box-shadow: 0 28px 72px -18px rgba(0, 0, 0, 0.78) !important;
+}
+
+.pkt-notifications-modal .fi-modal-header {
+    padding: 1.2rem 1.25rem 1rem !important;
+    padding-right: 3.75rem !important;
+    background: linear-gradient(135deg, rgba(0, 84, 166, 0.05) 0%, rgba(244, 121, 32, 0.06) 100%) !important;
+    border-bottom: 1px solid rgba(16, 20, 26, 0.06) !important;
+}
+
+.dark .pkt-notifications-modal .fi-modal-header {
+    background: linear-gradient(135deg, rgba(0, 84, 166, 0.14) 0%, rgba(244, 121, 32, 0.1) 100%) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.pkt-notifications-modal .fi-modal-close-btn {
+    top: 1.1rem !important;
+    right: 1.1rem !important;
+}
+
+.pkt-notifications-modal .pkt-no-header-actions .fi-link,
+.pkt-notifications-modal .pkt-no-header-actions button {
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    padding: 0.3rem 0.65rem !important;
+    border-radius: 0.65rem !important;
+    background: rgba(15, 23, 42, 0.05) !important;
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+
+.dark .pkt-notifications-modal .pkt-no-header-actions .fi-link,
+.dark .pkt-notifications-modal .pkt-no-header-actions button {
+    background: rgba(255, 255, 255, 0.07) !important;
+}
+
+.pkt-notifications-modal .pkt-no-header-actions .fi-link:hover,
+.pkt-notifications-modal .pkt-no-header-actions button:hover {
+    background: rgba(244, 121, 32, 0.14) !important;
+    color: #F47920 !important;
+}
+
+.pkt-notifications-modal .fi-modal-content {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 1rem !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(148, 163, 184, 0.28) transparent !important;
+}
+
+.pkt-notifications-modal .fi-modal-content:has(.pkt-no-empty-state) {
+    overflow-y: hidden !important;
+    justify-content: center !important;
+    align-items: center !important;
+}
+
+.pkt-no-empty-state {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 0.75rem;
+}
+
+.pkt-no-empty-card {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.6rem;
+    padding: 2rem 1.5rem;
+    border-radius: 1.35rem;
+    background: radial-gradient(circle at 50% 0%, rgba(244, 121, 32, 0.07), transparent 65%), #F8FAFC;
+    border: 1px solid rgba(16, 20, 26, 0.06);
+}
+
+.dark .pkt-no-empty-card {
+    background: radial-gradient(circle at 50% 0%, rgba(244, 121, 32, 0.12), transparent 65%), rgba(255, 255, 255, 0.028);
+    border-color: rgba(255, 255, 255, 0.07);
+}
+
+.pkt-no-empty-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 1.1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(244, 121, 32, 0.11);
+    color: #F47920;
+    border: 1px solid rgba(244, 121, 32, 0.22);
+    margin-bottom: 0.25rem;
+}
+
+.dark .pkt-no-empty-icon {
+    background: rgba(244, 121, 32, 0.16);
+    color: #FDBA74;
+    border-color: rgba(244, 121, 32, 0.28);
+}
+
+.pkt-no-item .fi-no-notification {
+    border-radius: 1rem !important;
+    border: 1px solid rgba(16, 20, 26, 0.07) !important;
+    background: #F8FAFC !important;
+    box-shadow: none !important;
+    padding: 0.9rem 1rem !important;
+    transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease !important;
+}
+
+.dark .pkt-no-item .fi-no-notification {
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+}
+
+.pkt-no-item-unread .fi-no-notification {
+    border-color: rgba(244, 121, 32, 0.3) !important;
+    background: rgba(244, 121, 32, 0.055) !important;
+    box-shadow: inset 3px 0 0 #F47920 !important;
+}
+
+.dark .pkt-no-item-unread .fi-no-notification {
+    border-color: rgba(244, 121, 32, 0.36) !important;
+    background: rgba(244, 121, 32, 0.095) !important;
+    box-shadow: inset 3px 0 0 #F47920 !important;
+}
+
+.pkt-no-item .fi-no-notification:hover {
+    transform: translateY(-1px);
+    border-color: rgba(244, 121, 32, 0.42) !important;
+}
+
+/* Smooth GSAP-driven User Menu Panel */
+.fi-dropdown-panel:has([data-pkt-user-menu-hero]) {
+    border-radius: 1.35rem !important;
+    overflow: hidden !important;
+    border: 1px solid rgba(16, 20, 26, 0.08) !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 22px 54px -16px rgba(10, 25, 47, 0.24), 0 6px 18px -8px rgba(10, 25, 47, 0.1) !important;
+    transition: none !important;
+    will-change: transform, opacity;
+}
+
+.dark .fi-dropdown-panel:has([data-pkt-user-menu-hero]) {
+    background: #151B24 !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 26px 64px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+}
+
+
 
 

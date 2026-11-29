@@ -736,6 +736,288 @@
             }, true);
         }
 
+        // =========================================================
+        // 7. GSAP Smooth UI Motion (Notifications Drawer + User Menu)
+        //    & Live Topbar Profile Avatar / Badge Sync Without Refresh
+        // =========================================================
+        const prefersReducedMotionGsap = () =>
+            Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+        function animateNotificationsDrawer(modal) {
+            if (!modal || prefersReducedMotionGsap()) return;
+            const g = window.gsap;
+            if (!g) return;
+
+            const overlay = modal.querySelector('.fi-modal-close-overlay');
+            const win = modal.querySelector('.fi-modal-window');
+            if (!win) return;
+
+            const items = win.querySelectorAll('.pkt-no-item, .pkt-no-empty-card');
+
+            if (overlay) {
+                g.killTweensOf(overlay);
+                g.fromTo(
+                    overlay,
+                    { opacity: 0 },
+                    { opacity: 1, duration: 0.28, ease: 'power2.out', overwrite: true, clearProps: 'opacity' }
+                );
+            }
+
+            g.killTweensOf(win);
+            g.fromTo(
+                win,
+                { x: 52, opacity: 0, scale: 0.985 },
+                {
+                    x: 0,
+                    opacity: 1,
+                    scale: 1,
+                    duration: 0.42,
+                    ease: 'power3.out',
+                    overwrite: true,
+                    clearProps: 'transform,opacity',
+                }
+            );
+
+            if (items.length > 0) {
+                g.killTweensOf(items);
+                g.fromTo(
+                    items,
+                    { y: 16, opacity: 0 },
+                    {
+                        y: 0,
+                        opacity: 1,
+                        duration: 0.34,
+                        stagger: 0.045,
+                        delay: 0.08,
+                        ease: 'power3.out',
+                        overwrite: true,
+                        clearProps: 'transform,opacity',
+                    }
+                );
+            }
+        }
+
+        function animateUserMenuPanel(panel) {
+            if (!panel || prefersReducedMotionGsap()) return;
+            const g = window.gsap;
+            if (!g) return;
+
+            const hero = panel.querySelector('[data-pkt-user-menu-hero]');
+            const menuItems = panel.querySelectorAll('.fi-dropdown-list-item, .fi-theme-switcher');
+
+            g.killTweensOf(panel);
+            g.fromTo(
+                panel,
+                { opacity: 0, y: -12, scale: 0.92, transformOrigin: 'top right' },
+                {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.38,
+                    ease: 'power3.out',
+                    overwrite: true,
+                    clearProps: 'transform,opacity',
+                }
+            );
+
+            if (hero) {
+                g.killTweensOf(hero);
+                g.fromTo(
+                    hero,
+                    { opacity: 0, y: -6 },
+                    {
+                        opacity: 1,
+                        y: 0,
+                        duration: 0.3,
+                        ease: 'power2.out',
+                        overwrite: true,
+                        clearProps: 'transform,opacity',
+                    }
+                );
+            }
+
+            if (menuItems.length > 0) {
+                g.killTweensOf(menuItems);
+                g.fromTo(
+                    menuItems,
+                    { opacity: 0, y: 8 },
+                    {
+                        opacity: 1,
+                        y: 0,
+                        duration: 0.28,
+                        stagger: 0.032,
+                        delay: 0.05,
+                        ease: 'power2.out',
+                        overwrite: true,
+                        clearProps: 'transform,opacity',
+                    }
+                );
+            }
+        }
+
+        function syncGsapOverlays() {
+            // 7A. Notifications Slide-Over Drawer
+            const notifModals = document.querySelectorAll('.pkt-notifications-modal, .fi-no-database .fi-modal');
+            notifModals.forEach((modal) => {
+                const isOpen = modal.classList.contains('fi-modal-open');
+                if (isOpen && modal.dataset.pktGsapOpen !== '1') {
+                    modal.dataset.pktGsapOpen = '1';
+                    requestAnimationFrame(() => animateNotificationsDrawer(modal));
+                } else if (!isOpen && modal.dataset.pktGsapOpen === '1') {
+                    delete modal.dataset.pktGsapOpen;
+                }
+            });
+
+            // 7B. User Menu Teleported Dropdown Panel
+            document.querySelectorAll('.fi-dropdown-panel').forEach((panel) => {
+                if (!panel.querySelector('[data-pkt-user-menu-hero]')) return;
+
+                const isVisible =
+                    panel.style.display !== 'none' &&
+                    !panel.hasAttribute('x-cloak') &&
+                    window.getComputedStyle(panel).display !== 'none';
+
+                if (isVisible && panel.dataset.pktUserMenuOpen !== '1') {
+                    panel.dataset.pktUserMenuOpen = '1';
+                    requestAnimationFrame(() => animateUserMenuPanel(panel));
+                } else if (!isVisible && panel.dataset.pktUserMenuOpen === '1') {
+                    delete panel.dataset.pktUserMenuOpen;
+                }
+            });
+        }
+
+        if (!window.__pktGsapOverlayWatcherInit) {
+            window.__pktGsapOverlayWatcherInit = true;
+
+            const gsapOverlayObserver = new MutationObserver((mutations) => {
+                let shouldCheck = false;
+                for (const m of mutations) {
+                    if (!(m.target instanceof Element)) continue;
+                    if (
+                        m.target.classList.contains('fi-dropdown-panel') ||
+                        m.target.classList.contains('pkt-notifications-modal') ||
+                        m.target.classList.contains('fi-modal') ||
+                        m.target.closest('.pkt-notifications-modal')
+                    ) {
+                        shouldCheck = true;
+                        break;
+                    }
+                }
+                if (shouldCheck) {
+                    syncGsapOverlays();
+                }
+            });
+
+            if (document.body) {
+                gsapOverlayObserver.observe(document.body, {
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ['class', 'style', 'x-cloak'],
+                });
+            }
+
+            // Tactile GSAP bounce on clicking top-right profile photo
+            document.addEventListener('pointerdown', (e) => {
+                if (!(e.target instanceof Element) || prefersReducedMotionGsap()) return;
+                const trigger = e.target.closest('.fi-user-menu-trigger');
+                if (!trigger || !window.gsap) return;
+
+                window.gsap.fromTo(
+                    trigger,
+                    { scale: 0.9 },
+                    { scale: 1, duration: 0.36, ease: 'back.out(2.4)', overwrite: 'auto', clearProps: 'transform' }
+                );
+            }, { passive: true });
+
+            document.addEventListener('click', (e) => {
+                if (!(e.target instanceof Element)) return;
+                if (e.target.closest('.fi-user-menu-trigger') || e.target.closest('.fi-topbar-database-notifications-btn')) {
+                    requestAnimationFrame(() => {
+                        syncGsapOverlays();
+                        setTimeout(syncGsapOverlays, 45);
+                    });
+                }
+            }, true);
+
+            window.addEventListener('open-modal', (e) => {
+                if (e.detail && e.detail.id === 'database-notifications') {
+                    requestAnimationFrame(() => {
+                        syncGsapOverlays();
+                        setTimeout(syncGsapOverlays, 40);
+                    });
+                }
+            });
+        }
+
+        // 7C. Instant Topbar Profile Avatar & User Menu Sync on Badge/Profile Save
+        if (!window.__pktProfileBadgeSyncInit) {
+            window.__pktProfileBadgeSyncInit = true;
+
+            window.addEventListener('pkt-profile-badge-updated', (event) => {
+                const detail = event?.detail;
+                const payload = detail?.payload
+                    ?? (Array.isArray(detail) ? detail[0]?.payload : null)
+                    ?? detail;
+
+                if (!payload || typeof payload !== 'object') return;
+
+                if (typeof payload.trigger_avatar_html === 'string') {
+                    document.querySelectorAll('[data-pkt-topbar-avatar-slot]').forEach((slot) => {
+                        slot.innerHTML = payload.trigger_avatar_html;
+                    });
+                }
+
+                document.querySelectorAll('.fi-user-menu-trigger').forEach((btn) => {
+                    btn.classList.toggle('pkt-dev-avatar-trigger', Boolean(payload.has_animated_dev_ring));
+
+                    if (window.gsap && !prefersReducedMotionGsap()) {
+                        window.gsap.killTweensOf(btn);
+                        window.gsap.fromTo(
+                            btn,
+                            { scale: 0.76 },
+                            { scale: 1, duration: 0.55, ease: 'elastic.out(1, 0.55)', clearProps: 'transform' }
+                        );
+                    }
+                });
+
+                if (typeof payload.menu_hero_avatar_html === 'string') {
+                    document.querySelectorAll('[data-pkt-menu-hero-avatar-slot]').forEach((slot) => {
+                        slot.innerHTML = payload.menu_hero_avatar_html;
+                    });
+                }
+
+                if (typeof payload.menu_roles_html === 'string') {
+                    document.querySelectorAll('[data-pkt-menu-roles-slot]').forEach((slot) => {
+                        slot.innerHTML = payload.menu_roles_html;
+                    });
+                }
+
+                if (typeof payload.menu_cover_html === 'string') {
+                    document.querySelectorAll('[data-pkt-menu-cover-slot]').forEach((slot) => {
+                        slot.innerHTML = payload.menu_cover_html;
+                    });
+                }
+
+                if (typeof payload.name === 'string' && payload.name.trim() !== '') {
+                    document.querySelectorAll('[data-pkt-menu-name]').forEach((el) => {
+                        el.textContent = payload.name;
+                    });
+                }
+
+                if (typeof payload.npk === 'string') {
+                    document.querySelectorAll('[data-pkt-menu-npk]').forEach((el) => {
+                        if (payload.npk.trim() !== '') {
+                            el.textContent = `NPK ${payload.npk.trim()}`;
+                            el.classList.remove('hidden');
+                        } else {
+                            el.textContent = '';
+                            el.classList.add('hidden');
+                        }
+                    });
+                }
+            });
+        }
+
         function runAll() {
             initStatsSpringPhysics();
             initStatsCounter();

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\UserBadgeRenderer;
 use App\Services\UserImpersonationService;
 use App\Support\ProfileRewardCatalog;
+use App\Support\UserProfileFormSupport;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
@@ -154,5 +155,9 @@ class EditUser extends EditRecord
     protected function afterSave(): void
     {
         UserBadgeRenderer::flushCache();
+
+        if ($this->record instanceof User && (int) $this->record->getKey() === (int) Auth::id()) {
+            $this->dispatch('pkt-profile-badge-updated', payload: UserProfileFormSupport::topbarSyncPayload($this->record));
+        }
     }
 }

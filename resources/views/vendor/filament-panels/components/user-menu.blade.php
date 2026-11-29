@@ -70,14 +70,16 @@
                 ])
             >
                 <div class="relative shrink-0 inline-flex items-center justify-center">
-                    {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
-                        avatarUrl: $avatarUrl,
-                        alt: (string) ($user?->name ?? 'User'),
-                        style: $developerBadgeStyle,
-                        imgClasses: 'w-9 h-9 shadow-xs',
-                        size: 'sm',
-                        fallbackRingClasses: 'ring-2 ring-slate-200 dark:ring-white/10 rounded-full',
-                    ) !!}
+                    <span data-pkt-topbar-avatar-slot class="inline-flex items-center justify-center">
+                        {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
+                            avatarUrl: $avatarUrl,
+                            alt: (string) ($user?->name ?? 'User'),
+                            style: $developerBadgeStyle,
+                            imgClasses: 'w-9 h-9 shadow-xs',
+                            size: 'sm',
+                            fallbackRingClasses: 'ring-2 ring-slate-200 dark:ring-white/10 rounded-full',
+                        ) !!}
+                    </span>
                     @if ($isOnline)
                         <span class="absolute bottom-0 right-0 z-20 flex h-2.5 w-2.5 items-center justify-center">
                             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -197,19 +199,16 @@
         <a
             href="{{ $memberProfileUrl }}"
             wire:navigate
+            data-pkt-user-menu-hero
             class="pkt-user-menu-hero group block border-b border-black/[0.06] dark:border-white/[0.08] overflow-hidden rounded-t-[1.2rem] transition-colors"
         >
-            {{-- Edge-to-Edge Cover Banner (Custom Image/GIF or PKT Brand Gradient) --}}
+            {{-- Edge-to-Edge Cover Banner (Custom Image/GIF or Cover Preset) --}}
             <div class="relative h-16 w-full overflow-hidden bg-slate-900">
-                @if ($userCoverUrl)
-                    <img src="{{ $userCoverUrl }}" alt="Cover" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent"></div>
-                @else
-                    <div class="w-full h-full bg-gradient-to-r from-[#0054A6] via-[#0B67C2] to-[#F47920]"></div>
-                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/35 to-transparent"></div>
-                @endif
+                <div data-pkt-menu-cover-slot class="absolute inset-0">
+                    {!! \App\Support\ProfileRewardCatalog::renderCoverHtml($userCoverUrl, is_string($user->cover_preset ?? null) ? $user->cover_preset : null, 'Cover') !!}
+                </div>
 
-                <span class="absolute top-2 right-2.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/45 text-white/95 backdrop-blur-md border border-white/15 group-hover:bg-[#F47920] group-hover:border-[#F47920] transition-colors">
+                <span class="absolute top-2 right-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/45 text-white/95 backdrop-blur-md border border-white/15 group-hover:bg-[#F47920] group-hover:border-[#F47920] transition-colors">
                     Lihat Profil
                     <span aria-hidden="true">&rarr;</span>
                 </span>
@@ -219,14 +218,16 @@
             <div class="px-4 pb-3.5 relative z-10">
                 <div class="flex items-start gap-3">
                     <div class="relative shrink-0 -mt-6">
-                        {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
-                            avatarUrl: $avatarUrl,
-                            alt: (string) $user->name,
-                            style: $developerBadgeStyle,
-                            imgClasses: 'w-12 h-12',
-                            size: 'md',
-                            fallbackRingClasses: 'ring-[3px] ring-white dark:ring-[#151B24] rounded-full shadow-md',
-                        ) !!}
+                        <span data-pkt-menu-hero-avatar-slot class="inline-flex items-center justify-center">
+                            {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
+                                avatarUrl: $avatarUrl,
+                                alt: (string) $user->name,
+                                style: $developerBadgeStyle,
+                                imgClasses: 'w-12 h-12',
+                                size: 'md',
+                                fallbackRingClasses: 'ring-[3px] ring-white dark:ring-[#151B24] rounded-full shadow-md',
+                            ) !!}
+                        </span>
                         @if ($isOnline)
                             <span class="absolute bottom-0.5 right-0.5 z-20 flex h-3 w-3 items-center justify-center">
                                 <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]"></span>
@@ -235,18 +236,24 @@
                     </div>
 
                     <div class="flex flex-col min-w-0 flex-1 pt-1.5 leading-tight">
-                        <span class="text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-[#F47920] transition-colors truncate">
+                        <span data-pkt-menu-name class="text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-[#F47920] transition-colors truncate">
                             {{ $user->name }}
                         </span>
-                        @if (filled($user->npk))
-                            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <span
+                            data-pkt-menu-npk
+                            @class([
+                                'text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5',
+                                'hidden' => blank($user->npk),
+                            ])
+                        >
+                            @if (filled($user->npk))
                                 NPK {{ $user->npk }}
-                            </span>
-                        @endif
+                            @endif
+                        </span>
                     </div>
                 </div>
 
-                <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                <div data-pkt-menu-roles-slot class="mt-3 flex flex-wrap items-center gap-1.5">
                     {!! \App\Support\DeveloperBadgeRenderer::renderUserRoles($user, 'sm') !!}
                 </div>
             </div>

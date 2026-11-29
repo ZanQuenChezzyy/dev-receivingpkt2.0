@@ -92,6 +92,9 @@ class EditProfile extends BaseEditProfile
         $this->data['developer_badge_style'] = $badgeStyle;
         $badgeName = User::exclusiveAnimatedBadgeOptions()[$badgeStyle] ?? $badgeStyle;
 
+        UserBadgeRenderer::flushCache();
+        $this->dispatch('pkt-profile-badge-updated', payload: UserProfileFormSupport::topbarSyncPayload($user));
+
         Notification::make()
             ->title('Hadiah Badge Berhasil Diambil')
             ->body("Badge eksklusif {$badgeName} kini terbuka dan langsung aktif pada profil Anda.")
@@ -456,5 +459,16 @@ class EditProfile extends BaseEditProfile
         UserBadgeRenderer::flushCache();
 
         return $data;
+    }
+
+    protected function afterSave(): void
+    {
+        UserBadgeRenderer::flushCache();
+
+        /** @var ?User $user */
+        $user = $this->getUser();
+        if ($user instanceof User) {
+            $this->dispatch('pkt-profile-badge-updated', payload: UserProfileFormSupport::topbarSyncPayload($user));
+        }
     }
 }
