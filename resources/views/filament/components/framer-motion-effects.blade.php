@@ -657,7 +657,7 @@
             if (!window.__pktNavTapSpringInit) {
                 window.__pktNavTapSpringInit = true;
 
-                const springSelector = '.pkt-nav-pill, .pkt-rail-btn, .pkt-dock-slot, .pkt-dock-center-fab, .pkt-shortcut-tile, .pkt-mega-item, .pkt-mobile-search-toggle, .fi-user-menu-trigger';
+                const springSelector = '.pkt-nav-pill, .pkt-rail-btn, .pkt-dock-slot, .pkt-dock-center-fab, .pkt-shortcut-tile, .pkt-mega-item, .pkt-mobile-search-toggle, .fi-user-menu-trigger, .fi-topbar-database-notifications-btn';
 
                 document.addEventListener('pointerdown', (e) => {
                     if (!(e.target instanceof Element)) return;
