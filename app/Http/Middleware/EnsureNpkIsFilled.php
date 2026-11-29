@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\UserImpersonationService;
 use Closure;
 use Filament\Notifications\Notification;
 use Illuminate\Http\Request;
@@ -17,6 +18,10 @@ class EnsureNpkIsFilled
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if (UserImpersonationService::isImpersonating()) {
+            return $next($request);
+        }
+
         $user = Auth::user();
 
         // Cek apakah user sudah login dan NPK-nya kosong

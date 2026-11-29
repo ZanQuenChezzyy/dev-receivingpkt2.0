@@ -10,6 +10,7 @@ use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\Login;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\SetLocale;
+use App\Services\UserImpersonationService;
 use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use Caresome\FilamentAuthDesigner\View\AuthDesignerRenderHook;
@@ -51,6 +52,7 @@ class AdminPanelProvider extends PanelProvider
             ->spaUrlExceptions(fn (): array => [
                 url('/'),
                 route('home'),
+                route('filament.admin.impersonate.leave'),
             ])
             ->id('admin')
             ->path('admin')
@@ -80,6 +82,13 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->userMenu(position: UserMenuPosition::Topbar)
             ->userMenuItems([
+                'leave_impersonation' => Action::make('leave_impersonation')
+                    ->label(__('Kembali ke Akun Developer'))
+                    ->icon(Heroicon::OutlinedArrowLeftStartOnRectangle)
+                    ->color('warning')
+                    ->visible(fn (): bool => UserImpersonationService::isImpersonating())
+                    ->alpineClickHandler("document.getElementById('pkt-leave-impersonation-form')?.submit()")
+                    ->sort(-10),
                 'customize_left_rail' => Action::make('customize_left_rail')
                     ->label(__('Atur Navigasi Kiri'))
                     ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
@@ -118,7 +127,8 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 'panels::body.end',
-                fn (): string => view('filament.components.framer-motion-effects')->render()
+                fn (): string => view('filament.components.impersonation-banner')->render()
+                    .view('filament.components.framer-motion-effects')->render()
             )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')

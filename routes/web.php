@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CombinedGrsVerificationController;
 use App\Http\Controllers\Admin\MaterialIssuePrintController;
 use App\Http\Controllers\Admin\QCTransmittalPrintController;
 use App\Http\Controllers\Admin\TransmittalPrintController;
+use App\Http\Controllers\Admin\UserImpersonationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\QRCodeController;
 use App\Livewire\Frontend\Home;
@@ -91,3 +92,11 @@ Route::post('/admin/grs-rdtv/combined-upload/resend-email', [CombinedGrsVerifica
 Route::delete('/admin/invoicing-receipts/import-chunks', [ChunkedImportUploadController::class, 'destroy'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.invoicing-receipts.import_chunks.destroy');
+
+Route::post('/admin/impersonate/leave', [UserImpersonationController::class, 'leave'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.admin.impersonate.leave');
+
+Route::post('/admin/impersonate/{user}', [UserImpersonationController::class, 'start'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.admin.impersonate.start');

@@ -2,9 +2,12 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
+use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\MemberProfile;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\UserBadgeRenderer;
+use App\Services\UserImpersonationService;
 use App\Support\DeveloperBadgeRenderer;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -12,6 +15,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
 use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -114,6 +118,37 @@ class UsersTable
                         ->icon(Heroicon::UserCircle)
                         ->url(fn (User $record): string => MemberProfile::getUrl(['user' => $record->getKey()]))
                         ->outlined(),
+                    Action::make('impersonate')
+                        ->label('Masuk sebagai Pengguna')
+                        ->icon(Heroicon::OutlinedArrowRightEndOnRectangle)
+                        ->color('warning')
+                        ->visible(fn (User $record): bool => UserImpersonationService::canImpersonate(Auth::user(), $record))
+                        ->requiresConfirmation()
+                        ->modalHeading(fn (User $record): string => 'Masuk sebagai '.$record->name.'?')
+                        ->modalDescription(fn (User $record): string => 'Anda akan masuk ke sistem menggunakan akun '.$record->name.' ('.$record->email.'). Anda dapat kembali ke akun Developer kapan saja melalui bilah mode impersonate.')
+                        ->modalSubmitActionLabel('Ya, Masuk ke Akun')
+                        ->action(function (User $record) {
+                            /** @var ?User $impersonator */
+                            $impersonator = Auth::user();
+
+                            if (! $impersonator instanceof User || ! app(UserImpersonationService::class)->start($impersonator, $record, UserResource::getUrl('index'))) {
+                                Notification::make()
+                                    ->title('Tidak dapat masuk sebagai pengguna ini')
+                                    ->body('Pastikan Anda memiliki role Developer dan akun tujuan dalam keadaan aktif serta memiliki role.')
+                                    ->danger()
+                                    ->send();
+
+                                return null;
+                            }
+
+                            Notification::make()
+                                ->title('Mode Impersonate Aktif')
+                                ->body("Anda sekarang masuk sebagai {$record->name}.")
+                                ->warning()
+                                ->send();
+
+                            return redirect()->to(Dashboard::getUrl());
+                        }),
                     EditAction::make()
                         ->label(__('user.edit_user'))
                         ->icon(Heroicon::PencilSquare)
