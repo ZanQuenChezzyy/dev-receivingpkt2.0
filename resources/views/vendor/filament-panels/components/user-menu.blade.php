@@ -16,6 +16,9 @@
         ->all();
     $itemsBeforeThemeSwitcher = $itemsBeforeAndAfterThemeSwitcher[true] ?? collect();
     $itemsAfterThemeSwitcher = $itemsBeforeAndAfterThemeSwitcher[false] ?? collect();
+    $logoutItem = $itemsAfterThemeSwitcher->has('logout')
+        ? $itemsAfterThemeSwitcher->pull('logout')
+        : null;
 
     $hasProfileHeader = $itemsBeforeThemeSwitcher->has('profile') &&
         blank(($item = Arr::first($itemsBeforeThemeSwitcher))->getUrl()) &&
@@ -201,49 +204,50 @@
             href="{{ $memberProfileUrl }}"
             wire:navigate
             data-pkt-user-menu-hero
-            class="pkt-user-menu-hero group block border-b border-black/[0.06] dark:border-white/[0.08] overflow-hidden rounded-t-[1.2rem] transition-colors"
+            class="pkt-user-menu-hero group block border-b border-black/[0.06] dark:border-white/[0.08] overflow-hidden rounded-t-[1.25rem] transition-colors"
         >
             {{-- Edge-to-Edge Cover Banner (Custom Image/GIF or Cover Preset) --}}
-            <div class="relative h-16 w-full overflow-hidden bg-slate-900">
+            <div class="relative h-14 w-full overflow-hidden bg-slate-900">
                 <div data-pkt-menu-cover-slot class="absolute inset-0">
                     {!! \App\Support\ProfileRewardCatalog::renderCoverHtml($userCoverUrl, is_string($user->cover_preset ?? null) ? $user->cover_preset : null, 'Cover', $userCoverPosterUrl, deferUntilVisible: true) !!}
                 </div>
+                <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-black/15 to-transparent pointer-events-none"></div>
 
-                <span class="absolute top-2 right-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/45 text-white/95 backdrop-blur-md border border-white/15 group-hover:bg-[#F47920] group-hover:border-[#F47920] transition-colors">
+                <span class="absolute top-2 right-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/50 text-white/95 backdrop-blur-md border border-white/15 group-hover:bg-[#F47920] group-hover:border-[#F47920] transition-colors">
                     Lihat Profil
                     <span aria-hidden="true">&rarr;</span>
                 </span>
             </div>
 
-            {{-- Avatar Overlapping Cover + Full Identity (No Badge Clipping) --}}
-            <div class="px-4 pb-3.5 relative z-10">
+            {{-- Avatar Overlapping Cover + Full Identity --}}
+            <div class="px-3.5 pb-3 relative z-10">
                 <div class="flex items-start gap-3">
-                    <div class="relative shrink-0 -mt-6">
+                    <div class="relative shrink-0 -mt-5">
                         <span data-pkt-menu-hero-avatar-slot class="inline-flex items-center justify-center">
                             {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
                                 avatarUrl: $avatarUrl,
                                 alt: (string) $user->name,
                                 style: $developerBadgeStyle,
-                                imgClasses: 'w-12 h-12',
+                                imgClasses: 'w-11 h-11',
                                 size: 'md',
                                 fallbackRingClasses: 'ring-[3px] ring-white dark:ring-[#151B24] rounded-full shadow-md',
                             ) !!}
                         </span>
                         @if ($isOnline)
-                            <span class="absolute bottom-0.5 right-0.5 z-20 flex h-3 w-3 items-center justify-center">
+                            <span class="absolute bottom-0 right-0 z-20 flex h-2.5 w-2.5 items-center justify-center">
                                 <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]"></span>
                             </span>
                         @endif
                     </div>
 
-                    <div class="flex flex-col min-w-0 flex-1 pt-1.5 leading-tight">
+                    <div class="flex flex-col min-w-0 flex-1 pt-1 leading-tight">
                         <span data-pkt-menu-name class="text-[13px] font-bold text-slate-900 dark:text-white group-hover:text-[#F47920] transition-colors truncate">
                             {{ $user->name }}
                         </span>
                         <span
                             data-pkt-menu-npk
                             @class([
-                                'text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5',
+                                'text-[10.5px] font-mono text-slate-500 dark:text-slate-400 truncate mt-0.5',
                                 'hidden' => blank($user->npk),
                             ])
                         >
@@ -254,7 +258,7 @@
                     </div>
                 </div>
 
-                <div data-pkt-menu-roles-slot class="mt-3 flex flex-wrap items-center gap-1.5">
+                <div data-pkt-menu-roles-slot class="mt-2.5 flex flex-wrap items-center gap-1.5">
                     {!! \App\Support\DeveloperBadgeRenderer::renderUserRoles($user, 'sm') !!}
                 </div>
             </div>
@@ -296,13 +300,13 @@
     @endif
 
     @if (filament()->hasDarkMode() && (! filament()->hasDarkModeForced()))
-        <x-filament::dropdown.list>
+        <x-filament::dropdown.list class="pkt-user-menu-theme-list">
             <x-filament-panels::theme-switcher />
         </x-filament::dropdown.list>
     @endif
 
     @if ($itemsAfterThemeSwitcher->isNotEmpty())
-        <x-filament::dropdown.list>
+        <x-filament::dropdown.list class="pkt-user-menu-actions-list">
             @foreach ($itemsAfterThemeSwitcher as $key => $item)
                 @if ($key === 'profile')
                     {{ \Filament\Support\Facades\FilamentView::renderHook(\Filament\View\PanelsRenderHook::USER_MENU_PROFILE_BEFORE) }}
@@ -314,6 +318,12 @@
                     {{ $item }}
                 @endif
             @endforeach
+        </x-filament::dropdown.list>
+    @endif
+
+    @if ($logoutItem)
+        <x-filament::dropdown.list class="pkt-user-menu-logout-list">
+            {{ $logoutItem }}
         </x-filament::dropdown.list>
     @endif
 </x-filament::dropdown>
