@@ -2143,6 +2143,30 @@ class MonitoringBarangImportService
             $grsKey = $this->normalizeLineEndings($noGrs);
             $candidates = $lookups['existing_by_grs'][$grsKey] ?? collect();
 
+            // Jika CSV berisi multi-GRS (newline/koma) atau record eksisting pada PO sama mengandung
+            // salah satu token No. GRS secara tepat, cocokkan tanpa membuat duplikat.
+            if ($candidates->isEmpty() && $poCandidates->isNotEmpty()) {
+                $incomingTokens = array_values(array_unique(array_filter(
+                    array_map('trim', preg_split('/[\r\n,;\s]+/', $grsKey) ?: []),
+                    static fn (string $tok): bool => $tok !== '' && $tok !== '-'
+                )));
+
+                if ($incomingTokens !== []) {
+                    $candidates = $poCandidates->filter(function (InvoicingReceipt $r) use ($incomingTokens): bool {
+                        if (blank($r->no_grs)) {
+                            return false;
+                        }
+
+                        $existingTokens = array_values(array_unique(array_filter(
+                            array_map('trim', preg_split('/[\r\n,;\s]+/', (string) $r->no_grs) ?: []),
+                            static fn (string $tok): bool => $tok !== '' && $tok !== '-'
+                        )));
+
+                        return ! empty(array_intersect($incomingTokens, $existingTokens));
+                    })->values();
+                }
+            }
+
             if ($candidates->isNotEmpty()) {
                 if ($noInvoice !== null) {
                     $sameInvoice = $candidates->first(

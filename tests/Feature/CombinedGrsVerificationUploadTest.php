@@ -1837,3 +1837,119 @@ test('Combined upload attaches Slip GRS and Verifikasi to existing CSV-imported 
         ->and($doneCsvReceipt->fresh()->grs_rdtv_item_id)->not->toBeNull()
         ->and($doneCsvReceipt->fresh()->dokumen_verifikasi_grs)->toStartWith('verifikasi-grs/');
 });
+
+test('Combined upload matches multiline CSV no_grs token-safely and links unattached PO+DO CSV rows without duplicating', function (): void {
+    fakeCombinedZimbraSuccess();
+
+    $user = User::create([
+        'name' => 'Staff Anti Dup',
+        'email' => 'antidup@receiving.com',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('Staff Invoice');
+
+    // Kasus A: Baris CSV memiliki multiline No. GRS ("5007779001\n5007779002") tanpa berkas Slip
+    $fixtureMulti = createEligibleDoFixture(
+        docCode: '5300069001-01-DO9001-01122026',
+        poNo: '5300069001',
+        doNo: 'DO-9001',
+        vendorName: 'PT Multi GRS',
+        vendorEmail: 'multi@vendor.test',
+    );
+    $csvMultiReceipt = InvoicingReceipt::create([
+        'grs_rdtv_item_id' => null,
+        'delivery_order_receipt_id' => $fixtureMulti['do']->id,
+        'purchase_order_issued_id' => $fixtureMulti['po']->id,
+        'vendor_id' => $fixtureMulti['vendor']->id,
+        'tanggal_terima_grs' => '2026-12-02',
+        'jenis' => 'GRS',
+        'no_grs' => "5007779001\n5007779002",
+        'no_po' => '5300069001',
+        'no_do' => 'DO-9001',
+        'status' => 'Menunggu Verifikasi',
+    ]);
+
+    // Precheck untuk substring yang bukan token penuh ('500777900') TIDAK boleh salah cocok
+    $precheckWrongSub = $this->actingAs($user)->postJson(route('filament.admin.grs-rdtv.combined_upload.precheck'), [
+        'transaction_date' => '2026-12-02',
+        'rows' => [[
+            'row_id' => 'sub_check',
+            'mode' => 'pair',
+            'jenis' => 'GRS',
+            'document_code' => '5300069001-01-DO9001-01122026',
+            'no_grs' => '500777900',
+            'no_po' => '5300069001',
+            'verif_no_grs' => '500777900',
+            'verif_no_po' => '5300069001',
+        ]],
+    ]);
+    $precheckWrongSub->assertOk()->assertJsonPath('results.0.target_receipt_id', null);
+
+    // Precheck & Commit untuk token tepat '5007779001' harus menempel ke $csvMultiReceipt tanpa duplikat
+    $slipMulti = makeTextPdfUpload(
+        '5300069001-01-DO9001-01122026.pdf',
+        'GOODS RECEIPT SLIP No Release GR : 5007779001 No PO : 5300069001'
+    );
+    $verifMulti = makeTextPdfUpload(
+        'Verif_5007779001.pdf',
+        'VERIFIKASI PENERIMAAN BARANG Nomor GRS (105) 5007779001 Nomor PO 5300069001'
+    );
+
+    $commitMulti = $this->actingAs($user)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'pair',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-12-02',
+        'send_email' => '0',
+        'no_grs' => '5007779001',
+        'no_po' => '5300069001',
+        'slip_file' => $slipMulti,
+        'verif_file' => $verifMulti,
+    ]);
+
+    $commitMulti->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('receipt_id', $csvMultiReceipt->id);
+
+    expect(InvoicingReceipt::where('no_po', '5300069001')->count())->toBe(1)
+        ->and($csvMultiReceipt->fresh()->grs_rdtv_item_id)->not->toBeNull()
+        ->and($csvMultiReceipt->fresh()->dokumen_verifikasi_grs)->toStartWith('verifikasi-grs/');
+
+    // Kasus B: Baris CSV dengan No. GRS kosong & belum tertaut DO (delivery_order_receipt_id null),
+    // namun No. PO & No. DO cocok -> upload Slip lewat GrsRdtvProcessingService harus menautkan tanpa duplikat
+    $fixturePoDo = createEligibleDoFixture(
+        docCode: '5300069002-01-SJ9002-01122026',
+        poNo: '5300069002',
+        doNo: 'SJ/9002',
+        vendorName: 'PT PO DO Fallback',
+        vendorEmail: 'podo@vendor.test',
+    );
+    $csvBlankGrsReceipt = InvoicingReceipt::create([
+        'grs_rdtv_item_id' => null,
+        'delivery_order_receipt_id' => null,
+        'tanggal_terima_grs' => '2026-12-02',
+        'jenis' => 'GRS',
+        'no_grs' => null,
+        'no_po' => '5300069002',
+        'no_do' => 'SJ-9002',
+        'status' => 'Menunggu Verifikasi',
+    ]);
+
+    $batch = GrsRdtv::create([
+        'transaction_date' => '2026-12-02',
+        'category' => 'GRS',
+        'created_by' => $user->id,
+    ]);
+    $slipPoDo = makeTextPdfUpload(
+        '5300069002-01-SJ9002-01122026.pdf',
+        'GOODS RECEIPT SLIP No Release GR : 5007779009 No PO : 5300069002 Tanggal Release GR : 28.11.2026'
+    );
+
+    app(GrsRdtvProcessingService::class)->processUploads($batch, [$slipPoDo]);
+
+    expect(InvoicingReceipt::where('no_po', '5300069002')->count())->toBe(1);
+    $freshPoDo = $csvBlankGrsReceipt->fresh();
+    expect($freshPoDo->grs_rdtv_item_id)->not->toBeNull()
+        ->and($freshPoDo->delivery_order_receipt_id)->toBe($fixturePoDo['do']->id)
+        ->and($freshPoDo->no_grs)->toBe('5007779009')
+        ->and($freshPoDo->tanggal_terima_grs->format('Y-m-d'))->toBe('2026-12-02');
+});

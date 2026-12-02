@@ -1943,3 +1943,34 @@ CSV;
         ->and($summary2['po_description_fallback_count'])->toBe(0)
         ->and($multi->items()->count())->toBe(3);
 });
+
+it('matches existing single-GRS uploaded receipt when later BARANG_ CSV imports multiline No. GRS on the same PO without duplicating', function () {
+    $users = seedMonitoringPicUsers();
+
+    // Receipt sudah dibuat lebih dulu lewat Upload Gabungan dengan No. GRS tunggal & berkas verifikasi
+    $existingUploaded = InvoicingReceipt::create([
+        'jenis' => 'GRS',
+        'no_po' => '5300069101',
+        'no_grs' => '5007779101',
+        'pic_id' => $users['alex@receiving.com']->id,
+        'dokumen_verifikasi_grs' => 'verifikasi-grs/existing-verif.pdf',
+        'status' => 'Terverifikasi',
+    ]);
+
+    $csv = <<<'CSV'
+ ,Tanggal Terima GRS,Jenis,No. GRS,No. RDTV,No. PO,PIC,Vendor,Deskripsi,Email,Tanggal Info GRS,,Vendor,PO,No. Invoice,No. DO,Faktur Pajak,Nama Barang,Quantity Penagihan,Quantity di PO,UOI,Sub Total (Exclude PPN),Sub Total (Include PPN),Tanggal terima & koreksi Invoice,Tanggal Kirim Kasir,Lama Pekerjaan,Keterangan
+1,2 Desember 2026,Sparepart,"5007779101
+5007779102",,5300069101,NAFISA,PT REVERSE ORDER,SEAL KIT,vendor@reverse.test,2 Desember 2026,,PT REVERSE ORDER,5300069101,,,,SEAL KIT,,,,,,,,,
+CSV;
+
+    $summary = app(MonitoringBarangImportService::class)->importFromString($csv);
+
+    expect($summary['created'])->toBe(0)
+        ->and($summary['updated'])->toBe(1)
+        ->and(InvoicingReceipt::where('no_po', '5300069101')->count())->toBe(1);
+
+    $existingUploaded->refresh();
+    expect($existingUploaded->dokumen_verifikasi_grs)->toBe('verifikasi-grs/existing-verif.pdf')
+        ->and($existingUploaded->status)->toBe('Terverifikasi')
+        ->and($existingUploaded->pic_id)->toBe($users['nafisa@receiving.com']->id);
+});

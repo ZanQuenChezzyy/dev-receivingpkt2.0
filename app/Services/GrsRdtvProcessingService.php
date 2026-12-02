@@ -859,6 +859,7 @@ class GrsRdtvProcessingService
             category: $category,
             noGrs: $noGrs,
             noRdtv: $noRdtv,
+            noPo: $resolvedNoPo,
             targetReceiptId: $targetReceiptId,
         );
 
@@ -964,6 +965,7 @@ class GrsRdtvProcessingService
         string $category,
         ?string $noGrs,
         ?string $noRdtv,
+        ?string $noPo = null,
         ?int $targetReceiptId = null,
     ): ?InvoicingReceipt {
         $isRdtv = strtoupper(trim($category)) === 'RDTV';
@@ -986,24 +988,50 @@ class GrsRdtvProcessingService
             });
         };
 
-        // 1. Kecocokan tepat berdasarkan No. GRS atau No. RDTV
+        // 1. Kecocokan berdasarkan No. GRS atau No. RDTV (mendukung tunggal maupun multiline/koma secara ketat per token)
         if ($docNo !== '') {
             $hasItemsTable = Schema::hasTable('invoicing_receipt_items');
-            $docQuery = $applyJenisScope(InvoicingReceipt::query()->with('grsRdtvItem'));
+            $docQuery = $applyJenisScope(InvoicingReceipt::query()->with(['grsRdtvItem', ...($hasItemsTable ? ['items'] : [])]));
 
             if ($isRdtv) {
-                $docQuery->where('no_rdtv', $docNo);
+                $docQuery->where(function (Builder $q) use ($docNo): void {
+                    $q->where('no_rdtv', $docNo)
+                        ->orWhere('no_rdtv', 'like', "%{$docNo}%");
+                });
             } else {
                 $docQuery->where(function (Builder $q) use ($docNo, $hasItemsTable): void {
-                    $q->where('no_grs', $docNo);
+                    $q->where('no_grs', $docNo)
+                        ->orWhere('no_grs', 'like', "%{$docNo}%");
                     if ($hasItemsTable) {
-                        $q->orWhereHas('items', fn (Builder $sub) => $sub->where('no_grs', $docNo));
+                        $q->orWhereHas('items', function (Builder $sub) use ($docNo): void {
+                            $sub->where('no_grs', $docNo)
+                                ->orWhere('no_grs', 'like', "%{$docNo}%");
+                        });
                     }
                 });
             }
 
             $unattached = $docQuery->orderByDesc('id')->get()
-                ->filter(fn (InvoicingReceipt $r): bool => ! $this->hasActivePhysicalSlip($r))
+                ->filter(function (InvoicingReceipt $r) use ($isRdtv, $docNo, $hasItemsTable): bool {
+                    if ($this->hasActivePhysicalSlip($r)) {
+                        return false;
+                    }
+
+                    $headerField = $isRdtv ? $r->no_rdtv : $r->no_grs;
+                    if ($this->docNoMatchesValue($headerField, $docNo)) {
+                        return true;
+                    }
+
+                    if (! $isRdtv && $hasItemsTable) {
+                        foreach ($r->items as $it) {
+                            if ($this->docNoMatchesValue($it->no_grs, $docNo)) {
+                                return true;
+                            }
+                        }
+                    }
+
+                    return false;
+                })
                 ->values();
 
             if ($unattached->isNotEmpty()) {
@@ -1014,7 +1042,7 @@ class GrsRdtvProcessingService
             }
         }
 
-        // 2. Fallback aman: tepat 1 InvoicingReceipt pada DO yang sama tanpa berkas Slip dan tanpa No. GRS/RDTV
+        // 2a. Fallback aman: tepat 1 InvoicingReceipt pada DO yang sama tanpa berkas Slip dan tanpa No. GRS/RDTV
         $doCandidates = $applyJenisScope(InvoicingReceipt::query()->with('grsRdtvItem'))
             ->where('delivery_order_receipt_id', $do->id)
             ->where(function (Builder $q) use ($isRdtv): void {
@@ -1029,7 +1057,70 @@ class GrsRdtvProcessingService
             return $doCandidates->first();
         }
 
+        // 2b. Fallback aman: tepat 1 InvoicingReceipt tanpa DO tertaut namun cocok PO + No. DO dan belum punya No. GRS/RDTV
+        $cleanPo = trim((string) $noPo);
+        $cleanDoNo = trim((string) $do->delivery_order_no);
+        if ($cleanPo !== '' && $cleanPo !== '-' && $cleanDoNo !== '' && $cleanDoNo !== '-') {
+            $normalizedDoNo = strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', $cleanDoNo));
+            $poDoCandidates = $applyJenisScope(InvoicingReceipt::query()->with('grsRdtvItem'))
+                ->whereNull('delivery_order_receipt_id')
+                ->where('no_po', $cleanPo)
+                ->whereNotNull('no_do')
+                ->where('no_do', '!=', '')
+                ->where(function (Builder $q) use ($isRdtv): void {
+                    $col = $isRdtv ? 'no_rdtv' : 'no_grs';
+                    $q->whereNull($col)->orWhere($col, '');
+                })
+                ->get()
+                ->filter(function (InvoicingReceipt $r) use ($cleanDoNo, $normalizedDoNo): bool {
+                    if ($this->hasActivePhysicalSlip($r)) {
+                        return false;
+                    }
+
+                    $receiptDo = trim((string) $r->no_do);
+                    if (strcasecmp($receiptDo, $cleanDoNo) === 0) {
+                        return true;
+                    }
+
+                    $normalizedReceiptDo = strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', $receiptDo));
+
+                    return $normalizedDoNo !== '' && $normalizedReceiptDo === $normalizedDoNo;
+                })
+                ->values();
+
+            if ($poDoCandidates->count() === 1) {
+                return $poDoCandidates->first();
+            }
+        }
+
         return null;
+    }
+
+    /**
+     * Memeriksa kecocokan tepat nomor dokumen (GRS/RDTV) terhadap kolom teks tunggal maupun multiline/koma
+     * tanpa memicu false-positive substring.
+     */
+    protected function docNoMatchesValue(?string $storedValue, string $docNo): bool
+    {
+        $cleanTarget = trim($docNo);
+        $cleanStored = trim((string) $storedValue);
+
+        if ($cleanTarget === '' || $cleanStored === '') {
+            return false;
+        }
+
+        if (strcasecmp($cleanStored, $cleanTarget) === 0) {
+            return true;
+        }
+
+        $tokens = preg_split('/[\r\n,;\s]+/', $cleanStored) ?: [];
+        foreach ($tokens as $token) {
+            if ($token !== '' && strcasecmp(trim($token), $cleanTarget) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -323,12 +323,19 @@ class CombinedGrsVerificationService
                 ? ($noRdtv !== '' ? $noRdtv : $verifNoRdtv)
                 : ($noGrs !== '' ? $noGrs : $verifNoGrs);
 
-            // Deteksi Invoice Barang eksisting berdasarkan No. GRS / No. RDTV (baik saat DO belum ada
-            // maupun saat DO sudah terdaftar di Penerimaan Barang namun data Invoice Barang sudah lebih dulu
-            // masuk lewat impor CSV Monitoring Barang tanpa berkas Slip fisik).
-            $existingByDocNo = ($status !== 'blocked' && $effectiveDocNo !== '')
-                ? $this->findExistingReceiptByExactDocNumber($jenis, $effectiveDocNo)
-                : null;
+            // Deteksi Invoice Barang eksisting berdasarkan No. GRS / No. RDTV (atau 1 baris kosong-nomor
+            // pada DO yang sama), baik saat DO belum ada maupun saat DO sudah terdaftar di Penerimaan Barang
+            // namun data Invoice Barang sudah lebih dulu masuk lewat impor CSV Monitoring Barang.
+            $existingByDocNo = null;
+            if ($status !== 'blocked') {
+                if ($effectiveDocNo !== '') {
+                    $existingByDocNo = $this->findExistingReceiptByExactDocNumber($jenis, $effectiveDocNo);
+                }
+
+                if ($existingByDocNo === null && $do !== null) {
+                    $existingByDocNo = $this->findSingleUnattachedBlankDocReceiptForDo($do, $jenis);
+                }
+            }
 
             if ($existingByDocNo !== null) {
                 $existingByDocNo->loadMissing(['grsRdtvItem', 'vendor', 'deliveryOrderReceipt']);
@@ -710,6 +717,28 @@ class CombinedGrsVerificationService
                     $existingReceiptUpdates = ['grs_rdtv_item_id' => $attachedItem->id];
                     if ($actorId !== null) {
                         $existingReceiptUpdates['pic_id'] = $actorId;
+                    }
+                    if ($existingByDocNo->delivery_date === null && ! empty($parsedSlip['delivery_date'])) {
+                        $existingReceiptUpdates['delivery_date'] = $parsedSlip['delivery_date'];
+                    }
+                    if ($existingByDocNo->tanggal_penerimaan === null && ! empty($parsedSlip['tanggal_penerimaan'])) {
+                        $existingReceiptUpdates['tanggal_penerimaan'] = $parsedSlip['tanggal_penerimaan'];
+                    }
+                    if ($existingByDocNo->tanggal_po === null && ! empty($parsedSlip['tanggal_po'])) {
+                        $existingReceiptUpdates['tanggal_po'] = $parsedSlip['tanggal_po'];
+                    }
+                    if (blank($existingByDocNo->no_do) && ! empty($parsedSlip['no_do'])) {
+                        $existingReceiptUpdates['no_do'] = $parsedSlip['no_do'];
+                    }
+                    if (
+                        ($existingByDocNo->subtotal_exclude_ppn === null || (float) $existingByDocNo->subtotal_exclude_ppn <= 0)
+                        && ! empty($parsedSlip['subtotal_exclude_ppn'])
+                    ) {
+                        $exVal = (float) $parsedSlip['subtotal_exclude_ppn'];
+                        $existingReceiptUpdates['subtotal_exclude_ppn'] = $exVal;
+                        if ($existingByDocNo->subtotal_include_ppn === null || (float) $existingByDocNo->subtotal_include_ppn <= 0) {
+                            $existingReceiptUpdates['subtotal_include_ppn'] = round($exVal + ($exVal * 0.11), 2);
+                        }
                     }
                     $existingByDocNo->update($existingReceiptUpdates);
                     $existingByDocNo->refresh()->loadMissing('pic');
@@ -1632,8 +1661,9 @@ class CombinedGrsVerificationService
     }
 
     /**
-     * Mencari InvoicingReceipt eksisting secara ketat berdasarkan kecocokan tepat No. GRS atau No. RDTV
-     * untuk mencegah duplikasi DO & Invoice Barang saat nama file Slip berubah/memiliki akhiran unduhan.
+     * Mencari InvoicingReceipt eksisting secara ketat berdasarkan kecocokan token tepat No. GRS atau No. RDTV
+     * (mendukung kolom tunggal maupun multiline/koma tanpa false-positive substring) untuk mencegah duplikasi
+     * DO & Invoice Barang saat nama file Slip berubah atau data sudah masuk dari impor CSV.
      */
     protected function findExistingReceiptByExactDocNumber(string $jenis, string $docNo): ?InvoicingReceipt
     {
@@ -1642,32 +1672,118 @@ class CombinedGrsVerificationService
             return null;
         }
 
-        $query = InvoicingReceipt::query();
-        if ($jenis === 'RDTV') {
-            $query->where('jenis', 'RDTV')->where('no_rdtv', $docNo);
+        $isRdtv = strtoupper(trim($jenis)) === 'RDTV';
+        $hasItemsTable = Schema::hasTable('invoicing_receipt_items');
+        $query = InvoicingReceipt::query()->with($hasItemsTable ? ['items'] : []);
+
+        if ($isRdtv) {
+            $query->where('jenis', 'RDTV')
+                ->where(function (Builder $q) use ($docNo): void {
+                    $q->where('no_rdtv', $docNo)
+                        ->orWhere('no_rdtv', 'like', "%{$docNo}%");
+                });
         } else {
-            $hasItemsTable = Schema::hasTable('invoicing_receipt_items');
             $query->where(function (Builder $q): void {
                 $q->whereNull('jenis')->orWhere('jenis', '!=', 'RDTV');
             })->where(function (Builder $q) use ($docNo, $hasItemsTable): void {
-                $q->where('no_grs', $docNo);
+                $q->where('no_grs', $docNo)
+                    ->orWhere('no_grs', 'like', "%{$docNo}%");
                 if ($hasItemsTable) {
-                    $q->orWhereHas('items', fn (Builder $sub) => $sub->where('no_grs', $docNo));
+                    $q->orWhereHas('items', function (Builder $sub) use ($docNo): void {
+                        $sub->where('no_grs', $docNo)
+                            ->orWhere('no_grs', 'like', "%{$docNo}%");
+                    });
                 }
             });
         }
 
-        return (clone $query)
-            ->where('status', 'Menunggu Verifikasi')
-            ->where(function (Builder $sub): void {
-                $sub->whereNull('dokumen_verifikasi_grs')
-                    ->orWhere('dokumen_verifikasi_grs', '')
-                    ->orWhere('dokumen_verifikasi_grs', 'like', 'grs-rdtv-docs/%');
+        $matches = $query->orderByDesc('id')->get()
+            ->filter(function (InvoicingReceipt $r) use ($isRdtv, $docNo, $hasItemsTable): bool {
+                $headerField = $isRdtv ? $r->no_rdtv : $r->no_grs;
+                if ($this->docNoMatchesValue($headerField, $docNo)) {
+                    return true;
+                }
+
+                if (! $isRdtv && $hasItemsTable) {
+                    foreach ($r->items as $it) {
+                        if ($this->docNoMatchesValue($it->no_grs, $docNo)) {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
             })
-            ->orderByDesc('id')
-            ->first()
-            ?? (clone $query)->where('status', 'Menunggu Verifikasi')->orderByDesc('id')->first()
-            ?? $query->orderByDesc('id')->first();
+            ->values();
+
+        if ($matches->isEmpty()) {
+            return null;
+        }
+
+        $isUnverifiedDoc = static function (InvoicingReceipt $r): bool {
+            $doc = (string) ($r->dokumen_verifikasi_grs ?? '');
+
+            return $doc === '' || str_starts_with($doc, 'grs-rdtv-docs/');
+        };
+
+        return $matches->first(fn (InvoicingReceipt $r): bool => $r->status === 'Menunggu Verifikasi' && $isUnverifiedDoc($r))
+            ?? $matches->first(fn (InvoicingReceipt $r): bool => $r->status === 'Menunggu Verifikasi')
+            ?? $matches->first();
+    }
+
+    /**
+     * Fallback aman di tahap precheck: menemukan tepat 1 InvoicingReceipt pada DO yang sama
+     * yang belum memiliki berkas Slip fisik dan belum terisi No. GRS/RDTV.
+     */
+    protected function findSingleUnattachedBlankDocReceiptForDo(DeliveryOrderReceipt $do, string $jenis): ?InvoicingReceipt
+    {
+        $isRdtv = strtoupper(trim($jenis)) === 'RDTV';
+        $col = $isRdtv ? 'no_rdtv' : 'no_grs';
+
+        $candidates = InvoicingReceipt::query()
+            ->with('grsRdtvItem')
+            ->where('delivery_order_receipt_id', $do->id)
+            ->when(
+                $isRdtv,
+                fn (Builder $q): Builder => $q->where('jenis', 'RDTV'),
+                fn (Builder $q): Builder => $q->where(function (Builder $sub): void {
+                    $sub->whereNull('jenis')->orWhere('jenis', '!=', 'RDTV');
+                }),
+            )
+            ->where(function (Builder $q) use ($col): void {
+                $q->whereNull($col)->orWhere($col, '');
+            })
+            ->get()
+            ->filter(fn (InvoicingReceipt $r): bool => blank($r->grsRdtvItem?->file_path) || ! Storage::disk('public')->exists((string) $r->grsRdtvItem->file_path))
+            ->values();
+
+        return $candidates->count() === 1 ? $candidates->first() : null;
+    }
+
+    /**
+     * Memeriksa kecocokan token nomor GRS/RDTV secara tepat pada kolom tunggal maupun multiline/koma.
+     */
+    protected function docNoMatchesValue(?string $storedValue, string $docNo): bool
+    {
+        $cleanTarget = trim($docNo);
+        $cleanStored = trim((string) $storedValue);
+
+        if ($cleanTarget === '' || $cleanStored === '') {
+            return false;
+        }
+
+        if (strcasecmp($cleanStored, $cleanTarget) === 0) {
+            return true;
+        }
+
+        $tokens = preg_split('/[\r\n,;\s]+/', $cleanStored) ?: [];
+        foreach ($tokens as $token) {
+            if ($token !== '' && strcasecmp(trim($token), $cleanTarget) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
