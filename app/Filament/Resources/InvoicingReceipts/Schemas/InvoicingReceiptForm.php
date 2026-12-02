@@ -331,15 +331,23 @@ class InvoicingReceiptForm
                             ->placeholder('Nomor tagihan vendor (opsional)')
                             ->live(onBlur: true)
                             ->afterStateUpdated(function ($state, Set $set, Get $get): void {
+                                $hasInvoice = InvoicingReceipt::isMeaningfulText(is_string($state) ? $state : null);
                                 $currentStatus = (string) ($get('status') ?? '');
-                                if (
-                                    InvoicingReceipt::isMeaningfulText(is_string($state) ? $state : null)
-                                    && ($currentStatus === '' || $currentStatus === 'Menunggu Verifikasi')
-                                ) {
-                                    $set('status', 'Selesai');
+
+                                if ($hasInvoice) {
+                                    if ($currentStatus === '' || $currentStatus === 'Menunggu Verifikasi') {
+                                        $set('status', 'Selesai');
+                                    }
+
+                                    if (blank($get('tanggal_terima_koreksi_invoice'))) {
+                                        $set('tanggal_terima_koreksi_invoice', now()->toDateString());
+                                    }
+                                } else {
+                                    $set('tanggal_terima_koreksi_invoice', null);
+                                    $set('lama_pekerjaan', null);
                                 }
                             })
-                            ->helperText('Jika status masih Menunggu Verifikasi, pengisian nomor invoice otomatis menandai status sebagai Selesai.'),
+                            ->helperText('Jika Nomor Invoice diisi, Tanggal Terima & Koreksi Invoice otomatis dicatat hari ini apabila masih kosong.'),
 
                         TextInput::make('faktur_pajak')
                             ->label('Nomor Faktur Pajak')
@@ -450,7 +458,8 @@ class InvoicingReceiptForm
                         DatePicker::make('tanggal_terima_koreksi_invoice')
                             ->label('Tanggal Terima & Koreksi Invoice')
                             ->native(false)
-                            ->default(now()),
+                            ->placeholder('Otomatis terisi saat Nomor Invoice diisi')
+                            ->helperText('Otomatis dicatat hari ini saat Nomor Invoice diisi; kosong bila invoice belum diterima.'),
 
                         DatePicker::make('tanggal_kirim_kasir')
                             ->label('Tanggal Kirim Kasir')

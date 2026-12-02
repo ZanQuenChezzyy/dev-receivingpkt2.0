@@ -1744,6 +1744,7 @@ class MonitoringBarangImportService
 
         $subtotalInclude = $item['subtotal_include_ppn'] ?? $receipt->subtotal_include_ppn;
         $receipt->preserveExplicitIncludePpn = $subtotalInclude !== null;
+        $receipt->skipAutoReceiveInvoiceDate = true;
 
         $resolvedStatus = $item['status'];
         if (

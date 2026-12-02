@@ -1953,3 +1953,72 @@ test('Combined upload matches multiline CSV no_grs token-safely and links unatta
         ->and($freshPoDo->no_grs)->toBe('5007779009')
         ->and($freshPoDo->tanggal_terima_grs->format('Y-m-d'))->toBe('2026-12-02');
 });
+
+test('GRS upload leaves tanggal_terima_koreksi_invoice and lama_pekerjaan null until no_invoice is filled, then auto-sets today and calculates lama_pekerjaan', function (): void {
+    fakeCombinedZimbraSuccess();
+
+    $user = User::create([
+        'name' => 'Staff Invoice Date',
+        'email' => 'invoicedate@receiving.com',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('Staff Invoice');
+
+    createEligibleDoFixture(
+        docCode: '5300069555-01-DO9555-01122026',
+        poNo: '5300069555',
+        doNo: 'DO-9555',
+        vendorName: 'PT Invoice Date Test',
+        vendorEmail: 'invdate@vendor.test',
+    );
+
+    // 1. Upload Slip GRS + Verifikasi -> belum ada nomor invoice, maka tanggal_terima_koreksi_invoice & lama_pekerjaan wajib null
+    $slip = makeTextPdfUpload('5300069555-01-DO9555-01122026.pdf', 'GOODS RECEIPT SLIP No Release GR : 5007779555 No PO : 5300069555 Tanggal Release GR : 30.11.2026');
+    $verif = makeTextPdfUpload('Verif_5007779555.pdf', 'VERIFIKASI PENERIMAAN BARANG Nomor GRS (105) 5007779555 Nomor PO 5300069555');
+
+    $this->actingAs($user)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'pair',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-12-02',
+        'send_email' => '0',
+        'no_grs' => '5007779555',
+        'no_po' => '5300069555',
+        'slip_file' => $slip,
+        'verif_file' => $verif,
+    ])->assertOk()->assertJsonPath('success', true);
+
+    $receipt = InvoicingReceipt::where('no_grs', '5007779555')->firstOrFail();
+    expect($receipt->no_invoice)->toBeNull()
+        ->and($receipt->tanggal_terima_koreksi_invoice)->toBeNull()
+        ->and($receipt->lama_pekerjaan)->toBeNull()
+        ->and($receipt->getEffectiveLamaPekerjaan())->toBeNull();
+
+    // 2. Nomor Invoice diisi -> tanggal_terima_koreksi_invoice otomatis tercatat hari ini & lama_pekerjaan = 0 hari
+    $receipt->update(['no_invoice' => 'INV-2026-9555']);
+    $receipt->refresh();
+
+    expect($receipt->tanggal_terima_koreksi_invoice?->format('Y-m-d'))->toBe(now()->toDateString())
+        ->and($receipt->lama_pekerjaan)->toBe(0)
+        ->and($receipt->getEffectiveLamaPekerjaan())->toBe(0);
+
+    // 3. Jika tanggal terima invoice 3 hari lalu & belum kirim kasir -> getEffectiveLamaPekerjaan() berjalan dinamis = 3 hari
+    $receipt->tanggal_terima_koreksi_invoice = now()->subDays(3)->toDateString();
+    $receipt->saveQuietly();
+    expect($receipt->getEffectiveLamaPekerjaan())->toBe(3);
+
+    // 4. Saat dikirim ke kasir (misal 2 hari setelah terima invoice) -> lama_pekerjaan terkunci 2 hari
+    $receipt->update(['tanggal_kirim_kasir' => now()->subDay()->toDateString()]);
+    $receipt->refresh();
+    expect($receipt->lama_pekerjaan)->toBe(2)
+        ->and($receipt->getEffectiveLamaPekerjaan())->toBe(2);
+
+    // 5. Jika Nomor Invoice dikosongkan kembali -> tanggal_terima_koreksi_invoice & lama_pekerjaan kembali null
+    $receipt->update([
+        'no_invoice' => null,
+        'tanggal_kirim_kasir' => null,
+    ]);
+    $receipt->refresh();
+    expect($receipt->tanggal_terima_koreksi_invoice)->toBeNull()
+        ->and($receipt->lama_pekerjaan)->toBeNull()
+        ->and($receipt->getEffectiveLamaPekerjaan())->toBeNull();
+});

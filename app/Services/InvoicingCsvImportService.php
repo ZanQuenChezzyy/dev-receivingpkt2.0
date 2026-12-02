@@ -811,6 +811,7 @@ class InvoicingCsvImportService
             ? 'Selesai'
             : $currentStatus;
 
+        $receipt->skipAutoReceiveInvoiceDate = true;
         $receipt->fill([
             'grs_rdtv_item_id' => $receipt->grs_rdtv_item_id ?? $grsRdtvItem?->id,
             'delivery_order_receipt_id' => $matchedDo?->id ?? $receipt->delivery_order_receipt_id,

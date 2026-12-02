@@ -295,6 +295,7 @@ class InvoicingReceiptsTable
 
                     TextColumn::make('lama_pekerjaan')
                         ->label('Lama Pekerjaan')
+                        ->state(fn (InvoicingReceipt $record): ?int => $record->getEffectiveLamaPekerjaan())
                         ->placeholder(fn (InvoicingReceipt $record): string => $record->jenis === 'RDTV' ? 'Tidak Dihitung (RDTV)' : 'Belum Dihitung')
                         ->badge()
                         ->suffix(' Hari')
@@ -630,7 +631,7 @@ class InvoicingReceiptsTable
                                         ->placeholder('Contoh: INV-2026/001 (Opsional)')
                                         ->prefixIcon('heroicon-m-document-text')
                                         ->default(fn (?InvoicingReceipt $record) => $record?->no_invoice)
-                                        ->helperText('Nomor invoice penagihan resmi vendor (opsional, dapat diisi menyusul saat berkas fisik diterima).'),
+                                        ->helperText('Jika Nomor Invoice diisi, Tanggal Terima & Koreksi Invoice otomatis dicatat hari ini apabila masih kosong.'),
 
                                     TextInput::make('faktur_pajak')
                                         ->label('Nomor Faktur Pajak')
@@ -840,11 +841,22 @@ class InvoicingReceiptsTable
                         ])
                         ->skippableSteps()
                         ->action(function (InvoicingReceipt $record, array $data) {
+                            $submittedNoInvoice = $data['no_invoice'] ?? null;
+                            $hasInvoiceNow = InvoicingReceipt::isMeaningfulText(is_string($submittedNoInvoice) ? $submittedNoInvoice : null);
+
+                            $resolvedTanggalTerimaKoreksi = $record->tanggal_terima_koreksi_invoice;
+                            if ($hasInvoiceNow && $resolvedTanggalTerimaKoreksi === null) {
+                                $resolvedTanggalTerimaKoreksi = now()->toDateString();
+                            } elseif (! $hasInvoiceNow) {
+                                $resolvedTanggalTerimaKoreksi = null;
+                            }
+
                             $record->update([
                                 'no_grs' => $data['no_grs'] ?? $record->no_grs,
                                 'no_rdtv' => $data['no_rdtv'] ?? $record->no_rdtv,
-                                'no_invoice' => $data['no_invoice'] ?? null,
+                                'no_invoice' => $submittedNoInvoice,
                                 'tanggal_invoice' => $data['tanggal_invoice'] ?? null,
+                                'tanggal_terima_koreksi_invoice' => $resolvedTanggalTerimaKoreksi,
                                 'no_do' => $data['no_do'] ?? $record->no_do,
                                 'faktur_pajak' => $data['faktur_pajak'] ?? null,
                                 'tanggal_faktur_pajak' => $data['tanggal_faktur_pajak'] ?? null,

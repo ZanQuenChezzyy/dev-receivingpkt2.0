@@ -235,6 +235,7 @@ class InvoicingReceiptInfolist
 
                         TextEntry::make('lama_pekerjaan')
                             ->label('Lama Pekerjaan')
+                            ->state(fn (InvoicingReceipt $record): ?int => $record->getEffectiveLamaPekerjaan())
                             ->badge()
                             ->suffix(' Hari')
                             ->color(fn ($state) => $state > 3 ? 'danger' : 'info')

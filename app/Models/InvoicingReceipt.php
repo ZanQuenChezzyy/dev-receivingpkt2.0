@@ -299,6 +299,32 @@ class InvoicingReceipt extends Model
      */
     public bool $preserveExplicitIncludePpn = false;
 
+    /**
+     * Melewati pengisian otomatis tanggal_terima_koreksi_invoice dari no_invoice saat impor data historis (CSV/Mitraku).
+     */
+    public bool $skipAutoReceiveInvoiceDate = false;
+
+    /**
+     * Menghitung nilai Lama Pekerjaan aktual (berjalan harian selama belum dikirim ke kasir).
+     */
+    public function getEffectiveLamaPekerjaan(): ?int
+    {
+        if ($this->jenis === 'RDTV') {
+            return null;
+        }
+
+        if ($this->tanggal_terima_koreksi_invoice !== null) {
+            $start = Carbon::parse($this->tanggal_terima_koreksi_invoice)->startOfDay();
+            $end = $this->tanggal_kirim_kasir !== null
+                ? Carbon::parse($this->tanggal_kirim_kasir)->startOfDay()
+                : now()->startOfDay();
+
+            return (int) $start->diffInDays($end, absolute: true);
+        }
+
+        return $this->lama_pekerjaan;
+    }
+
     protected function casts(): array
     {
         return [
@@ -539,14 +565,28 @@ class InvoicingReceipt extends Model
                 $record->status = 'Selesai';
             }
 
+            // Otomatis catat Tanggal Terima & Koreksi Invoice = hari ini saat Nomor Invoice diisi secara langsung
+            // (di luar impor historis CSV) apabila tanggal tersebut masih kosong; kosongkan jika Nomor Invoice dihapus.
+            if (! $record->skipAutoReceiveInvoiceDate) {
+                if ($record->hasInvoiceData()) {
+                    if ($record->tanggal_terima_koreksi_invoice === null && (! $record->exists || $record->isDirty('no_invoice'))) {
+                        $record->tanggal_terima_koreksi_invoice = now()->toDateString();
+                    }
+                } elseif ($record->isDirty('no_invoice') && ! $record->isDirty('tanggal_terima_koreksi_invoice')) {
+                    $record->tanggal_terima_koreksi_invoice = null;
+                }
+            }
+
             // Auto hitung Lama Pekerjaan
             if ($record->tanggal_terima_koreksi_invoice && $record->tanggal_kirim_kasir) {
-                $start = Carbon::parse($record->tanggal_terima_koreksi_invoice);
-                $end = Carbon::parse($record->tanggal_kirim_kasir);
+                $start = Carbon::parse($record->tanggal_terima_koreksi_invoice)->startOfDay();
+                $end = Carbon::parse($record->tanggal_kirim_kasir)->startOfDay();
                 $record->lama_pekerjaan = (int) $start->diffInDays($end, absolute: true);
             } elseif ($record->jenis !== 'RDTV' && $record->tanggal_terima_koreksi_invoice && ! $record->tanggal_kirim_kasir) {
-                $start = Carbon::parse($record->tanggal_terima_koreksi_invoice);
-                $record->lama_pekerjaan = (int) $start->diffInDays(now(), absolute: true);
+                $start = Carbon::parse($record->tanggal_terima_koreksi_invoice)->startOfDay();
+                $record->lama_pekerjaan = (int) $start->diffInDays(now()->startOfDay(), absolute: true);
+            } elseif (! $record->skipAutoReceiveInvoiceDate && $record->tanggal_terima_koreksi_invoice === null && $record->lama_pekerjaan !== null) {
+                $record->lama_pekerjaan = null;
             }
         });
 

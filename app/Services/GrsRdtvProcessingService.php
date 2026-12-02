@@ -946,7 +946,7 @@ class GrsRdtvProcessingService
             'uoi' => $uoi ?: ($parsedPdf['uoi'] ?? 'PCS'),
             'subtotal_exclude_ppn' => $subtotalExclude,
             'subtotal_include_ppn' => $subtotalInclude,
-            'tanggal_terima_koreksi_invoice' => $isRdtv ? null : $tanggalTerimaGrs,
+            'tanggal_terima_koreksi_invoice' => null,
             'dokumen_verifikasi_grs' => $attachSlipAsFallbackVerif ? $grsRdtvItem->file_path : null,
             'keterangan' => $isRdtv && ! empty($grsRdtvItem->reason)
                 ? "Auto-generate dari RDTV: {$grsRdtvItem->document_code} (Alasan: {$grsRdtvItem->reason})"
