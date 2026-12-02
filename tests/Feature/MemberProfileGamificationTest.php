@@ -264,7 +264,7 @@ test('viewing another user profile hides personal badge mission warnings and sho
         ->assertOk()
         ->assertSeeHtml('openAvatarPreview()')
         ->assertSeeHtml('Pratinjau foto profil User B Rekan')
-        ->assertSee('Buka Asli')
+        ->assertDontSee('Buka Asli')
         ->assertSee('Etalase Koleksi Badge')
         ->assertDontSee('Etalase Koleksi Badge & Mokondo Coin')
         ->assertSee('Koleksi badge eksklusif milik User B Rekan')

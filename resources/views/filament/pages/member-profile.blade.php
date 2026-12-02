@@ -805,7 +805,7 @@
                             class="w-full max-h-[68dvh] object-contain bg-[#0B1017] mx-auto select-none"
                         />
 
-                        <div class="px-4 py-3 bg-[#151B24]/95 border-t border-white/10 flex items-center justify-between gap-3">
+                        <div class="px-4 py-3 bg-[#151B24]/95 border-t border-white/10">
                             <div class="min-w-0">
                                 <div class="text-sm font-bold text-white truncate">
                                     {{ $member->name }}
@@ -814,16 +814,6 @@
                                     {{ $roleLabel }}@if (filled($member->npk)) &bull; NPK {{ $member->npk }}@endif
                                 </div>
                             </div>
-
-                            <a
-                                href="{{ $avatarUrl }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-[#F47920] text-white transition-colors shrink-0"
-                            >
-                                <span>Buka Asli</span>
-                                <x-heroicon-m-arrow-top-right-on-square class="w-3.5 h-3.5" />
-                            </a>
                         </div>
                     </div>
                 </div>
