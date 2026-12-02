@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\User;
 use App\Services\BadgeMilestoneService;
+use App\Services\ProfileCoverOptimizer;
 use App\Services\UserBadgeRenderer;
 use App\Support\ProfileRewardCatalog;
 use App\Support\UserProfileFormSupport;
@@ -40,6 +41,7 @@ class EditProfile extends BaseEditProfile
         /** @var ?User $user */
         $user = filament()->auth()->user();
         if ($user) {
+            $user->loadMissing('roles');
             app(BadgeMilestoneService::class)->syncMilestonesAndNotify($user);
         }
     }
@@ -73,13 +75,13 @@ class EditProfile extends BaseEditProfile
     {
         /** @var ?User $user */
         $user = filament()->auth()->user();
-        if (!$user) {
+        if (! $user) {
             return;
         }
 
         $claimed = app(BadgeMilestoneService::class)->claimGiftBadge($user, $badgeStyle);
 
-        if (!$claimed) {
+        if (! $claimed) {
             Notification::make()
                 ->title('Hadiah belum dapat diklaim')
                 ->body('Selesaikan target misi sesuai role Anda terlebih dahulu atau hadiah tersebut sudah pernah diklaim.')
@@ -133,7 +135,7 @@ class EditProfile extends BaseEditProfile
             ->schema([
                 // 1. Full-Width Modern Hero Profile Card (Cover Photo + Avatar + Identity + Live Table Pill Preview)
                 Section::make()
-                    ->extraAttributes(['class' => 'pkt-profile-hero-card overflow-hidden !p-0'])
+                    ->extraAttributes(['class' => 'pkt-profile-hero-card pkt-fx-scope overflow-hidden !p-0'])
                     ->schema([
                         TextEntry::make('profile_hero_banner')
                             ->hiddenLabel()
@@ -141,7 +143,7 @@ class EditProfile extends BaseEditProfile
                             ->state(function (Get $get): HtmlString {
                                 /** @var ?User $user */
                                 $user = filament()->auth()->user();
-                                if (!$user) {
+                                if (! $user) {
                                     return new HtmlString('');
                                 }
 
@@ -187,7 +189,7 @@ class EditProfile extends BaseEditProfile
 
                                         FileUpload::make('cover_photo_url')
                                             ->label('Foto Sampul (Cover Photo / GIF)')
-                                            ->helperText('Mendukung JPG, PNG, WEBP, dan GIF bergerak (maks. 10 MB, disarankan lebar 16:5). Untuk GIF bergerak, langsung simpan tanpa memakai tombol crop agar animasi tetap aktif.')
+                                            ->helperText('Mendukung JPG, PNG, WEBP, dan GIF bergerak (maks. 20 MB, otomatis dioptimalkan agar profil tetap ringan). Untuk GIF bergerak, langsung simpan tanpa memakai tombol crop agar animasi tetap aktif.')
                                             ->acceptedFileTypes([
                                                 'image/jpeg',
                                                 'image/png',
@@ -255,7 +257,7 @@ class EditProfile extends BaseEditProfile
                                                 /** @var ?User $user */
                                                 $user = filament()->auth()->user();
 
-                                                return !ProfileRewardCatalog::canUseCoverPreset($user, $value);
+                                                return ! ProfileRewardCatalog::canUseCoverPreset($user, $value);
                                             })
                                             ->in(function (): array {
                                                 /** @var ?User $user */
@@ -293,14 +295,14 @@ class EditProfile extends BaseEditProfile
                                     ->hiddenLabel()
                                     ->state(new HtmlString(
                                         '<div class="pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2">'
-                                        . '<div class="flex items-center gap-2">'
-                                        . '<span class="w-7 h-7 rounded-xl bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#83A2DB] inline-flex items-center justify-center shrink-0">'
-                                        . '<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>'
-                                        . '</span>'
-                                        . '<span class="text-sm font-bold text-[#10141A] dark:text-white">Ubah Kata Sandi</span>'
-                                        . '</div>'
-                                        . '<span class="text-xs text-slate-500 dark:text-slate-400">Kosongkan jika tidak ingin mengubah kata sandi saat ini.</span>'
-                                        . '</div>'
+                                        .'<div class="flex items-center gap-2">'
+                                        .'<span class="w-7 h-7 rounded-xl bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#83A2DB] inline-flex items-center justify-center shrink-0">'
+                                        .'<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>'
+                                        .'</span>'
+                                        .'<span class="text-sm font-bold text-[#10141A] dark:text-white">Ubah Kata Sandi</span>'
+                                        .'</div>'
+                                        .'<span class="text-xs text-slate-500 dark:text-slate-400">Kosongkan jika tidak ingin mengubah kata sandi saat ini.</span>'
+                                        .'</div>'
                                     )),
 
                                 Grid::make(['default' => 1, 'sm' => 2])
@@ -314,8 +316,8 @@ class EditProfile extends BaseEditProfile
                                             ->revealable(filament()->arePasswordsRevealable())
                                             ->rule(Password::default())
                                             ->autocomplete('new-password')
-                                            ->dehydrated(fn($state): bool => filled($state))
-                                            ->dehydrateStateUsing(fn($state): string => Hash::make($state))
+                                            ->dehydrated(fn ($state): bool => filled($state))
+                                            ->dehydrateStateUsing(fn ($state): string => Hash::make($state))
                                             ->live(debounce: 500)
                                             ->same('passwordConfirmation'),
 
@@ -326,7 +328,7 @@ class EditProfile extends BaseEditProfile
                                             ->password()
                                             ->revealable(filament()->arePasswordsRevealable())
                                             ->required()
-                                            ->visible(fn(Get $get): bool => filled($get('password')))
+                                            ->visible(fn (Get $get): bool => filled($get('password')))
                                             ->dehydrated(false),
                                     ]),
                             ]),
@@ -337,7 +339,7 @@ class EditProfile extends BaseEditProfile
                             ->badge(function (): ?string {
                                 /** @var ?User $user */
                                 $user = filament()->auth()->user();
-                                if (!$user || $user->hasFullExclusiveBadgeAccess()) {
+                                if (! $user || $user->hasFullExclusiveBadgeAccess()) {
                                     return null;
                                 }
 
@@ -353,7 +355,7 @@ class EditProfile extends BaseEditProfile
                                     ->state(function (): HtmlString {
                                         /** @var ?User $user */
                                         $user = filament()->auth()->user();
-                                        if (!$user) {
+                                        if (! $user) {
                                             return new HtmlString('');
                                         }
 
@@ -381,12 +383,12 @@ class EditProfile extends BaseEditProfile
                                     })
                                     ->live()
                                     ->columns(['default' => 1, 'sm' => 2, 'lg' => 3])
-                                    ->extraAttributes(['class' => 'pkt-profile-radio-grid'])
+                                    ->extraAttributes(['class' => 'pkt-profile-radio-grid pkt-fx-scope'])
                                     ->disableOptionWhen(function (string $value): bool {
                                         /** @var ?User $user */
                                         $user = filament()->auth()->user();
 
-                                        return !(bool) $user?->canUseBadgeStyle($value);
+                                        return ! (bool) $user?->canUseBadgeStyle($value);
                                     })
                                     ->options(function (): array {
                                         /** @var ?User $user */
@@ -431,13 +433,13 @@ class EditProfile extends BaseEditProfile
         $user = $this->getUser();
         if ($user) {
             $chosen = (string) ($data['developer_badge_style'] ?? User::DEVELOPER_BADGE_NONE);
-            if (!$user->canUseBadgeStyle($chosen)) {
+            if (! $user->canUseBadgeStyle($chosen)) {
                 $data['developer_badge_style'] = User::DEVELOPER_BADGE_NONE;
             }
 
             if (DatabaseSchema::hasColumn('users', 'cover_preset')) {
                 $chosenCover = (string) ($data['cover_preset'] ?? ProfileRewardCatalog::COVER_DEFAULT);
-                if (!ProfileRewardCatalog::canUseCoverPreset($user, $chosenCover)) {
+                if (! ProfileRewardCatalog::canUseCoverPreset($user, $chosenCover)) {
                     $data['cover_preset'] = $user->cover_preset ?: ProfileRewardCatalog::COVER_DEFAULT;
                 }
             } else {
@@ -453,6 +455,19 @@ class EditProfile extends BaseEditProfile
                 }
             } else {
                 unset($data['profile_title']);
+            }
+
+            if (array_key_exists('cover_photo_url', $data)) {
+                $oldCover = is_string($user->cover_photo_url) ? $user->cover_photo_url : null;
+                $newCover = is_string($data['cover_photo_url']) ? $data['cover_photo_url'] : null;
+
+                if ($newCover !== $oldCover) {
+                    $optimizer = app(ProfileCoverOptimizer::class);
+                    if (filled($newCover)) {
+                        $data['cover_photo_url'] = $optimizer->optimizeStoredCover($newCover);
+                    }
+                    $optimizer->cleanupOldCoverPoster($oldCover, is_string($data['cover_photo_url']) ? $data['cover_photo_url'] : null);
+                }
             }
         }
 

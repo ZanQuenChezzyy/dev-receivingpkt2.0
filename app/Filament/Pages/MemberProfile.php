@@ -11,6 +11,7 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
+use Livewire\Attributes\Computed;
 
 class MemberProfile extends Page
 {
@@ -56,17 +57,20 @@ class MemberProfile extends Page
         if (array_key_exists($category, UserActivityLogService::categories())) {
             $this->category = $category;
             $this->limit = 25;
+            unset($this->activityFeed);
         }
     }
 
     public function updatedSearch(): void
     {
         $this->limit = 25;
+        unset($this->activityFeed);
     }
 
     public function loadMore(): void
     {
         $this->limit += 25;
+        unset($this->activityFeed);
     }
 
     public function appreciateMember(): void
@@ -79,6 +83,7 @@ class MemberProfile extends Page
 
         $target = $this->profileUser;
         $result = app(UserProfileGamificationService::class)->giveAppreciation($viewer, $target);
+        unset($this->appreciationSummary);
 
         if ($result['ok']) {
             Notification::make()
@@ -103,7 +108,8 @@ class MemberProfile extends Page
             ->send();
     }
 
-    public function getProfileUserProperty(): User
+    #[Computed]
+    public function profileUser(): User
     {
         return User::query()->with('roles')->findOrFail($this->profileUserId);
     }
@@ -111,7 +117,8 @@ class MemberProfile extends Page
     /**
      * @return array{total: int, receiving_grs: int, warehouse_mir: int, invoice_monitoring: int}
      */
-    public function getSummaryCountsProperty(): array
+    #[Computed]
+    public function summaryCounts(): array
     {
         return app(UserActivityLogService::class)->getSummaryCounts($this->profileUser);
     }
@@ -119,15 +126,20 @@ class MemberProfile extends Page
     /**
      * @return array<string, mixed>
      */
-    public function getBadgeProgressProperty(): array
+    #[Computed]
+    public function badgeProgress(): array
     {
-        return app(BadgeMilestoneService::class)->getProgress($this->profileUser);
+        return app(BadgeMilestoneService::class)->getProgress(
+            $this->profileUser,
+            doCountOverride: (int) ($this->summaryCounts['total'] ?? 0),
+        );
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function getMonthlyStandingProperty(): array
+    #[Computed]
+    public function monthlyStanding(): array
     {
         return app(UserProfileGamificationService::class)->getUserMonthlyStanding($this->profileUser);
     }
@@ -135,7 +147,8 @@ class MemberProfile extends Page
     /**
      * @return array<string, mixed>
      */
-    public function getActivityHeatmapProperty(): array
+    #[Computed]
+    public function activityHeatmap(): array
     {
         return app(UserProfileGamificationService::class)->getActivityHeatmap($this->profileUser, 90);
     }
@@ -148,7 +161,8 @@ class MemberProfile extends Page
      *     recent_senders: list<array{id: int, name: string, date_label: string}>
      * }
      */
-    public function getAppreciationSummaryProperty(): array
+    #[Computed]
+    public function appreciationSummary(): array
     {
         /** @var ?User $viewer */
         $viewer = filament()->auth()->user();
@@ -163,7 +177,8 @@ class MemberProfile extends Page
      *     total_fetched: int
      * }
      */
-    public function getActivityFeedProperty(): array
+    #[Computed]
+    public function activityFeed(): array
     {
         return app(UserActivityLogService::class)->getActivities(
             user: $this->profileUser,
@@ -176,7 +191,8 @@ class MemberProfile extends Page
     /**
      * @return array<string, string>
      */
-    public function getCategoryOptionsProperty(): array
+    #[Computed]
+    public function categoryOptions(): array
     {
         return UserActivityLogService::categories();
     }

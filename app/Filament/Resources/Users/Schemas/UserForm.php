@@ -48,7 +48,7 @@ class UserForm
             ->components([
                 // 1. Full-Width Modern Hero Profile Card (Cover Photo + Avatar + Identity + Live Table Pill Preview)
                 Section::make()
-                    ->extraAttributes(['class' => 'pkt-profile-hero-card overflow-hidden !p-0'])
+                    ->extraAttributes(['class' => 'pkt-profile-hero-card pkt-fx-scope overflow-hidden !p-0'])
                     ->schema([
                         TextEntry::make('user_profile_hero_banner')
                             ->hiddenLabel()
@@ -106,14 +106,14 @@ class UserForm
 
                                         FileUpload::make('cover_photo_url')
                                             ->label('Foto Sampul (Cover Photo / GIF)')
-                                            ->helperText('Mendukung JPG, PNG, WEBP, dan GIF bergerak (maks. 10 MB, disarankan lebar 16:5). Untuk GIF bergerak, langsung simpan tanpa memakai tombol crop agar animasi tetap aktif.')
+                                            ->helperText('Mendukung JPG, PNG, WEBP, dan GIF bergerak (maks. 20 MB, otomatis dioptimalkan agar profil tetap ringan). Untuk GIF bergerak, langsung simpan tanpa memakai tombol crop agar animasi tetap aktif.')
                                             ->acceptedFileTypes([
                                                 'image/jpeg',
                                                 'image/png',
                                                 'image/webp',
                                                 'image/gif',
                                             ])
-                                            ->maxSize(10240)
+                                            ->maxSize(20480)
                                             ->imageEditor()
                                             ->imageEditorAspectRatioOptions(['16:5', '3:1', '16:9'])
                                             ->imagePreviewHeight('150')
@@ -341,7 +341,7 @@ class UserForm
                                     ->default(fn (?User $record): string => $record?->resolvedDeveloperBadgeStyle() ?? User::DEVELOPER_BADGE_NONE)
                                     ->live()
                                     ->columns(['default' => 1, 'sm' => 2, 'lg' => 3])
-                                    ->extraAttributes(['class' => 'pkt-profile-radio-grid'])
+                                    ->extraAttributes(['class' => 'pkt-profile-radio-grid pkt-fx-scope'])
                                     ->disableOptionWhen(function (string $value, ?User $record, Get $get): bool {
                                         if ((bool) Auth::user()?->hasRole('Developer')) {
                                             return false;
@@ -514,14 +514,14 @@ class UserForm
 
                         FileUpload::make('cover_photo_url')
                             ->label('Foto Sampul (Cover Photo / GIF)')
-                            ->helperText('Opsional. Mendukung JPG, PNG, WEBP, dan GIF bergerak (maks. 10 MB).')
+                            ->helperText('Opsional. Mendukung JPG, PNG, WEBP, dan GIF bergerak (maks. 20 MB, otomatis dioptimalkan).')
                             ->acceptedFileTypes([
                                 'image/jpeg',
                                 'image/png',
                                 'image/webp',
                                 'image/gif',
                             ])
-                            ->maxSize(10240)
+                            ->maxSize(20480)
                             ->imageEditor()
                             ->imageEditorAspectRatioOptions(['16:5', '3:1', '16:9'])
                             ->imagePreviewHeight('140')

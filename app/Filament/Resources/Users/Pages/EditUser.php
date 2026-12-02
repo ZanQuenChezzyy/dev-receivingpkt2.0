@@ -6,6 +6,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
+use App\Services\ProfileCoverOptimizer;
 use App\Services\UserBadgeRenderer;
 use App\Services\UserImpersonationService;
 use App\Support\ProfileRewardCatalog;
@@ -147,6 +148,19 @@ class EditUser extends EditRecord
                 is_string($data['profile_title']) ? $data['profile_title'] : null,
                 allowAnyForEditor: $isEditorDeveloper,
             );
+        }
+
+        if (array_key_exists('cover_photo_url', $data)) {
+            $oldCover = is_string($user->cover_photo_url) ? $user->cover_photo_url : null;
+            $newCover = is_string($data['cover_photo_url']) ? $data['cover_photo_url'] : null;
+
+            if ($newCover !== $oldCover) {
+                $optimizer = app(ProfileCoverOptimizer::class);
+                if (filled($newCover)) {
+                    $data['cover_photo_url'] = $optimizer->optimizeStoredCover($newCover);
+                }
+                $optimizer->cleanupOldCoverPoster($oldCover, is_string($data['cover_photo_url']) ? $data['cover_photo_url'] : null);
+            }
         }
 
         return $data;

@@ -194,6 +194,7 @@
     @if ($position === UserMenuPosition::Topbar && $user)
         @php
             $userCoverUrl = method_exists($user, 'getCoverPhotoUrl') ? $user->getCoverPhotoUrl() : null;
+            $userCoverPosterUrl = method_exists($user, 'getCoverPosterUrl') ? $user->getCoverPosterUrl() : null;
             $memberProfileUrl = \App\Filament\Pages\MemberProfile::getUrl(['user' => $user->getKey()]);
         @endphp
         <a
@@ -205,7 +206,7 @@
             {{-- Edge-to-Edge Cover Banner (Custom Image/GIF or Cover Preset) --}}
             <div class="relative h-16 w-full overflow-hidden bg-slate-900">
                 <div data-pkt-menu-cover-slot class="absolute inset-0">
-                    {!! \App\Support\ProfileRewardCatalog::renderCoverHtml($userCoverUrl, is_string($user->cover_preset ?? null) ? $user->cover_preset : null, 'Cover') !!}
+                    {!! \App\Support\ProfileRewardCatalog::renderCoverHtml($userCoverUrl, is_string($user->cover_preset ?? null) ? $user->cover_preset : null, 'Cover', $userCoverPosterUrl, deferUntilVisible: true) !!}
                 </div>
 
                 <span class="absolute top-2 right-2.5 z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-black/45 text-white/95 backdrop-blur-md border border-white/15 group-hover:bg-[#F47920] group-hover:border-[#F47920] transition-colors">

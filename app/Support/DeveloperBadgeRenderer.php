@@ -162,7 +162,7 @@ class DeveloperBadgeRenderer
             return '<span class="pkt-mythic-avatar pkt-mythic-avatar--'.$style.' pkt-mythic-avatar--'.$safeSize.'">'
                 .'<span class="pkt-dev-avatar-ring pkt-dev-avatar-ring--'.$style.' shadow-xl">'
                 .'<span class="pkt-avatar-photo-wrap">'
-                .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" class="'.$imgClasses.' pkt-avatar-photo-img rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
+                .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" decoding="async" class="'.$imgClasses.' pkt-avatar-photo-img rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
                 .'<span class="pkt-avatar-photo-fx pkt-avatar-photo-fx--'.$style.'" aria-hidden="true"><i></i><i></i><i></i></span>'
                 .'</span>'
                 .'</span>'
@@ -172,7 +172,7 @@ class DeveloperBadgeRenderer
 
         if (User::isExclusiveBadgeStyle($style)) {
             return '<span class="relative inline-flex items-center justify-center pkt-dev-avatar-ring pkt-dev-avatar-ring--'.$style.' shadow-xl">'
-                .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" class="'.$imgClasses.' rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
+                .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" decoding="async" class="'.$imgClasses.' rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
                 .'</span>';
         }
 

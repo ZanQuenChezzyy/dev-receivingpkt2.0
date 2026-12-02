@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\BadgeMilestoneService;
+use App\Services\ProfileCoverOptimizer;
 use App\Services\UserBadgeRenderer;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Facades\Storage;
@@ -46,7 +47,9 @@ class UserProfileFormSupport
         $displayEmail = trim((string) ($get('email') ?: ($user->email ?? '-')));
 
         $avatarUrl = static::resolvePreviewAvatarUrl($get('avatar_url'), $user, $displayName);
-        $coverUrl = static::resolvePreviewCoverUrl($get('cover_photo_url'), $user);
+        $rawCoverState = $get('cover_photo_url');
+        $coverUrl = static::resolvePreviewCoverUrl($rawCoverState, $user);
+        $coverPosterUrl = static::resolvePreviewCoverPosterUrl($rawCoverState, $user);
         $selectedCoverPreset = (string) ($get('cover_preset') ?? $user->cover_preset ?? ProfileRewardCatalog::COVER_DEFAULT);
         if (! $allowAnyStylePreview && ! ProfileRewardCatalog::canUseCoverPreset($user, $selectedCoverPreset)) {
             $selectedCoverPreset = (string) ($user->cover_preset ?? ProfileRewardCatalog::COVER_DEFAULT);
@@ -74,7 +77,7 @@ class UserProfileFormSupport
             ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Aktif</span>'
             : '<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/12 text-rose-600 dark:text-rose-400 border border-rose-500/25"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Nonaktif</span>';
 
-        $coverHtml = ProfileRewardCatalog::renderCoverHtml($coverUrl, $selectedCoverPreset, 'Foto Sampul');
+        $coverHtml = ProfileRewardCatalog::renderCoverHtml($coverUrl, $selectedCoverPreset, 'Foto Sampul', $coverPosterUrl);
         $profileTitleHtml = $displayProfileTitle !== ''
             ? '<div class="text-xs font-semibold text-[#0054A6] dark:text-[#93C5FD]">'.e($displayProfileTitle).'</div>'
             : '';
@@ -453,6 +456,27 @@ class UserProfileFormSupport
         return $user?->getCoverPhotoUrl();
     }
 
+    public static function resolvePreviewCoverPosterUrl(mixed $coverState, ?User $user): ?string
+    {
+        if (is_array($coverState)) {
+            if ($coverState === []) {
+                return null;
+            }
+
+            $coverState = reset($coverState);
+        }
+
+        if ($coverState instanceof TemporaryUploadedFile) {
+            return null;
+        }
+
+        if (is_string($coverState) && trim($coverState) !== '') {
+            return ProfileCoverOptimizer::resolvePosterUrl($coverState);
+        }
+
+        return $user?->getCoverPosterUrl();
+    }
+
     public static function resolvePreviewAvatarUrl(mixed $avatarState, ?User $user, string $displayName): string
     {
         if (is_array($avatarState)) {
@@ -526,6 +550,7 @@ class UserProfileFormSupport
             ?? 'https://ui-avatars.com/api/?name='.urlencode($displayName).'&color=FFFFFF&background=F47920';
         $style = $freshUser->resolvedDeveloperBadgeStyle();
         $coverUrl = method_exists($freshUser, 'getCoverPhotoUrl') ? $freshUser->getCoverPhotoUrl() : null;
+        $coverPosterUrl = method_exists($freshUser, 'getCoverPosterUrl') ? $freshUser->getCoverPosterUrl() : null;
         $coverPreset = is_string($freshUser->cover_preset ?? null) ? $freshUser->cover_preset : ProfileRewardCatalog::COVER_DEFAULT;
 
         return [
@@ -550,7 +575,7 @@ class UserProfileFormSupport
                 fallbackRingClasses: 'ring-[3px] ring-white dark:ring-[#151B24] rounded-full shadow-md',
             ),
             'menu_roles_html' => DeveloperBadgeRenderer::renderUserRoles($freshUser, 'sm'),
-            'menu_cover_html' => ProfileRewardCatalog::renderCoverHtml($coverUrl, $coverPreset, 'Cover'),
+            'menu_cover_html' => ProfileRewardCatalog::renderCoverHtml($coverUrl, $coverPreset, 'Cover', $coverPosterUrl, deferUntilVisible: true),
         ];
     }
 }

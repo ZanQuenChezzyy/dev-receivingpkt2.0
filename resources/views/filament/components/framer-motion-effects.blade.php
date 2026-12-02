@@ -129,16 +129,53 @@
         }
 
         // =========================================================
-        // 3. Universal Modal Focus & Stacking Watchdog
+        // 3. Universal Modal Focus & Stacking Watchdog (Filtered & RAF-Coalesced)
         // =========================================================
+        let modalStateRaf = 0;
+
         function updateModalActiveState() {
             const hasOpenModal = !!document.querySelector('.fi-modal.fi-modal-open, .fi-modal-open');
             document.body.classList.toggle('has-filament-modal-open', hasOpenModal);
             document.documentElement.classList.toggle('has-filament-modal-open', hasOpenModal);
         }
 
-        const modalObserver = new MutationObserver(() => {
-            updateModalActiveState();
+        function scheduleModalStateCheck() {
+            if (modalStateRaf) return;
+            modalStateRaf = requestAnimationFrame(() => {
+                modalStateRaf = 0;
+                updateModalActiveState();
+            });
+        }
+
+        const isModalRelevantNode = (node) => {
+            if (!(node instanceof Element)) return false;
+            return node.classList.contains('fi-modal')
+                || node.classList.contains('fi-modal-open')
+                || !!node.querySelector?.('.fi-modal');
+        };
+
+        const modalObserver = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+                if (m.type === 'attributes') {
+                    if (m.target instanceof Element && (m.target.classList.contains('fi-modal') || m.target.classList.contains('fi-modal-open'))) {
+                        scheduleModalStateCheck();
+                        return;
+                    }
+                } else if (m.type === 'childList') {
+                    for (const n of m.addedNodes) {
+                        if (isModalRelevantNode(n)) {
+                            scheduleModalStateCheck();
+                            return;
+                        }
+                    }
+                    for (const n of m.removedNodes) {
+                        if (isModalRelevantNode(n)) {
+                            scheduleModalStateCheck();
+                            return;
+                        }
+                    }
+                }
+            }
         });
 
         if (document.body) {
@@ -781,6 +818,7 @@
                     document.querySelectorAll('[data-pkt-menu-cover-slot]').forEach((slot) => {
                         slot.innerHTML = payload.menu_cover_html;
                     });
+                    requestAnimationFrame(() => initProfilePerformanceObservers());
                 }
 
                 if (typeof payload.name === 'string' && payload.name.trim() !== '') {
@@ -847,11 +885,182 @@
             }, true);
         }
 
+        // =========================================================
+        // 8. Profile Performance Runtime:
+        //    - Off-main-thread progressive animated cover decode (poster first)
+        //    - Automatic pause/unload of animated covers & badge FX when offscreen or tab hidden
+        // =========================================================
+        const BLANK_COVER_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+        const decodedCoverCache = new Set();
+        let fxScopeObserver = null;
+        let coverVisibilityObserver = null;
+
+        function activateAnimatedCover(imgEl) {
+            if (!imgEl || !imgEl.isConnected || document.hidden) return;
+            if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+            const src = imgEl.getAttribute('data-pkt-animated-cover');
+            if (!src) return;
+
+            const rect = imgEl.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) return;
+
+            imgEl.dataset.pktCoverWantActive = '1';
+
+            if (imgEl.getAttribute('src') === src) {
+                imgEl.classList.add('pkt-cover-loaded');
+                return;
+            }
+
+            if (decodedCoverCache.has(src)) {
+                imgEl.src = src;
+                imgEl.classList.add('pkt-cover-loaded');
+                return;
+            }
+
+            if (imgEl.dataset.pktCoverLoading === src) return;
+            imgEl.dataset.pktCoverLoading = src;
+
+            const preloader = new Image();
+            preloader.decoding = 'async';
+            preloader.src = src;
+
+            const finish = () => {
+                if (imgEl.dataset.pktCoverLoading === src) {
+                    delete imgEl.dataset.pktCoverLoading;
+                }
+                decodedCoverCache.add(src);
+
+                if (!imgEl.isConnected || document.hidden || imgEl.dataset.pktCoverWantActive !== '1') {
+                    return;
+                }
+
+                imgEl.src = src;
+                requestAnimationFrame(() => {
+                    if (imgEl.dataset.pktCoverWantActive === '1') {
+                        imgEl.classList.add('pkt-cover-loaded');
+                    }
+                });
+            };
+
+            const fail = () => {
+                if (imgEl.dataset.pktCoverLoading === src) {
+                    delete imgEl.dataset.pktCoverLoading;
+                }
+            };
+
+            if (typeof preloader.decode === 'function') {
+                preloader.decode().then(finish).catch(() => {
+                    if (preloader.complete && preloader.naturalWidth > 0) {
+                        finish();
+                    } else {
+                        preloader.onload = finish;
+                        preloader.onerror = fail;
+                    }
+                });
+            } else {
+                preloader.onload = finish;
+                preloader.onerror = fail;
+            }
+        }
+
+        function deactivateAnimatedCover(imgEl) {
+            if (!imgEl) return;
+            imgEl.dataset.pktCoverWantActive = '0';
+            imgEl.classList.remove('pkt-cover-loaded');
+            if (imgEl.getAttribute('src') !== BLANK_COVER_PIXEL) {
+                imgEl.src = BLANK_COVER_PIXEL;
+            }
+        }
+
+        function initProfilePerformanceObservers() {
+            if (!('IntersectionObserver' in window)) {
+                document.querySelectorAll('img[data-pkt-animated-cover]').forEach((img) => {
+                    const src = img.getAttribute('data-pkt-animated-cover');
+                    if (src && img.getAttribute('src') !== src) {
+                        img.src = src;
+                        img.classList.add('pkt-cover-loaded');
+                    }
+                });
+                return;
+            }
+
+            if (!fxScopeObserver) {
+                fxScopeObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        entry.target.classList.toggle('pkt-fx-paused', !entry.isIntersecting);
+                    }
+                }, { rootMargin: '80px 0px', threshold: 0.01 });
+            }
+
+            document.querySelectorAll('.pkt-fx-scope').forEach((scope) => {
+                if (scope.dataset.pktFxObserved === '1') return;
+                scope.dataset.pktFxObserved = '1';
+                fxScopeObserver.observe(scope);
+            });
+
+            if (!coverVisibilityObserver) {
+                coverVisibilityObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        const img = entry.target;
+                        if (entry.isIntersecting && entry.boundingClientRect.width > 0 && !document.hidden) {
+                            activateAnimatedCover(img);
+                        } else {
+                            deactivateAnimatedCover(img);
+                        }
+                    }
+                }, { rootMargin: '60px 0px', threshold: 0.01 });
+            }
+
+            document.querySelectorAll('img[data-pkt-animated-cover]').forEach((img) => {
+                if (img.dataset.pktCoverObserved === '1') return;
+                img.dataset.pktCoverObserved = '1';
+                coverVisibilityObserver.observe(img);
+            });
+        }
+
+        if (!window.__pktProfilePerfLifecycleInit) {
+            window.__pktProfilePerfLifecycleInit = true;
+
+            document.addEventListener('visibilitychange', () => {
+                document.documentElement.classList.toggle('pkt-page-hidden', document.hidden);
+                document.querySelectorAll('img[data-pkt-animated-cover]').forEach((img) => {
+                    if (document.hidden) {
+                        deactivateAnimatedCover(img);
+                    } else {
+                        const rect = img.getBoundingClientRect();
+                        const inViewport = rect.width > 0 && rect.height > 0 && rect.bottom > -60 && rect.top < window.innerHeight + 60;
+                        if (inViewport) {
+                            activateAnimatedCover(img);
+                        }
+                    }
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!(e.target instanceof Element)) return;
+                if (e.target.closest('.fi-user-menu-trigger')) {
+                    window.setTimeout(() => {
+                        initProfilePerformanceObservers();
+                        document.querySelectorAll('[data-pkt-menu-cover-slot] img[data-pkt-animated-cover]').forEach((img) => {
+                            const rect = img.getBoundingClientRect();
+                            if (rect.width > 0 && rect.height > 0) {
+                                activateAnimatedCover(img);
+                            } else {
+                                deactivateAnimatedCover(img);
+                            }
+                        });
+                    }, 45);
+                }
+            }, { passive: true });
+        }
+
         function runAll() {
             initStatsSpringPhysics();
             initStatsCounter();
             updateModalActiveState();
             initNavigationMotion();
+            initProfilePerformanceObservers();
             markPageLoaded();
         }
 
@@ -869,20 +1078,30 @@
             setTimeout(runAll, 60);
         });
 
+        let morphDebounceTimer = null;
         document.addEventListener('livewire:init', () => {
             if (window.Livewire && window.Livewire.hook) {
                 window.Livewire.hook('morph.updated', () => {
-                    setTimeout(runAll, 60);
+                    if (morphDebounceTimer) {
+                        clearTimeout(morphDebounceTimer);
+                    }
+                    morphDebounceTimer = setTimeout(() => {
+                        morphDebounceTimer = null;
+                        runAll();
+                    }, 60);
                 });
             }
         });
 
-        // Periodic check for stats cards rendered dynamically
+        // Periodic check for stats cards rendered dynamically (only when stats exist)
         let checkCount = 0;
         const interval = setInterval(() => {
-            runAll();
+            if (document.querySelector('.fi-wi-stats-overview-stat')) {
+                initStatsSpringPhysics();
+                initStatsCounter();
+            }
             checkCount++;
-            if (checkCount > 10) clearInterval(interval);
-        }, 300);
+            if (checkCount > 6) clearInterval(interval);
+        }, 350);
     })();
 </script>

@@ -23,3 +23,10 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+<IfModule mod_headers.c>
+    # Cache static profile covers, avatars, images, fonts, and Vite assets
+    <FilesMatch "\.(webp|gif|png|jpe?g|svg|woff2?|ico)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+</IfModule>

@@ -7,6 +7,7 @@
         $avatarUrl = $member->getFilamentAvatarUrl()
             ?? 'https://ui-avatars.com/api/?name='.urlencode($member->name).'&color=FFFFFF&background=F47920';
         $coverUrl = $member->getCoverPhotoUrl();
+        $coverPosterUrl = $member->getCoverPosterUrl();
         $coverPreset = $member->cover_preset;
         $profileTitle = filled($member->profile_title) ? trim((string) $member->profile_title) : null;
         $isOnline = $member->isOnline();
@@ -18,7 +19,8 @@
         $appreciation = $this->appreciationSummary;
 
         $unlockedBadges = $member->unlockedExclusiveBadges();
-        $totalExclusiveCount = count(\App\Models\User::exclusiveAnimatedBadgeOptions());
+        $exclusiveBadgeOptions = \App\Models\User::exclusiveAnimatedBadgeOptions();
+        $totalExclusiveCount = count($exclusiveBadgeOptions);
         $badgeTabUrl = (filament()->getProfileUrl() ?? \App\Filament\Pages\EditProfile::getUrl()).'?tab=gaya-badge';
 
         // Target hadiah berikutnya untuk progress bar ringkas di Etalase Badge
@@ -45,10 +47,10 @@
 
     <div class="space-y-5">
         {{-- 1. Hero Profile Banner Card (Cover Photo / Preset Cover + Title + Top Kontributor + Tombol Apresiasi) --}}
-        <div class="rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden">
+        <div class="pkt-fx-scope rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden">
             {{-- Cover Photo / Corporate Preset Cover --}}
             <div class="relative w-full h-36 sm:h-52 overflow-hidden bg-slate-900">
-                {!! \App\Support\ProfileRewardCatalog::renderCoverHtml($coverUrl, $coverPreset, 'Foto Sampul '.$member->name) !!}
+                {!! \App\Support\ProfileRewardCatalog::renderCoverHtml($coverUrl, $coverPreset, 'Foto Sampul '.$member->name, $coverPosterUrl) !!}
 
                 {{-- Top Floating Action Bar --}}
                 <div class="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2">
@@ -262,10 +264,10 @@
 
                     {{-- Badge Showcase Grid --}}
                     @if ($unlockedBadges !== [])
-                        <div class="rounded-2xl p-3.5 bg-slate-50/90 dark:bg-white/[0.025] border border-black/[0.05] dark:border-white/[0.06] flex flex-wrap items-center gap-2.5">
+                        <div class="pkt-fx-scope pkt-badge-showcase rounded-2xl p-3.5 bg-slate-50/90 dark:bg-white/[0.025] border border-black/[0.05] dark:border-white/[0.06] flex flex-wrap items-center gap-2.5">
                             @foreach ($unlockedBadges as $unlockedKey)
                                 @php
-                                    $unlockedTitle = \App\Models\User::exclusiveAnimatedBadgeOptions()[$unlockedKey] ?? $unlockedKey;
+                                    $unlockedTitle = $exclusiveBadgeOptions[$unlockedKey] ?? $unlockedKey;
                                     $isActiveBadge = $badgeStyle === $unlockedKey;
                                 @endphp
                                 <div
@@ -459,7 +461,7 @@
         </div>
 
         {{-- 4. Kalender Intensitas Aktivitas (Heatmap 90 Hari) --}}
-        <div class="rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs p-5 space-y-3.5">
+        <div class="pkt-defer-section rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs p-5 space-y-3.5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div class="flex items-center gap-2.5">
                     <span class="w-8 h-8 rounded-xl bg-emerald-500/12 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center shrink-0">
@@ -566,7 +568,7 @@
         </div>
 
         {{-- 5. Activity Log Timeline --}}
-        <div class="rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden">
+        <div class="pkt-defer-section rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden">
             {{-- Header & Controls --}}
             <div class="p-5 sm:p-6 border-b border-black/[0.06] dark:border-white/[0.08] space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

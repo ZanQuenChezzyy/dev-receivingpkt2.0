@@ -85,7 +85,9 @@ class BadgeMilestoneService
         $roleNames = [];
 
         try {
-            $roleNames = $user->roles()->pluck('name')->map(fn ($name): string => (string) $name)->all();
+            $roleNames = $user->relationLoaded('roles')
+                ? $user->roles->pluck('name')->map(fn ($name): string => (string) $name)->all()
+                : $user->roles()->pluck('name')->map(fn ($name): string => (string) $name)->all();
         } catch (\Throwable) {
             $roleNames = [];
         }

@@ -155,12 +155,13 @@ class ProfileRewardCatalog
      */
     public static function coverSelectOptions(?User $user, bool $unlockAllForEditor = false): array
     {
-        $activityCount = $user ? (int) (app(UserActivityLogService::class)->getSummaryCounts($user)['total'] ?? 0) : 0;
-        $isTop = $user ? (app(UserProfileGamificationService::class)->isLastMonthTopContributor((int) $user->getKey()) !== null) : false;
+        $hasFullAccess = $unlockAllForEditor || (bool) $user?->hasFullExclusiveBadgeAccess();
+        $activityCount = (! $hasFullAccess && $user) ? (int) (app(UserActivityLogService::class)->getSummaryCounts($user)['total'] ?? 0) : 0;
+        $isTop = (! $hasFullAccess && $user) ? (app(UserProfileGamificationService::class)->isLastMonthTopContributor((int) $user->getKey()) !== null) : false;
 
         $options = [];
         foreach (self::coverPresets() as $key => $meta) {
-            $unlocked = $unlockAllForEditor || self::canUseCoverPreset($user, $key, $activityCount, $isTop);
+            $unlocked = $hasFullAccess || self::canUseCoverPreset($user, $key, $activityCount, $isTop);
             if ($unlocked) {
                 $options[$key] = $meta['label'];
             } else {
@@ -180,12 +181,17 @@ class ProfileRewardCatalog
      */
     public static function allowedCoverPresetKeys(?User $user, bool $unlockAllForEditor = false): array
     {
+        $hasFullAccess = $unlockAllForEditor || (bool) $user?->hasFullExclusiveBadgeAccess();
+        if ($hasFullAccess) {
+            return array_keys(self::coverPresets());
+        }
+
         $activityCount = $user ? (int) (app(UserActivityLogService::class)->getSummaryCounts($user)['total'] ?? 0) : 0;
         $isTop = $user ? (app(UserProfileGamificationService::class)->isLastMonthTopContributor((int) $user->getKey()) !== null) : false;
 
         $allowed = [];
         foreach (array_keys(self::coverPresets()) as $key) {
-            if ($unlockAllForEditor || self::canUseCoverPreset($user, $key, $activityCount, $isTop)) {
+            if (self::canUseCoverPreset($user, $key, $activityCount, $isTop)) {
                 $allowed[] = $key;
             }
         }
@@ -221,12 +227,16 @@ class ProfileRewardCatalog
     public static function unlockedTitlePresets(?User $user, ?int $activityCount = null, ?bool $isTopContributor = null): array
     {
         $fullAccess = (bool) $user?->hasFullExclusiveBadgeAccess();
+        if ($fullAccess) {
+            return array_values(array_map(static fn (array $item): string => $item['label'], self::titlePresets()));
+        }
+
         $top = $isTopContributor ?? ($user ? (app(UserProfileGamificationService::class)->isLastMonthTopContributor((int) $user->getKey()) !== null) : false);
         $count = $activityCount ?? ($user ? (int) (app(UserActivityLogService::class)->getSummaryCounts($user)['total'] ?? 0) : 0);
 
         $unlocked = [];
         foreach (self::titlePresets() as $item) {
-            if ($fullAccess || $item['min_activities'] <= 0 || $count >= $item['min_activities'] || ($item['top_contributor_unlock'] && $top)) {
+            if ($item['min_activities'] <= 0 || $count >= $item['min_activities'] || ($item['top_contributor_unlock'] && $top)) {
                 $unlocked[] = $item['label'];
             }
         }
@@ -253,13 +263,40 @@ class ProfileRewardCatalog
     }
 
     /**
-     * Merender HTML cover profil (foto unggahan prioritas, fallback preset cover korporat).
+     * Merender HTML cover profil (foto unggahan prioritas dengan poster instan untuk cover animasi,
+     * fallback preset cover korporat).
      */
-    public static function renderCoverHtml(?string $coverUrl, ?string $coverPreset, string $alt = 'Foto Sampul'): string
-    {
+    public static function renderCoverHtml(
+        ?string $coverUrl,
+        ?string $coverPreset,
+        string $alt = 'Foto Sampul',
+        ?string $posterUrl = null,
+        bool $deferUntilVisible = false,
+    ): string {
         if (filled($coverUrl)) {
-            return '<img src="'.e($coverUrl).'" alt="'.e($alt).'" class="w-full h-full object-cover" />'
-                .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent"></div>';
+            $safeUrl = e($coverUrl);
+            $safeAlt = e($alt);
+
+            if (filled($posterUrl)) {
+                $safePoster = e($posterUrl);
+                $loadingAttr = $deferUntilVisible ? 'loading="lazy"' : 'fetchpriority="high"';
+                $deferAttr = $deferUntilVisible ? '1' : '0';
+                $blankPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+                return '<img src="'.$safePoster.'" alt="'.$safeAlt.'" '.$loadingAttr.' decoding="async" class="w-full h-full object-cover" />'
+                    .'<img src="'.$blankPixel.'" data-pkt-animated-cover="'.$safeUrl.'" data-pkt-cover-defer="'.$deferAttr.'" alt="" aria-hidden="true" decoding="async" class="pkt-cover-animated-layer absolute inset-0 w-full h-full object-cover opacity-0 transition-opacity duration-300 pointer-events-none" />'
+                    .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none"></div>';
+            }
+
+            if ($deferUntilVisible) {
+                $blankPixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+                return '<img src="'.$blankPixel.'" data-pkt-animated-cover="'.$safeUrl.'" data-pkt-cover-defer="1" alt="'.$safeAlt.'" decoding="async" class="pkt-cover-animated-layer w-full h-full object-cover opacity-0 transition-opacity duration-200" />'
+                    .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none"></div>';
+            }
+
+            return '<img src="'.$safeUrl.'" alt="'.$safeAlt.'" decoding="async" fetchpriority="high" class="w-full h-full object-cover" />'
+                .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none"></div>';
         }
 
         $presets = self::coverPresets();

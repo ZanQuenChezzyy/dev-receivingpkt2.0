@@ -34,6 +34,8 @@ use App\Models\WarehouseTransmittal;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -59,6 +61,25 @@ class UserActivityLogService
      * @var array<string, bool>
      */
     private array $tableExistsCache = [];
+
+    /**
+     * Cache per-request ringkasan aktivitas per user untuk mencegah query berulang dalam satu render.
+     *
+     * @var array<int, array{total: int, receiving_grs: int, warehouse_mir: int, invoice_monitoring: int}>
+     */
+    private static array $summaryMemo = [];
+
+    public static function flushSummaryCache(?int $userId = null): void
+    {
+        if ($userId !== null) {
+            unset(self::$summaryMemo[$userId]);
+            Cache::forget("pkt_user_activity_summary_v1_{$userId}");
+
+            return;
+        }
+
+        self::$summaryMemo = [];
+    }
 
     /**
      * Daftar tab filter kategori aktivitas pengguna.
@@ -91,43 +112,69 @@ class UserActivityLogService
     public function getSummaryCounts(User $user): array
     {
         $userId = (int) $user->getKey();
+        if ($userId <= 0) {
+            return [
+                'total' => 0,
+                'receiving_grs' => 0,
+                'warehouse_mir' => 0,
+                'invoice_monitoring' => 0,
+            ];
+        }
 
-        $doCount = $this->safeCount('delivery_order_receipts', fn (): int => DeliveryOrderReceipt::query()
-            ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('received_by', $userId))
-            ->count());
+        $useCache = ! app()->runningUnitTests();
 
-        $grsCount = $this->safeCount('grs_rdtvs', fn (): int => GrsRdtv::query()->where('created_by', $userId)->count());
-        $qcCount = $this->safeCount('qc_histories', fn (): int => QcHistory::query()->where('created_by', $userId)->count());
-        $delayCount = $this->safeCount('delivery_order_receipt_delay_logs', fn (): int => DeliveryOrderReceiptDelayLog::query()->where('created_by', $userId)->count());
-        $rdtvCompCount = $this->safeCount('rdtv_compliances', fn (): int => RdtvCompliance::query()->where('reviewed_by', $userId)->count());
+        if ($useCache && array_key_exists($userId, self::$summaryMemo)) {
+            return self::$summaryMemo[$userId];
+        }
 
-        $whTransCount = $this->safeCount('warehouse_transmittals', fn (): int => WarehouseTransmittal::query()->where('created_by', $userId)->count());
-        $mb51Count = $this->safeCount('warehouse_delivery_batches', fn (): int => WarehouseDeliveryBatch::query()->where('uploaded_by', $userId)->count());
-        $transCount = $this->safeCount('transmittals', fn (): int => Transmittal::query()->where('created_by', $userId)->count());
-        $mirCount = $this->safeCount('material_issues', fn (): int => MaterialIssue::query()->where('created_by', $userId)->count());
+        $compute = function () use ($userId): array {
+            $doCount = $this->safeCount('delivery_order_receipts', fn (): int => DeliveryOrderReceipt::query()
+                ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('received_by', $userId))
+                ->count());
 
-        $invPicCount = $this->safeCount('invoicing_receipts', fn (): int => InvoicingReceipt::query()->where('pic_id', $userId)->count());
-        $emailLogCount = $this->safeCount('invoicing_email_logs', fn (): int => InvoicingEmailLog::query()->where('sent_by', $userId)->count());
-        $cashierCount = $this->safeCount('cashier_transmittals', fn (): int => CashierTransmittal::query()->where('created_by', $userId)->count());
-        $karungCount = $this->safeCount('monitoring_karungs', fn (): int => MonitoringKarung::query()
-            ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('updated_by', $userId))
-            ->count());
-        $chemCount = $this->safeCount('monitoring_chemicals', fn (): int => MonitoringChemical::query()
-            ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('received_by', $userId))
-            ->count());
-        $npkCount = $this->safeCount('monitoring_npks', fn (): int => MonitoringNpk::query()->where('created_by', $userId)->count());
-        $agingLogCount = $this->safeCount('nonstock_aging_logs', fn (): int => NonStockAgingLog::query()->where('created_by', $userId)->count());
+            $grsCount = $this->safeCount('grs_rdtvs', fn (): int => GrsRdtv::query()->where('created_by', $userId)->count());
+            $qcCount = $this->safeCount('qc_histories', fn (): int => QcHistory::query()->where('created_by', $userId)->count());
+            $delayCount = $this->safeCount('delivery_order_receipt_delay_logs', fn (): int => DeliveryOrderReceiptDelayLog::query()->where('created_by', $userId)->count());
+            $rdtvCompCount = $this->safeCount('rdtv_compliances', fn (): int => RdtvCompliance::query()->where('reviewed_by', $userId)->count());
 
-        $receivingGrs = $doCount + $grsCount + $qcCount + $delayCount + $rdtvCompCount;
-        $warehouseMir = $whTransCount + $mb51Count + $transCount + $mirCount;
-        $invoiceMonitoring = $invPicCount + $emailLogCount + $cashierCount + $karungCount + $chemCount + $npkCount + $agingLogCount;
+            $whTransCount = $this->safeCount('warehouse_transmittals', fn (): int => WarehouseTransmittal::query()->where('created_by', $userId)->count());
+            $mb51Count = $this->safeCount('warehouse_delivery_batches', fn (): int => WarehouseDeliveryBatch::query()->where('uploaded_by', $userId)->count());
+            $transCount = $this->safeCount('transmittals', fn (): int => Transmittal::query()->where('created_by', $userId)->count());
+            $mirCount = $this->safeCount('material_issues', fn (): int => MaterialIssue::query()->where('created_by', $userId)->count());
 
-        return [
-            'total' => $receivingGrs + $warehouseMir + $invoiceMonitoring,
-            'receiving_grs' => $receivingGrs,
-            'warehouse_mir' => $warehouseMir,
-            'invoice_monitoring' => $invoiceMonitoring,
-        ];
+            $invPicCount = $this->safeCount('invoicing_receipts', fn (): int => InvoicingReceipt::query()->where('pic_id', $userId)->count());
+            $emailLogCount = $this->safeCount('invoicing_email_logs', fn (): int => InvoicingEmailLog::query()->where('sent_by', $userId)->count());
+            $cashierCount = $this->safeCount('cashier_transmittals', fn (): int => CashierTransmittal::query()->where('created_by', $userId)->count());
+            $karungCount = $this->safeCount('monitoring_karungs', fn (): int => MonitoringKarung::query()
+                ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('updated_by', $userId))
+                ->count());
+            $chemCount = $this->safeCount('monitoring_chemicals', fn (): int => MonitoringChemical::query()
+                ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('received_by', $userId))
+                ->count());
+            $npkCount = $this->safeCount('monitoring_npks', fn (): int => MonitoringNpk::query()->where('created_by', $userId)->count());
+            $agingLogCount = $this->safeCount('nonstock_aging_logs', fn (): int => NonStockAgingLog::query()->where('created_by', $userId)->count());
+
+            $receivingGrs = $doCount + $grsCount + $qcCount + $delayCount + $rdtvCompCount;
+            $warehouseMir = $whTransCount + $mb51Count + $transCount + $mirCount;
+            $invoiceMonitoring = $invPicCount + $emailLogCount + $cashierCount + $karungCount + $chemCount + $npkCount + $agingLogCount;
+
+            return [
+                'total' => $receivingGrs + $warehouseMir + $invoiceMonitoring,
+                'receiving_grs' => $receivingGrs,
+                'warehouse_mir' => $warehouseMir,
+                'invoice_monitoring' => $invoiceMonitoring,
+            ];
+        };
+
+        if (! $useCache) {
+            return $compute();
+        }
+
+        return self::$summaryMemo[$userId] = Cache::remember(
+            "pkt_user_activity_summary_v1_{$userId}",
+            60,
+            $compute,
+        );
     }
 
     /**
@@ -153,6 +200,27 @@ class UserActivityLogService
     public function getActivities(User $user, string $category = self::CATEGORY_ALL, string $search = '', int $limit = 25): array
     {
         $userId = (int) $user->getKey();
+        $cleanSearch = Str::lower(trim($search));
+
+        if (! app()->runningUnitTests() && $category === self::CATEGORY_ALL && $cleanSearch === '' && $limit === 25) {
+            $viewerId = (int) (Auth::id() ?? 0);
+            $cacheKey = "pkt_user_activity_feed_v1_{$userId}_v{$viewerId}";
+
+            return Cache::remember($cacheKey, 30, fn (): array => $this->buildActivities($userId, $category, '', $limit));
+        }
+
+        return $this->buildActivities($userId, $category, $cleanSearch, $limit);
+    }
+
+    /**
+     * @return array{
+     *     items: list<array<string, mixed>>,
+     *     has_more: bool,
+     *     total_fetched: int
+     * }
+     */
+    private function buildActivities(int $userId, string $category, string $cleanSearch, int $limit): array
+    {
         $perSourceLimit = min(max($limit + 15, 40), 150);
         $entries = [];
 
@@ -192,7 +260,6 @@ class UserActivityLogService
             $entries = array_merge($entries, $this->fetchNonStockAgingLogActivities($userId, $perSourceLimit));
         }
 
-        $cleanSearch = Str::lower(trim($search));
         if ($cleanSearch !== '') {
             $terms = array_values(array_filter(explode(' ', preg_replace('/\s+/u', ' ', $cleanSearch) ?? $cleanSearch)));
             $entries = array_values(array_filter($entries, function (array $entry) use ($terms): bool {

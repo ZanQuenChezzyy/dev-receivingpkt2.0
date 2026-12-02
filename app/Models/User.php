@@ -3,8 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-// use Database\Factories\UserFactory;
-
+use App\Services\ProfileCoverOptimizer;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasAvatar;
@@ -332,6 +331,13 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
     public function getCoverPhotoUrl(): ?string
     {
         return $this->cover_photo_url ? Storage::url($this->cover_photo_url) : null;
+    }
+
+    public function getCoverPosterUrl(): ?string
+    {
+        return $this->cover_photo_url
+            ? ProfileCoverOptimizer::resolvePosterUrl($this->cover_photo_url)
+            : null;
     }
 
     public function isOnline(int $minutes = 5): bool

@@ -4765,84 +4765,57 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     }
 }
 
-@keyframes pkt-dev-flame-glow {
-    0%, 100% {
-        box-shadow: 0 0 8px -1px rgba(244, 121, 32, 0.55), 0 0 16px -4px rgba(220, 38, 38, 0.4);
-    }
-    50% {
-        box-shadow: 0 0 14px 1px rgba(249, 115, 22, 0.8), 0 0 22px -2px rgba(239, 68, 68, 0.55);
-    }
-}
-
 @keyframes pkt-dev-flame-flicker {
     0%, 100% {
         transform: scale(1) rotate(-4deg);
-        filter: drop-shadow(0 0 3px rgba(254, 215, 170, 0.85));
     }
     33% {
         transform: scale(1.14, 0.94) rotate(5deg) translateY(-0.5px);
-        filter: drop-shadow(0 0 6px rgba(253, 186, 116, 1));
     }
     66% {
         transform: scale(0.95, 1.12) rotate(-2deg) translateY(-1px);
-        filter: drop-shadow(0 0 4px rgba(254, 240, 138, 0.95));
     }
 }
 
 @keyframes pkt-dev-ember-rise {
     0% {
         opacity: 0;
-        transform: translateY(6px) scale(0.5);
+        transform: translate3d(0, 6px, 0) scale(0.5);
     }
     30% {
         opacity: 1;
     }
     100% {
         opacity: 0;
-        transform: translateY(-14px) translateX(4px) scale(1.1);
-    }
-}
-
-@keyframes pkt-dev-electric-glow {
-    0%, 100% {
-        box-shadow: 0 0 8px -1px rgba(0, 84, 166, 0.5), 0 0 16px -4px rgba(56, 189, 248, 0.45);
-    }
-    45% {
-        box-shadow: 0 0 14px 1px rgba(56, 189, 248, 0.82), 0 0 22px -2px rgba(0, 84, 166, 0.65);
-    }
-    50% {
-        box-shadow: 0 0 6px 0px rgba(14, 165, 233, 0.45);
-    }
-    56% {
-        box-shadow: 0 0 16px 2px rgba(125, 211, 252, 0.92), 0 0 24px -2px rgba(0, 84, 166, 0.7);
+        transform: translate3d(4px, -14px, 0) scale(1.1);
     }
 }
 
 @keyframes pkt-dev-bolt-zap {
     0%, 72%, 100% {
         transform: scale(1);
-        filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.7));
+        opacity: 0.9;
     }
     76% {
         transform: scale(1.22) rotate(-6deg);
-        filter: drop-shadow(0 0 7px rgba(255, 255, 255, 1));
+        opacity: 1;
     }
     82% {
         transform: scale(0.96) rotate(3deg);
-        filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.8));
+        opacity: 0.85;
     }
     88% {
         transform: scale(1.16) rotate(-3deg);
-        filter: drop-shadow(0 0 8px rgba(186, 230, 253, 1));
+        opacity: 1;
     }
 }
 
 @keyframes pkt-dev-sheen-sweep {
     0% {
-        transform: translateX(-140%) skewX(-24deg);
+        transform: translate3d(-140%, 0, 0) skewX(-24deg);
     }
     45%, 100% {
-        transform: translateX(260%) skewX(-24deg);
+        transform: translate3d(260%, 0, 0) skewX(-24deg);
     }
 }
 
@@ -4857,6 +4830,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     overflow: hidden;
     vertical-align: middle;
     isolation: isolate;
+    contain: layout style;
     line-height: 1;
 }
 
@@ -4934,7 +4908,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 /* Variant 1: Electric (PKT Blue + Cyan Arc) */
 .pkt-dev-badge--electric {
-    animation: pkt-dev-electric-glow 2.4s ease-in-out infinite;
+    box-shadow: 0 0 12px -1px rgba(56, 189, 248, 0.65), 0 0 20px -4px rgba(0, 84, 166, 0.55);
 }
 
 .pkt-dev-badge--electric .pkt-dev-badge-ring {
@@ -4995,7 +4969,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 55%;
     background: linear-gradient(90deg, transparent 0%, #7DD3FC 35%, #FFFFFF 55%, #38BDF8 78%, transparent 100%);
     clip-path: polygon(0% 58%, 18% 20%, 34% 72%, 52% 10%, 68% 68%, 86% 24%, 100% 52%, 86% 42%, 68% 88%, 52% 32%, 34% 92%, 18% 42%);
-    filter: drop-shadow(0 0 4px #38BDF8) drop-shadow(0 0 8px #FFFFFF);
     animation: pkt-fx-bolt-flash 2.3s linear infinite;
 }
 
@@ -5034,8 +5007,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 24px;
     height: 18px;
     border-radius: 50% 50% 35% 35%;
-    background: radial-gradient(ellipse at bottom, rgba(254, 240, 138, 0.92) 0%, rgba(249, 115, 22, 0.75) 52%, transparent 78%);
-    filter: blur(1.5px);
+    background: radial-gradient(ellipse at bottom, rgba(254, 240, 138, 0.92) 0%, rgba(249, 115, 22, 0.68) 52%, transparent 78%);
     transform-origin: bottom center;
     animation: pkt-fx-flame-lick 1.05s ease-in-out infinite;
 }
@@ -5047,7 +5019,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-badge--flame {
     overflow: visible;
-    animation: pkt-dev-flame-glow 2s ease-in-out infinite;
+    box-shadow: 0 0 12px 0px rgba(249, 115, 22, 0.68), 0 0 20px -3px rgba(220, 38, 38, 0.48);
 }
 
 .pkt-dev-badge--flame .pkt-dev-badge-ring {
@@ -5109,41 +5081,14 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 /* Variant 3: MYTHIC TIER — Solar Aurora (Prismatic Celestial Aurora Flow + Starlight + Solar Halo) */
-@keyframes pkt-aurora-flow {
-    0% {
-        background-position: 0% 50%;
-    }
-    50% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: 0% 50%;
-    }
-}
-
-@keyframes pkt-aurora-halo {
-    0%, 100% {
-        box-shadow:
-            0 0 13px -1px rgba(244, 121, 32, 0.58),
-            0 0 24px -2px rgba(0, 84, 166, 0.52),
-            0 0 34px -4px rgba(56, 189, 248, 0.32);
-    }
-    50% {
-        box-shadow:
-            0 0 16px 0px rgba(56, 189, 248, 0.62),
-            0 0 26px -1px rgba(244, 121, 32, 0.56),
-            0 0 38px -3px rgba(253, 186, 116, 0.38);
-    }
-}
-
 @keyframes pkt-aurora-star-pulse {
     0%, 100% {
         transform: scale(0.92) rotate(0deg);
-        filter: drop-shadow(0 0 5px rgba(253, 186, 116, 0.9)) drop-shadow(0 0 9px rgba(244, 121, 32, 0.65));
+        opacity: 0.9;
     }
     50% {
         transform: scale(1.16) rotate(18deg);
-        filter: drop-shadow(0 0 8px rgba(255, 255, 255, 1)) drop-shadow(0 0 12px rgba(56, 189, 248, 0.9));
+        opacity: 1;
     }
 }
 
@@ -5164,25 +5109,28 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 @keyframes pkt-aurora-beam {
     0% {
-        transform: translateX(-160%) skewX(-24deg);
+        transform: translate3d(-160%, 0, 0) skewX(-24deg);
         opacity: 0;
     }
     18% {
         opacity: 0.95;
     }
     52% {
-        transform: translateX(260%) skewX(-24deg);
+        transform: translate3d(260%, 0, 0) skewX(-24deg);
         opacity: 0;
     }
     100% {
-        transform: translateX(260%) skewX(-24deg);
+        transform: translate3d(260%, 0, 0) skewX(-24deg);
         opacity: 0;
     }
 }
 
 .pkt-dev-badge--pkt_combo {
     padding: 2px;
-    animation: pkt-aurora-halo 3.2s ease-in-out infinite;
+    box-shadow:
+        0 0 14px -1px rgba(244, 121, 32, 0.58),
+        0 0 24px -2px rgba(0, 84, 166, 0.52),
+        0 0 32px -4px rgba(56, 189, 248, 0.32);
 }
 
 .pkt-dev-badge--pkt_combo .pkt-dev-badge-ring {
@@ -5202,9 +5150,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--pkt_combo .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #00478F 0%, #0284C7 26%, #0054A6 50%, #EA580C 76%, #F47920 94%, #00478F 100%);
-    background-size: 260% 260%;
-    animation: pkt-aurora-flow 5.2s ease-in-out infinite;
+    background: linear-gradient(125deg, #00478F 0%, #0284C7 28%, #0054A6 52%, #EA580C 78%, #F47920 100%);
     color: #FFFFFF;
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.32), 0 0 12px rgba(56, 189, 248, 0.35);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), inset 0 -1px 0 rgba(244, 121, 32, 0.35);
@@ -5266,27 +5212,14 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-aurora-stars i:nth-child(4) { top: 64%; left: 88%; animation-delay: 1.85s; background: #BAE6FD; width: 3px; height: 3px; }
 
 /* Variant 4: MYTHIC TIER — Royal Obsidian (Burnished Bronze & Liquid 24K Gold + 4-Point Diamond Glints) */
-@keyframes pkt-obsidian-halo {
-    0%, 100% {
-        box-shadow:
-            0 0 12px -1px rgba(245, 158, 11, 0.55),
-            0 0 24px -3px rgba(253, 230, 138, 0.36);
-    }
-    50% {
-        box-shadow:
-            0 0 16px 0px rgba(251, 191, 36, 0.72),
-            0 0 28px -2px rgba(217, 119, 6, 0.48);
-    }
-}
-
 @keyframes pkt-obsidian-crown-glow {
     0%, 100% {
         transform: scale(0.95);
-        filter: drop-shadow(0 0 4px rgba(253, 230, 138, 0.9)) drop-shadow(0 0 8px rgba(217, 119, 6, 0.6));
+        opacity: 0.9;
     }
     50% {
         transform: scale(1.12);
-        filter: drop-shadow(0 0 8px rgba(255, 255, 255, 1)) drop-shadow(0 0 12px rgba(245, 158, 11, 0.9));
+        opacity: 1;
     }
 }
 
@@ -5307,7 +5240,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-badge--obsidian_gold {
     padding: 2px;
-    animation: pkt-obsidian-halo 3.4s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(245, 158, 11, 0.62), 0 0 24px -3px rgba(217, 119, 6, 0.42);
 }
 
 .pkt-dev-badge--obsidian_gold .pkt-dev-badge-ring {
@@ -5326,9 +5259,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--obsidian_gold .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #5C2B08 0%, #92400E 28%, #D97706 54%, #B45309 78%, #6B320B 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 5.6s ease-in-out infinite;
+    background: linear-gradient(125deg, #5C2B08 0%, #92400E 30%, #D97706 58%, #B45309 82%, #6B320B 100%);
     color: #FFFBEB;
     text-shadow: 0 1px 6px rgba(69, 26, 3, 0.55);
     box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.45), inset 0 -1px 0 rgba(120, 53, 15, 0.45);
@@ -5380,7 +5311,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     height: 9px;
     background: #FFFFFF;
     clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
-    filter: drop-shadow(0 0 4px #FDE68A) drop-shadow(0 0 6px #F59E0B);
     animation: pkt-fx-diamond-glint 2.5s ease-in-out infinite;
 }
 
@@ -5390,27 +5320,14 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-obsidian-stars i:nth-child(4) { bottom: 8%; left: 86%; animation-delay: 1.95s; width: 7px; height: 7px; }
 
 /* Variant 5: MYTHIC TIER — Arctic Platinum (Bright Glacier Blue & Frosted Silver + Falling Snowflakes) */
-@keyframes pkt-arctic-halo {
-    0%, 100% {
-        box-shadow:
-            0 0 12px -1px rgba(56, 189, 248, 0.55),
-            0 0 24px -3px rgba(224, 242, 254, 0.4);
-    }
-    50% {
-        box-shadow:
-            0 0 16px 0px rgba(186, 230, 253, 0.72),
-            0 0 28px -2px rgba(2, 132, 199, 0.5);
-    }
-}
-
 @keyframes pkt-arctic-prism-pulse {
     0%, 100% {
         transform: scale(0.94);
-        filter: drop-shadow(0 0 5px rgba(224, 242, 254, 0.95)) drop-shadow(0 0 9px rgba(56, 189, 248, 0.65));
+        opacity: 0.9;
     }
     50% {
         transform: scale(1.12);
-        filter: drop-shadow(0 0 8px rgba(255, 255, 255, 1)) drop-shadow(0 0 13px rgba(125, 211, 252, 0.95));
+        opacity: 1;
     }
 }
 
@@ -5433,7 +5350,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-badge--arctic_platinum {
     padding: 2px;
-    animation: pkt-arctic-halo 3.3s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(56, 189, 248, 0.62), 0 0 24px -3px rgba(2, 132, 199, 0.45);
 }
 
 .pkt-dev-badge--arctic_platinum .pkt-dev-badge-ring {
@@ -5452,9 +5369,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--arctic_platinum .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #0369A1 0%, #0284C7 28%, #38BDF8 54%, #475569 80%, #0284C7 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 5.4s ease-in-out infinite;
+    background: linear-gradient(125deg, #0369A1 0%, #0284C7 30%, #38BDF8 58%, #475569 84%, #0284C7 100%);
     color: #FFFFFF;
     text-shadow: 0 1px 6px rgba(12, 74, 110, 0.55);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52), inset 0 -1px 0 rgba(56, 189, 248, 0.4);
@@ -5511,40 +5426,31 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-arctic-stars i:nth-child(5) { left: 88%; animation-delay: 2.1s; width: 3px; height: 3px; }
 
 /* Variant 6: MYTHIC TIER — Emerald Sovereign (Jewel Emerald & Teal + Expanding Sonar Pulse Waves) */
-@keyframes pkt-emerald-halo {
-    0%, 100% {
-        box-shadow: 0 0 12px -1px rgba(16, 185, 129, 0.55), 0 0 24px -3px rgba(52, 211, 153, 0.36);
-    }
-    50% {
-        box-shadow: 0 0 16px 0px rgba(52, 211, 153, 0.72), 0 0 28px -2px rgba(13, 148, 136, 0.5);
-    }
-}
-
 @keyframes pkt-fx-sonar-expand {
     0% {
-        transform: translate(-50%, -50%) scale(0.25);
+        transform: translate3d(-50%, -50%, 0) scale(0.25);
         opacity: 0.85;
     }
     100% {
-        transform: translate(-50%, -50%) scale(2.8);
+        transform: translate3d(-50%, -50%, 0) scale(2.8);
         opacity: 0;
     }
 }
 
 @keyframes pkt-fx-mote-bob {
     0%, 100% {
-        transform: translateY(3px) scale(0.75);
+        transform: translate3d(0, 3px, 0) scale(0.75);
         opacity: 0.3;
     }
     50% {
-        transform: translateY(-4px) scale(1.15);
+        transform: translate3d(0, -4px, 0) scale(1.15);
         opacity: 1;
     }
 }
 
 .pkt-dev-badge--emerald_sovereign {
     padding: 2px;
-    animation: pkt-emerald-halo 3.2s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(16, 185, 129, 0.62), 0 0 24px -3px rgba(13, 148, 136, 0.45);
 }
 
 .pkt-dev-badge--emerald_sovereign .pkt-dev-badge-ring {
@@ -5563,9 +5469,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--emerald_sovereign .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #065F46 0%, #047857 28%, #0D9488 55%, #059669 80%, #065F46 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 5.0s ease-in-out infinite;
+    background: linear-gradient(125deg, #065F46 0%, #047857 30%, #0D9488 58%, #059669 82%, #065F46 100%);
     color: #FFFFFF;
     text-shadow: 0 1px 6px rgba(6, 78, 59, 0.55);
     box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.45), inset 0 -1px 0 rgba(4, 120, 87, 0.4);
@@ -5626,137 +5530,96 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-emerald-stars i:nth-child(3) { top: 18%; left: 76%; animation-delay: 1.1s; background: #6EE7B7; }
 .pkt-emerald-stars i:nth-child(4) { top: 72%; left: 88%; animation-delay: 1.65s; width: 2.5px; height: 2.5px; }
 
-/* Variant 7: MYTHIC TIER — Crimson Eclipse (Grand Blood-Eclipse + High-Impact Cyber Glitch & Chromatic Distortion) */
+/* Variant 7: MYTHIC TIER — Crimson Eclipse (Grand Blood-Eclipse + GPU-Composited Cyber Glitch & Chromatic Distortion) */
 @keyframes pkt-crimson-halo {
     0%, 32%, 40%, 70%, 84%, 100% {
         transform: translate3d(0, 0, 0) skewX(0deg);
-        box-shadow:
-            0 0 14px 0px rgba(225, 29, 72, 0.72),
-            0 0 28px -2px rgba(255, 23, 68, 0.48),
-            0 0 42px -4px rgba(136, 19, 55, 0.42);
     }
     35% {
         transform: translate3d(-1.5px, 0, 0) skewX(-3deg);
-        box-shadow:
-            -3.5px 0 0 rgba(0, 229, 255, 0.85),
-            3.5px 0 0 rgba(255, 23, 68, 0.92),
-            0 0 22px 2px rgba(255, 23, 68, 0.82);
     }
     37% {
         transform: translate3d(1.5px, 0, 0) skewX(2.5deg);
-        box-shadow:
-            3px 0 0 rgba(253, 224, 71, 0.78),
-            -3px 0 0 rgba(0, 229, 255, 0.78),
-            0 0 20px 1px rgba(244, 63, 94, 0.78);
     }
     73% {
         transform: translate3d(-2px, -0.5px, 0) skewX(-5deg);
-        box-shadow:
-            -4.5px 0 0 rgba(0, 229, 255, 0.95),
-            4.5px 0 0 rgba(255, 23, 68, 0.98),
-            0 0 28px 2px rgba(255, 23, 68, 0.9),
-            0 0 44px -2px rgba(251, 113, 133, 0.65);
     }
     76% {
         transform: translate3d(2.5px, 0.5px, 0) skewX(4.5deg);
-        box-shadow:
-            4px 0 0 rgba(0, 229, 255, 0.9),
-            -4px 0 0 rgba(253, 224, 71, 0.85),
-            0 0 24px 2px rgba(225, 29, 72, 0.88);
     }
     79% {
         transform: translate3d(-1.5px, 0, 0) skewX(-3.5deg);
-        box-shadow:
-            -3px 0 0 rgba(255, 255, 255, 0.88),
-            3px 0 0 rgba(255, 23, 68, 0.95),
-            0 0 30px 2px rgba(251, 113, 133, 0.78);
     }
     82% {
         transform: translate3d(1px, 0, 0) skewX(2deg);
-        box-shadow:
-            -2.5px 0 0 rgba(0, 229, 255, 0.82),
-            2.5px 0 0 rgba(255, 23, 68, 0.9),
-            0 0 20px 1px rgba(225, 29, 72, 0.8);
     }
 }
 
 @keyframes pkt-fx-glitch-jitter {
     0%, 32%, 39%, 70%, 85%, 100% {
         transform: translate3d(0, 0, 0) skewX(0deg);
-        text-shadow: 0 1px 8px rgba(76, 5, 25, 0.7), 0 0 10px rgba(255, 42, 85, 0.55);
     }
     34% {
         transform: translate3d(-2px, 0, 0) skewX(-6deg);
-        text-shadow: -3px 0 #00E5FF, 3px 0 #FDE047;
     }
     36% {
         transform: translate3d(2px, 0, 0) skewX(5deg);
-        text-shadow: 3px 0 #00E5FF, -3px 0 #FF2A55;
     }
     72% {
         transform: translate3d(-3px, -0.5px, 0) skewX(-9deg);
-        text-shadow: -3.5px 0 #00E5FF, 3.5px 0 #FDE047, 0 0 12px #FFFFFF;
     }
     75% {
         transform: translate3d(3px, 0.5px, 0) skewX(8deg);
-        text-shadow: 3.5px 0 #7DD3FC, -3.5px 0 #FF1744;
     }
     78% {
         transform: translate3d(-2px, 0.5px, 0) skewX(-6deg);
-        text-shadow: -2.5px 0 #FFFFFF, 2.5px 0 #FB7185, 0 0 10px #FF1744;
     }
     81% {
         transform: translate3d(2px, -0.5px, 0) skewX(6deg);
-        text-shadow: -3px 0 #00E5FF, 3px 0 #FDE047;
     }
     83% {
         transform: translate3d(-1px, 0, 0) skewX(-3deg);
-        text-shadow: 2px 0 #00E5FF, -2px 0 #FF1744;
     }
 }
 
 @keyframes pkt-fx-glitch-slice {
     0%, 28%, 38%, 68%, 84%, 100% {
         opacity: 0;
-        transform: translateX(-125%) scaleY(1);
+        transform: translate3d(-125%, 0, 0) scaleY(1);
     }
     31% {
         opacity: 0.92;
-        transform: translateX(8%) scaleY(1.3);
+        transform: translate3d(8%, 0, 0) scaleY(1.3);
     }
     35% {
         opacity: 0.6;
-        transform: translateX(68%) scaleY(0.8);
+        transform: translate3d(68%, 0, 0) scaleY(0.8);
     }
     71% {
         opacity: 1;
-        transform: translateX(-6%) scaleY(1.6);
+        transform: translate3d(-6%, 0, 0) scaleY(1.6);
     }
     75% {
         opacity: 0.85;
-        transform: translateX(48%) scaleY(1.1);
+        transform: translate3d(48%, 0, 0) scaleY(1.1);
     }
     79% {
         opacity: 0.98;
-        transform: translateX(-22%) scaleY(1.8);
+        transform: translate3d(-22%, 0, 0) scaleY(1.8);
     }
     82% {
         opacity: 0.72;
-        transform: translateX(82%) scaleY(0.9);
-    }
-}
-
-@keyframes pkt-crimson-scan-scroll {
-    0% {
-        background-position: 0 0;
-    }
-    100% {
-        background-position: 0 12px;
+        transform: translate3d(82%, 0, 0) scaleY(0.9);
     }
 }
 
 .pkt-dev-badge--crimson_eclipse {
     padding: 2.25px;
+    box-shadow:
+        -2px 0 0 rgba(0, 229, 255, 0.65),
+        2px 0 0 rgba(255, 23, 68, 0.8),
+        0 0 16px 0px rgba(225, 29, 72, 0.68),
+        0 0 28px -3px rgba(136, 19, 55, 0.45);
     animation: pkt-crimson-halo 2.6s steps(1, end) infinite;
 }
 
@@ -5778,21 +5641,19 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--crimson_eclipse .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #4C0519 0%, #9F1239 24%, #DC2626 48%, #FF1744 68%, #BE123C 86%, #6B0825 100%);
-    background-size: 270% 270%;
-    animation: pkt-aurora-flow 3.6s ease-in-out infinite;
+    background: linear-gradient(125deg, #4C0519 0%, #9F1239 24%, #DC2626 50%, #FF1744 70%, #BE123C 86%, #6B0825 100%);
     color: #FFFFFF;
     box-shadow: inset 0 1px 0 rgba(255, 228, 230, 0.55), inset 0 -1px 0 rgba(255, 23, 68, 0.55);
 }
 
 .pkt-dev-badge--crimson_eclipse .pkt-dev-badge-text,
 .pkt-user-pill--crimson_eclipse .pkt-user-pill-name {
+    text-shadow: -1.5px 0 rgba(0, 229, 255, 0.72), 1.5px 0 rgba(255, 23, 68, 0.85), 0 1px 6px rgba(76, 5, 25, 0.65);
     animation: pkt-fx-glitch-jitter 2.6s steps(1, end) infinite;
 }
 
 .pkt-dev-icon-crimson {
     color: #FFF1F2;
-    filter: drop-shadow(0 0 5px rgba(255, 42, 85, 0.95));
     animation: pkt-fx-glitch-jitter 2.6s steps(1, end) infinite;
 }
 
@@ -5810,7 +5671,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
         transparent 1px,
         transparent 3px
     );
-    animation: pkt-crimson-scan-scroll 0.9s linear infinite;
 }
 
 .pkt-crimson-sheen {
@@ -5860,33 +5720,24 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-crimson-stars i:nth-child(3) { top: 48%; left: 56%; width: 3px; height: 3px; animation-delay: 1.15s; }
 
 /* Variant 8: MYTHIC TIER — Amethyst Crown (Royal Indigo & Orchid Violet + Liquid Warp Wave Distortion) */
-@keyframes pkt-amethyst-halo {
-    0%, 100% {
-        box-shadow: 0 0 12px -1px rgba(139, 92, 246, 0.56), 0 0 24px -3px rgba(192, 132, 252, 0.38);
-    }
-    50% {
-        box-shadow: 0 0 16px 0px rgba(168, 85, 247, 0.72), 0 0 28px -2px rgba(79, 70, 229, 0.52);
-    }
-}
-
 @keyframes pkt-fx-warp-ribbon {
     0% {
-        transform: translateX(-60%) skewX(-28deg) scaleY(0.8);
+        transform: translate3d(-60%, 0, 0) skewX(-28deg) scaleY(0.8);
         opacity: 0.35;
     }
     50% {
-        transform: translateX(45%) skewX(24deg) scaleY(1.45);
+        transform: translate3d(45%, 0, 0) skewX(24deg) scaleY(1.45);
         opacity: 0.85;
     }
     100% {
-        transform: translateX(-60%) skewX(-28deg) scaleY(0.8);
+        transform: translate3d(-60%, 0, 0) skewX(-28deg) scaleY(0.8);
         opacity: 0.35;
     }
 }
 
 .pkt-dev-badge--amethyst_crown {
     padding: 2px;
-    animation: pkt-amethyst-halo 3.2s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(168, 85, 247, 0.62), 0 0 24px -3px rgba(79, 70, 229, 0.45);
 }
 
 .pkt-dev-badge--amethyst_crown .pkt-dev-badge-ring {
@@ -5905,9 +5756,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--amethyst_crown .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #3730A3 0%, #5B21B6 28%, #7C3AED 56%, #9333EA 82%, #4338CA 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 4.9s ease-in-out infinite;
+    background: linear-gradient(125deg, #3730A3 0%, #5B21B6 30%, #7C3AED 58%, #9333EA 84%, #4338CA 100%);
     color: #FFFFFF;
     text-shadow: 0 1px 6px rgba(49, 46, 129, 0.55);
     box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.45), inset 0 -1px 0 rgba(109, 40, 217, 0.4);
@@ -5934,8 +5783,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 75%;
     height: 70%;
     border-radius: 50%;
-    background: radial-gradient(ellipse at center, rgba(233, 213, 255, 0.52) 0%, rgba(168, 85, 247, 0.28) 45%, transparent 72%);
-    filter: blur(4px);
+    background: radial-gradient(ellipse at center, rgba(233, 213, 255, 0.5) 0%, rgba(168, 85, 247, 0.24) 45%, transparent 72%);
     animation: pkt-fx-warp-ribbon 3.4s ease-in-out infinite;
 }
 
@@ -5969,27 +5817,18 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-amethyst-stars i:nth-child(4) { top: 72%; left: 88%; animation-delay: 1.9s; background: #C4B5FD; width: 2.5px; height: 2.5px; }
 
 /* Variant 9: MYTHIC TIER — Rose Titanium (Satin Berry Rose & Champagne Rose Gold + Silk Waves & Petals) */
-@keyframes pkt-rose-halo {
-    0%, 100% {
-        box-shadow: 0 0 12px -1px rgba(236, 72, 153, 0.52), 0 0 24px -3px rgba(251, 207, 232, 0.36);
-    }
-    50% {
-        box-shadow: 0 0 16px 0px rgba(244, 114, 182, 0.68), 0 0 28px -2px rgba(253, 186, 116, 0.42);
-    }
-}
-
 @keyframes pkt-fx-silk-wave-a {
-    0% { transform: translateX(-140%) skewX(-30deg); opacity: 0; }
+    0% { transform: translate3d(-140%, 0, 0) skewX(-30deg); opacity: 0; }
     25% { opacity: 0.8; }
     75% { opacity: 0.8; }
-    100% { transform: translateX(220%) skewX(-30deg); opacity: 0; }
+    100% { transform: translate3d(220%, 0, 0) skewX(-30deg); opacity: 0; }
 }
 
 @keyframes pkt-fx-silk-wave-b {
-    0% { transform: translateX(220%) skewX(28deg); opacity: 0; }
+    0% { transform: translate3d(220%, 0, 0) skewX(28deg); opacity: 0; }
     25% { opacity: 0.65; }
     75% { opacity: 0.65; }
-    100% { transform: translateX(-140%) skewX(28deg); opacity: 0; }
+    100% { transform: translate3d(-140%, 0, 0) skewX(28deg); opacity: 0; }
 }
 
 @keyframes pkt-fx-petal-float {
@@ -6012,7 +5851,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-badge--rose_titanium {
     padding: 2px;
-    animation: pkt-rose-halo 3.3s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(244, 114, 182, 0.6), 0 0 24px -3px rgba(251, 207, 232, 0.38);
 }
 
 .pkt-dev-badge--rose_titanium .pkt-dev-badge-ring {
@@ -6031,9 +5870,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-badge--rose_titanium .pkt-dev-badge-core {
-    background: linear-gradient(125deg, #9D174D 0%, #BE185D 28%, #DB2777 54%, #E11D48 76%, #B45309 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 5.4s ease-in-out infinite;
+    background: linear-gradient(125deg, #9D174D 0%, #BE185D 30%, #DB2777 56%, #E11D48 78%, #B45309 100%);
     color: #FFFFFF;
     text-shadow: 0 1px 6px rgba(131, 24, 67, 0.5);
     box-shadow: inset 0 1px 0 rgba(253, 242, 248, 0.45), inset 0 -1px 0 rgba(236, 72, 153, 0.38);
@@ -6142,7 +5979,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-avatar-ring--electric {
-    animation: pkt-dev-electric-glow 2.4s ease-in-out infinite;
+    box-shadow: 0 0 12px 0px rgba(56, 189, 248, 0.65), 0 0 22px -3px rgba(0, 84, 166, 0.55);
 }
 
 .pkt-dev-avatar-ring--electric::before {
@@ -6150,7 +5987,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 }
 
 .pkt-dev-avatar-ring--flame {
-    animation: pkt-dev-flame-glow 1.9s ease-in-out infinite;
+    box-shadow: 0 0 12px 0px rgba(249, 115, 22, 0.68), 0 0 22px -3px rgba(220, 38, 38, 0.48);
 }
 
 .pkt-dev-avatar-ring--flame::before {
@@ -6159,7 +5996,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--pkt_combo {
     padding: 3px;
-    animation: pkt-aurora-halo 3.2s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(244, 121, 32, 0.58), 0 0 24px -2px rgba(0, 84, 166, 0.52), 0 0 34px -4px rgba(56, 189, 248, 0.32);
 }
 
 .pkt-dev-avatar-ring--pkt_combo::before {
@@ -6180,7 +6017,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--obsidian_gold {
     padding: 3px;
-    animation: pkt-obsidian-halo 3.4s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(245, 158, 11, 0.62), 0 0 24px -3px rgba(217, 119, 6, 0.44);
 }
 
 .pkt-dev-avatar-ring--obsidian_gold::before {
@@ -6190,7 +6027,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--arctic_platinum {
     padding: 3px;
-    animation: pkt-arctic-halo 3.3s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(56, 189, 248, 0.62), 0 0 24px -3px rgba(2, 132, 199, 0.45);
 }
 
 .pkt-dev-avatar-ring--arctic_platinum::before {
@@ -6200,7 +6037,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--emerald_sovereign {
     padding: 3px;
-    animation: pkt-emerald-halo 3.2s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(16, 185, 129, 0.62), 0 0 24px -3px rgba(13, 148, 136, 0.45);
 }
 
 .pkt-dev-avatar-ring--emerald_sovereign::before {
@@ -6210,6 +6047,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--crimson_eclipse {
     padding: 3px;
+    box-shadow: -2.5px 0 0 rgba(0, 229, 255, 0.72), 2.5px 0 0 rgba(255, 23, 68, 0.85), 0 0 18px 0px rgba(225, 29, 72, 0.7), 0 0 30px -3px rgba(136, 19, 55, 0.45);
     animation: pkt-crimson-halo 2.6s steps(1, end) infinite;
 }
 
@@ -6220,7 +6058,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--amethyst_crown {
     padding: 3px;
-    animation: pkt-amethyst-halo 3.2s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(168, 85, 247, 0.62), 0 0 24px -3px rgba(79, 70, 229, 0.45);
 }
 
 .pkt-dev-avatar-ring--amethyst_crown::before {
@@ -6230,7 +6068,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-dev-avatar-ring--rose_titanium {
     padding: 3px;
-    animation: pkt-rose-halo 3.3s ease-in-out infinite;
+    box-shadow: 0 0 14px -1px rgba(244, 114, 182, 0.6), 0 0 24px -3px rgba(251, 207, 232, 0.38);
 }
 
 .pkt-dev-avatar-ring--rose_titanium::before {
@@ -6249,6 +6087,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     padding: 1.75px;
     border-radius: 9999px;
     isolation: isolate;
+    contain: layout style;
     vertical-align: middle;
     transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -6335,96 +6174,9 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     animation: pkt-dev-sheen-sweep 3.2s ease-in-out infinite;
 }
 
-@keyframes pkt-pill-electric-glow {
-    0%, 100% {
-        box-shadow: 0 0 6px -1px rgba(56, 189, 248, 0.45), 0 1px 3px rgba(0, 84, 166, 0.35);
-    }
-    50% {
-        box-shadow: 0 0 10px 0px rgba(56, 189, 248, 0.62), 0 1px 4px rgba(0, 84, 166, 0.45);
-    }
-}
-
-@keyframes pkt-pill-flame-glow {
-    0%, 100% {
-        box-shadow: 0 0 6px -1px rgba(244, 121, 32, 0.48), 0 1px 3px rgba(234, 88, 12, 0.35);
-    }
-    50% {
-        box-shadow: 0 0 10px 0px rgba(249, 115, 22, 0.65), 0 1px 4px rgba(253, 224, 71, 0.35);
-    }
-}
-
-@keyframes pkt-pill-aurora-halo {
-    0%, 100% {
-        box-shadow:
-            0 0 7px -1px rgba(244, 121, 32, 0.52),
-            0 0 11px -2px rgba(0, 84, 166, 0.48);
-    }
-    50% {
-        box-shadow:
-            0 0 8px -1px rgba(56, 189, 248, 0.55),
-            0 0 12px -2px rgba(244, 121, 32, 0.52);
-    }
-}
-
-@keyframes pkt-pill-obsidian-halo {
-    0%, 100% {
-        box-shadow:
-            0 0 7px -1px rgba(245, 158, 11, 0.48),
-            0 1px 4px rgba(0, 0, 0, 0.45);
-    }
-    50% {
-        box-shadow:
-            0 0 10px -1px rgba(253, 230, 138, 0.55),
-            0 1px 5px rgba(180, 83, 9, 0.42);
-    }
-}
-
-@keyframes pkt-pill-arctic-halo {
-    0%, 100% {
-        box-shadow:
-            0 0 7px -1px rgba(148, 163, 184, 0.48),
-            0 0 11px -2px rgba(56, 189, 248, 0.42);
-    }
-    50% {
-        box-shadow:
-            0 0 9px -1px rgba(224, 242, 254, 0.58),
-            0 0 12px -2px rgba(14, 165, 233, 0.48);
-    }
-}
-
-@keyframes pkt-pill-emerald-halo {
-    0%, 100% { box-shadow: 0 0 7px -1px rgba(16, 185, 129, 0.48), 0 0 11px -2px rgba(5, 150, 105, 0.38); }
-    50% { box-shadow: 0 0 9px -1px rgba(52, 211, 153, 0.58), 0 0 12px -2px rgba(16, 185, 129, 0.45); }
-}
-
-@keyframes pkt-pill-crimson-halo {
-    0%, 34%, 40%, 72%, 84%, 100% {
-        box-shadow: 0 0 9px -1px rgba(225, 29, 72, 0.65), 0 0 14px -2px rgba(255, 23, 68, 0.48);
-    }
-    36% {
-        box-shadow: -2.5px 0 0 rgba(0, 229, 255, 0.85), 2.5px 0 0 rgba(255, 23, 68, 0.92), 0 0 12px 0 rgba(255, 23, 68, 0.72);
-    }
-    75% {
-        box-shadow: -3.5px 0 0 rgba(0, 229, 255, 0.92), 3.5px 0 0 rgba(255, 23, 68, 0.95), 0 0 15px 1px rgba(255, 42, 85, 0.78);
-    }
-    79% {
-        box-shadow: 3px 0 0 rgba(253, 224, 71, 0.82), -3px 0 0 rgba(0, 229, 255, 0.85), 0 0 13px 0 rgba(225, 29, 72, 0.75);
-    }
-}
-
-@keyframes pkt-pill-amethyst-halo {
-    0%, 100% { box-shadow: 0 0 7px -1px rgba(168, 85, 247, 0.48), 0 0 11px -2px rgba(126, 34, 206, 0.4); }
-    50% { box-shadow: 0 0 9px -1px rgba(216, 180, 254, 0.58), 0 0 12px -2px rgba(147, 51, 234, 0.48); }
-}
-
-@keyframes pkt-pill-rose-halo {
-    0%, 100% { box-shadow: 0 0 7px -1px rgba(244, 114, 182, 0.48), 0 0 11px -2px rgba(190, 24, 93, 0.38); }
-    50% { box-shadow: 0 0 9px -1px rgba(251, 207, 232, 0.56), 0 0 12px -2px rgba(219, 39, 119, 0.46); }
-}
-
 /* Pill Style 1: Electric (PKT Blue + Cyan Lightning Arc) */
 .pkt-user-pill--electric {
-    animation: pkt-pill-electric-glow 2.4s ease-in-out infinite;
+    box-shadow: 0 0 8px -1px rgba(56, 189, 248, 0.52), 0 1px 4px rgba(0, 84, 166, 0.38);
 }
 
 .pkt-user-pill--electric .pkt-user-pill-border::before {
@@ -6469,7 +6221,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 /* Pill Style 2: Flame (PKT Orange + Glowing Fire & Rising Embers) */
 .pkt-user-pill--flame {
-    animation: pkt-pill-flame-glow 1.95s ease-in-out infinite;
+    box-shadow: 0 0 8px -1px rgba(249, 115, 22, 0.55), 0 1px 4px rgba(234, 88, 12, 0.38);
 }
 
 .pkt-user-pill--flame .pkt-user-pill-border::before {
@@ -6535,7 +6287,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 /* Pill Style 3: MYTHIC TIER — Solar Aurora Table Pill (Pure PKT Blue & Orange) */
 .pkt-user-pill--pkt_combo {
     padding: 2px;
-    animation: pkt-pill-aurora-halo 3.2s ease-in-out infinite;
+    box-shadow: 0 0 8px -1px rgba(244, 121, 32, 0.52), 0 0 12px -2px rgba(0, 84, 166, 0.48);
 }
 
 .pkt-user-pill--pkt_combo .pkt-aurora-stars i {
@@ -6576,8 +6328,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-user-pill--pkt_combo .pkt-user-pill-inner {
     background: linear-gradient(125deg, #00478F 0%, #0284C7 28%, #0054A6 52%, #EA580C 78%, #F47920 100%);
-    background-size: 260% 260%;
-    animation: pkt-aurora-flow 5.2s ease-in-out infinite;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
@@ -6593,7 +6343,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 /* Pill Style 4: MYTHIC TIER — Royal Obsidian Table Pill (Burnished Bronze & 24K Gold) */
 .pkt-user-pill--obsidian_gold {
     padding: 2px;
-    animation: pkt-pill-obsidian-halo 3.4s ease-in-out infinite;
+    box-shadow: 0 0 8px -1px rgba(245, 158, 11, 0.52), 0 1px 4px rgba(0, 0, 0, 0.45);
 }
 
 .pkt-user-pill--obsidian_gold .pkt-user-pill-border::before {
@@ -6603,8 +6353,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-user-pill--obsidian_gold .pkt-user-pill-inner {
     background: linear-gradient(125deg, #5C2B08 0%, #92400E 28%, #D97706 56%, #B45309 80%, #6B320B 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 5.6s ease-in-out infinite;
     box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.38);
 }
 
@@ -6626,7 +6374,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 /* Pill Style 5: MYTHIC TIER — Arctic Platinum Table Pill (Glacier Blue & Frosted Silver) */
 .pkt-user-pill--arctic_platinum {
     padding: 2px;
-    animation: pkt-pill-arctic-halo 3.3s ease-in-out infinite;
+    box-shadow: 0 0 8px -1px rgba(148, 163, 184, 0.52), 0 0 12px -2px rgba(56, 189, 248, 0.45);
 }
 
 .pkt-user-pill--arctic_platinum .pkt-user-pill-border::before {
@@ -6636,8 +6384,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-user-pill--arctic_platinum .pkt-user-pill-inner {
     background: linear-gradient(125deg, #0369A1 0%, #0284C7 28%, #38BDF8 54%, #475569 80%, #0284C7 100%);
-    background-size: 250% 250%;
-    animation: pkt-aurora-flow 5.4s ease-in-out infinite;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 
@@ -6653,9 +6399,9 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-user-pill--arctic_platinum .pkt-arctic-stars i { width: 3.5px; height: 3.5px; }
 
 /* Pill Style 6: MYTHIC TIER — Emerald Sovereign Table Pill (Jewel Emerald & Teal) */
-.pkt-user-pill--emerald_sovereign { padding: 2px; animation: pkt-pill-emerald-halo 3.2s ease-in-out infinite; }
+.pkt-user-pill--emerald_sovereign { padding: 2px; box-shadow: 0 0 8px -1px rgba(16, 185, 129, 0.52), 0 0 12px -2px rgba(5, 150, 105, 0.42); }
 .pkt-user-pill--emerald_sovereign .pkt-user-pill-border::before { background: conic-gradient(from 0deg, #047857 0deg, #10B981 62deg, #A7F3D0 116deg, #FFFFFF 138deg, #0D9488 196deg, #34D399 258deg, #ECFDF5 302deg, #047857 360deg); animation-duration: 2.4s; }
-.pkt-user-pill--emerald_sovereign .pkt-user-pill-inner { background: linear-gradient(125deg, #065F46 0%, #047857 28%, #0D9488 55%, #059669 80%, #065F46 100%); background-size: 250% 250%; animation: pkt-aurora-flow 5.0s ease-in-out infinite; box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.4); }
+.pkt-user-pill--emerald_sovereign .pkt-user-pill-inner { background: linear-gradient(125deg, #065F46 0%, #047857 28%, #0D9488 55%, #059669 80%, #065F46 100%); box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.4); }
 .pkt-user-pill--emerald_sovereign .pkt-user-pill-name { color: #FFFFFF; text-shadow: 0 1px 5px rgba(6, 78, 59, 0.55); }
 .pkt-user-pill--emerald_sovereign .pkt-user-pill-sub { color: #A7F3D0; }
 .pkt-user-pill--emerald_sovereign .pkt-emerald-stars i { width: 2.5px; height: 2.5px; }
@@ -6665,16 +6411,16 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-user-pill--emerald_sovereign .pkt-emerald-stars i:nth-child(4) { top: 82%; left: 90%; width: 2px; height: 2px; }
 
 /* Pill Style 7: MYTHIC TIER — Crimson Eclipse Table Pill (Grand Blood-Eclipse + Glitch) */
-.pkt-user-pill--crimson_eclipse { padding: 2px; animation: pkt-pill-crimson-halo 2.6s steps(1, end) infinite; }
+.pkt-user-pill--crimson_eclipse { padding: 2px; box-shadow: -2px 0 0 rgba(0, 229, 255, 0.65), 2px 0 0 rgba(255, 23, 68, 0.78), 0 0 10px -1px rgba(225, 29, 72, 0.6); }
 .pkt-user-pill--crimson_eclipse .pkt-user-pill-border::before { background: conic-gradient(from 0deg, #4C0519 0deg, #FF1744 48deg, #FDA4AF 94deg, #FFFFFF 114deg, #00E5FF 126deg, #E11D48 178deg, #991B1B 235deg, #FDE047 268deg, #FF2A55 305deg, #4C0519 360deg); animation-duration: 1.55s; }
-.pkt-user-pill--crimson_eclipse .pkt-user-pill-inner { background: linear-gradient(125deg, #4C0519 0%, #9F1239 24%, #DC2626 48%, #FF1744 68%, #BE123C 86%, #6B0825 100%); background-size: 270% 270%; animation: pkt-aurora-flow 3.6s ease-in-out infinite; box-shadow: inset 0 1px 0 rgba(255, 228, 230, 0.5); }
-.pkt-user-pill--crimson_eclipse .pkt-user-pill-name { color: #FFFFFF; text-shadow: 0 1px 6px rgba(76, 5, 25, 0.65); }
+.pkt-user-pill--crimson_eclipse .pkt-user-pill-inner { background: linear-gradient(125deg, #4C0519 0%, #9F1239 24%, #DC2626 48%, #FF1744 68%, #BE123C 86%, #6B0825 100%); box-shadow: inset 0 1px 0 rgba(255, 228, 230, 0.5); }
+.pkt-user-pill--crimson_eclipse .pkt-user-pill-name { color: #FFFFFF; text-shadow: -1px 0 rgba(0, 229, 255, 0.7), 1px 0 rgba(255, 23, 68, 0.8), 0 1px 6px rgba(76, 5, 25, 0.65); }
 .pkt-user-pill--crimson_eclipse .pkt-user-pill-sub { color: #FFE4E6; }
 
 /* Pill Style 8: MYTHIC TIER — Amethyst Crown Table Pill (Royal Indigo & Orchid Violet + Warp) */
-.pkt-user-pill--amethyst_crown { padding: 2px; animation: pkt-pill-amethyst-halo 3.2s ease-in-out infinite; }
+.pkt-user-pill--amethyst_crown { padding: 2px; box-shadow: 0 0 8px -1px rgba(168, 85, 247, 0.52), 0 0 12px -2px rgba(126, 34, 206, 0.44); }
 .pkt-user-pill--amethyst_crown .pkt-user-pill-border::before { background: conic-gradient(from 0deg, #4338CA 0deg, #7C3AED 60deg, #E9D5FF 115deg, #FFFFFF 138deg, #A855F7 196deg, #4F46E5 256deg, #C084FC 310deg, #4338CA 360deg); animation-duration: 2.3s; }
-.pkt-user-pill--amethyst_crown .pkt-user-pill-inner { background: linear-gradient(125deg, #3730A3 0%, #5B21B6 28%, #7C3AED 56%, #9333EA 82%, #4338CA 100%); background-size: 250% 250%; animation: pkt-aurora-flow 4.9s ease-in-out infinite; box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.38); }
+.pkt-user-pill--amethyst_crown .pkt-user-pill-inner { background: linear-gradient(125deg, #3730A3 0%, #5B21B6 28%, #7C3AED 56%, #9333EA 82%, #4338CA 100%); box-shadow: inset 0 1px 0 rgba(233, 213, 255, 0.38); }
 .pkt-user-pill--amethyst_crown .pkt-user-pill-name { color: #FFFFFF; text-shadow: 0 1px 5px rgba(49, 46, 129, 0.55); }
 .pkt-user-pill--amethyst_crown .pkt-user-pill-sub { color: #F3E8FF; }
 .pkt-user-pill--amethyst_crown .pkt-amethyst-stars i { width: 2.5px; height: 2.5px; }
@@ -6684,9 +6430,9 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 .pkt-user-pill--amethyst_crown .pkt-amethyst-stars i:nth-child(4) { top: 82%; left: 90%; width: 2px; height: 2px; }
 
 /* Pill Style 9: MYTHIC TIER — Rose Titanium Table Pill (Satin Rose Gold & Champagne + Silk & Petals) */
-.pkt-user-pill--rose_titanium { padding: 2px; animation: pkt-pill-rose-halo 3.3s ease-in-out infinite; }
+.pkt-user-pill--rose_titanium { padding: 2px; box-shadow: 0 0 8px -1px rgba(244, 114, 182, 0.52), 0 0 12px -2px rgba(190, 24, 93, 0.42); }
 .pkt-user-pill--rose_titanium .pkt-user-pill-border::before { background: conic-gradient(from 0deg, #9D174D 0deg, #EC4899 58deg, #FBCFE8 112deg, #FFF7ED 138deg, #FDBA74 192deg, #BE185D 252deg, #F472B6 308deg, #9D174D 360deg); animation-duration: 2.45s; }
-.pkt-user-pill--rose_titanium .pkt-user-pill-inner { background: linear-gradient(125deg, #9D174D 0%, #BE185D 28%, #DB2777 54%, #E11D48 76%, #B45309 100%); background-size: 250% 250%; animation: pkt-aurora-flow 5.4s ease-in-out infinite; box-shadow: inset 0 1px 0 rgba(253, 242, 248, 0.38); }
+.pkt-user-pill--rose_titanium .pkt-user-pill-inner { background: linear-gradient(125deg, #9D174D 0%, #BE185D 28%, #DB2777 54%, #E11D48 76%, #B45309 100%); box-shadow: inset 0 1px 0 rgba(253, 242, 248, 0.38); }
 .pkt-user-pill--rose_titanium .pkt-user-pill-name { color: #FFFFFF; text-shadow: 0 1px 5px rgba(131, 24, 67, 0.55); }
 .pkt-user-pill--rose_titanium .pkt-user-pill-sub { color: #FCE7F3; }
 .pkt-user-pill--rose_titanium .pkt-rose-stars i { width: 4px; height: 4px; }
@@ -6783,8 +6529,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 68%;
     height: 10px;
     border-radius: 9999px;
-    background: radial-gradient(ellipse at 50% 90%, rgba(56, 189, 248, 0.88) 0%, rgba(0, 84, 166, 0.45) 48%, transparent 78%);
-    filter: blur(2px);
+    background: radial-gradient(ellipse at 50% 90%, rgba(56, 189, 248, 0.82) 0%, rgba(0, 84, 166, 0.38) 48%, transparent 78%);
     animation: pkt-mythic-solar-corona-top 2.6s ease-in-out infinite;
 }
 
@@ -6794,8 +6539,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 66%;
     height: 10px;
     border-radius: 9999px;
-    background: radial-gradient(ellipse at 50% 10%, rgba(253, 186, 116, 0.92) 0%, rgba(244, 121, 32, 0.5) 48%, transparent 78%);
-    filter: blur(2px);
+    background: radial-gradient(ellipse at 50% 10%, rgba(253, 186, 116, 0.86) 0%, rgba(244, 121, 32, 0.44) 48%, transparent 78%);
     animation: pkt-mythic-solar-corona-bottom 2.9s ease-in-out infinite;
 }
 
@@ -6809,7 +6553,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     top: -3px;
     left: 12%;
     background: linear-gradient(135deg, #FFFFFF 0%, #7DD3FC 60%, #0284C7 100%);
-    filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.95));
     animation: pkt-mythic-solar-star-up 2.4s ease-out infinite;
 }
 
@@ -6819,7 +6562,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 10px;
     height: 10px;
     background: linear-gradient(135deg, #FFFFFF 0%, #FDBA74 55%, #F47920 100%);
-    filter: drop-shadow(0 0 4px rgba(244, 121, 32, 0.95));
     animation: pkt-mythic-solar-star-up 2.7s ease-out infinite 0.9s;
 }
 
@@ -6829,7 +6571,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 8px;
     height: 8px;
     background: linear-gradient(135deg, #FFFFFF 0%, #FDE047 55%, #F47920 100%);
-    filter: drop-shadow(0 0 4px rgba(253, 186, 116, 0.95));
     animation: pkt-mythic-solar-star-down 2.5s ease-out infinite 0.45s;
 }
 
@@ -6839,7 +6580,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 8px;
     height: 8px;
     background: linear-gradient(135deg, #FFFFFF 0%, #BAE6FD 55%, #0054A6 100%);
-    filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.95));
     animation: pkt-mythic-solar-star-down 2.8s ease-out infinite 1.45s;
 }
 
@@ -6920,7 +6660,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     height: 10px;
     clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
     background: linear-gradient(180deg, #FFFFFF 0%, #A7F3D0 38%, #10B981 100%);
-    filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.95));
 }
 
 .pkt-mythic-aura--emerald_sovereign i:nth-child(3) {
@@ -7135,7 +6874,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border: 2px solid transparent;
     border-left-color: #00E5FF;
     border-top-color: rgba(0, 229, 255, 0.85);
-    filter: drop-shadow(-4px 0 7px rgba(0, 229, 255, 0.95));
+    box-shadow: -3px 0 8px rgba(0, 229, 255, 0.72);
     animation: pkt-mythic-eclipse-tear-left 2.6s steps(1, end) infinite;
 }
 
@@ -7145,7 +6884,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border: 2px solid transparent;
     border-right-color: #FF1744;
     border-bottom-color: rgba(255, 42, 85, 0.9);
-    filter: drop-shadow(4px 0 8px rgba(255, 23, 68, 0.98));
+    box-shadow: 3px 0 8px rgba(255, 23, 68, 0.78);
     animation: pkt-mythic-eclipse-tear-right 2.6s steps(1, end) infinite;
 }
 
@@ -7254,6 +6993,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border-radius: 9999px;
     overflow: visible !important;
     isolation: isolate;
+    contain: layout style;
 }
 
 .pkt-avatar-photo-wrap {
@@ -7336,7 +7076,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border: 2px solid transparent;
     border-top-color: rgba(56, 189, 248, 0.92);
     border-left-color: rgba(0, 84, 166, 0.58);
-    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.88));
     animation: pkt-avatar-aurora-orbit 3.4s linear infinite;
 }
 
@@ -7346,7 +7085,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border: 2px solid transparent;
     border-bottom-color: rgba(253, 186, 116, 0.95);
     border-right-color: rgba(244, 121, 32, 0.68);
-    filter: drop-shadow(0 0 6px rgba(244, 121, 32, 0.9));
     animation: pkt-avatar-aurora-orbit 3.4s linear infinite reverse;
 }
 
@@ -7360,7 +7098,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     top: -6px;
     left: 6%;
     background: linear-gradient(135deg, #FFFFFF 0%, #7DD3FC 60%, #0054A6 100%);
-    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.95));
     animation: pkt-mythic-solar-star-up 2.5s ease-out infinite;
 }
 
@@ -7370,7 +7107,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 11px;
     height: 11px;
     background: linear-gradient(135deg, #FFFFFF 0%, #FDBA74 55%, #F47920 100%);
-    filter: drop-shadow(0 0 5px rgba(244, 121, 32, 0.95));
     animation: pkt-mythic-solar-star-up 2.8s ease-out infinite 0.8s;
 }
 
@@ -7380,7 +7116,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 9px;
     height: 9px;
     background: linear-gradient(135deg, #FFFFFF 0%, #FDE047 55%, #F47920 100%);
-    filter: drop-shadow(0 0 5px rgba(253, 186, 116, 0.95));
     animation: pkt-mythic-solar-star-down 2.6s ease-out infinite 0.4s;
 }
 
@@ -7390,7 +7125,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     width: 9px;
     height: 9px;
     background: linear-gradient(135deg, #FFFFFF 0%, #BAE6FD 55%, #0284C7 100%);
-    filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.95));
     animation: pkt-mythic-solar-star-down 2.9s ease-out infinite 1.3s;
 }
 
@@ -7455,7 +7189,6 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     height: 11px;
     clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
     background: linear-gradient(180deg, #FFFFFF 0%, #A7F3D0 38%, #10B981 100%);
-    filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.95));
 }
 
 .pkt-avatar-mythic-fx--emerald_sovereign i:nth-child(3) {
@@ -7486,35 +7219,28 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     animation: pkt-mythic-crystal-levitate-b 2.7s ease-in-out infinite 1.05s;
 }
 
-/* --- C. CRIMSON ECLIPSE PROFILE PHOTO FX (EXTRA GLITCHY & GRAND) --- */
+/* --- C. CRIMSON ECLIPSE PROFILE PHOTO FX (GPU-COMPOSITED GLITCH & GRAND) --- */
 @keyframes pkt-avatar-crimson-img-glitch {
     0%, 31%, 39%, 69%, 85%, 100% {
         transform: translate3d(0, 0, 0) scale(1);
-        filter: none;
     }
     33% {
         transform: translate3d(-2px, 0, 0) scale(1.03);
-        filter: contrast(1.28) saturate(1.45) drop-shadow(-2.5px 0 0 rgba(0, 229, 255, 0.85)) drop-shadow(2.5px 0 0 rgba(255, 23, 68, 0.9));
     }
     36% {
         transform: translate3d(2px, 0, 0) scale(1.02);
-        filter: contrast(1.22) saturate(1.35) hue-rotate(-10deg);
     }
     71% {
         transform: translate3d(-3px, -1px, 0) scale(1.05) skewX(-5deg);
-        filter: contrast(1.4) saturate(1.65) drop-shadow(-3.5px 0 0 rgba(0, 229, 255, 0.95)) drop-shadow(3.5px 0 0 rgba(255, 23, 68, 0.98));
     }
     74% {
         transform: translate3d(3px, 1px, 0) scale(1.04) skewX(4deg);
-        filter: contrast(1.35) saturate(1.5) hue-rotate(-16deg) drop-shadow(3px 0 0 rgba(0, 229, 255, 0.9)) drop-shadow(-3px 0 0 rgba(253, 224, 71, 0.85));
     }
     78% {
         transform: translate3d(-2px, 1px, 0) scale(1.03) skewX(-3deg);
-        filter: brightness(1.2) contrast(1.3) drop-shadow(-2px 0 0 #FFFFFF) drop-shadow(2.5px 0 0 rgba(255, 23, 68, 0.95));
     }
     82% {
         transform: translate3d(1.5px, 0, 0) scale(1.01);
-        filter: contrast(1.18) saturate(1.3);
     }
 }
 
@@ -7567,7 +7293,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border: 2.5px solid transparent;
     border-left-color: #00E5FF;
     border-top-color: rgba(0, 229, 255, 0.88);
-    filter: drop-shadow(-4px 0 7px rgba(0, 229, 255, 0.95));
+    box-shadow: -3px 0 8px rgba(0, 229, 255, 0.72);
     animation: pkt-mythic-eclipse-tear-left 2.6s steps(1, end) infinite;
 }
 
@@ -7577,7 +7303,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     border: 2.5px solid transparent;
     border-right-color: #FF1744;
     border-bottom-color: rgba(255, 42, 85, 0.92);
-    filter: drop-shadow(4px 0 8px rgba(255, 23, 68, 0.98));
+    box-shadow: 3px 0 8px rgba(255, 23, 68, 0.78);
     animation: pkt-mythic-eclipse-tear-right 2.6s steps(1, end) infinite;
 }
 
@@ -9259,6 +8985,62 @@ html.pkt-curtain-lock body {
     color: #F47920;
     border: 1px solid rgba(244, 121, 32, 0.22);
     margin-bottom: 0.15rem;
+}
+
+/* =========================================================
+   H8. PROFILE PERFORMANCE: VIEWPORT PAUSE, DEFERRED PAINT & PROGRESSIVE COVERS
+   ========================================================= */
+.pkt-defer-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 340px;
+}
+
+.pkt-cover-animated-layer {
+    will-change: opacity;
+}
+
+.pkt-cover-animated-layer.pkt-cover-loaded {
+    opacity: 1 !important;
+}
+
+.pkt-fx-paused,
+.pkt-fx-paused *,
+.pkt-fx-paused *::before,
+.pkt-fx-paused *::after,
+html.pkt-page-hidden .pkt-dev-badge,
+html.pkt-page-hidden .pkt-dev-badge *,
+html.pkt-page-hidden .pkt-dev-badge *::before,
+html.pkt-page-hidden .pkt-dev-badge *::after,
+html.pkt-page-hidden .pkt-mythic-avatar,
+html.pkt-page-hidden .pkt-mythic-avatar *,
+html.pkt-page-hidden .pkt-mythic-avatar *::before,
+html.pkt-page-hidden .pkt-mythic-avatar *::after,
+html.pkt-page-hidden .pkt-dev-avatar-ring,
+html.pkt-page-hidden .pkt-dev-avatar-ring::before,
+html.pkt-page-hidden .pkt-user-pill,
+html.pkt-page-hidden .pkt-user-pill *,
+html.pkt-page-hidden .pkt-user-pill *::before,
+html.pkt-page-hidden .pkt-user-pill *::after {
+    animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pkt-dev-badge,
+    .pkt-dev-badge *,
+    .pkt-dev-badge *::before,
+    .pkt-dev-badge *::after,
+    .pkt-mythic-avatar,
+    .pkt-mythic-avatar *,
+    .pkt-mythic-avatar *::before,
+    .pkt-mythic-avatar *::after,
+    .pkt-dev-avatar-ring,
+    .pkt-dev-avatar-ring::before,
+    .pkt-user-pill,
+    .pkt-user-pill *,
+    .pkt-user-pill *::before,
+    .pkt-user-pill *::after {
+        animation: none !important;
+    }
 }
 
 
