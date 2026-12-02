@@ -113,7 +113,7 @@
                             x-on:click="openAvatarPreview()"
                             aria-label="Lihat pratinjau foto profil {{ $member->name }}"
                             title="Klik untuk memperbesar foto profil"
-                            class="group/avatar relative block rounded-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F47920] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#151B24] transition-transform duration-200 hover:scale-[1.03] active:scale-95"
+                            class="group/avatar relative block rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F47920] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#151B24] transition-transform duration-200 hover:scale-[1.03] active:scale-95"
                         >
                             {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
                                 avatarUrl: $avatarUrl,
