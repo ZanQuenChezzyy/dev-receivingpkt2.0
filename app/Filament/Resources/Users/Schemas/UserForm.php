@@ -334,9 +334,7 @@ class UserForm
                                             return 'Sebagai Developer, Anda dapat langsung memilih tema Classic Clean, 6 badge Eksklusif, atau 3 badge Tier Tertinggi untuk pengguna ini. Perubahan langsung terlihat pada pratinjau di atas.';
                                         }
 
-                                        $unit = $record ? app(BadgeMilestoneService::class)->resolveMissionProfile($record)['unit_label'] : 'Penerimaan DO';
-
-                                        return "Pilih tema Classic Clean atau badge yang sudah terbuka melalui misi 1.000 / kelipatan 5.000 {$unit} dan 50.000 {$unit}.";
+                                        return 'Pilih tema Classic Clean atau badge yang sudah dibuka menggunakan '.BadgeMilestoneService::COIN_NAME.' (1.000 Coin untuk Badge Eksklusif, 30.000 Coin untuk Badge Tier Tertinggi).';
                                     })
                                     ->default(fn (?User $record): string => $record?->resolvedDeveloperBadgeStyle() ?? User::DEVELOPER_BADGE_NONE)
                                     ->live()

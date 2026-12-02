@@ -49,18 +49,30 @@ class EditProfile extends BaseEditProfile
     public function claimBadgeGiftAction(): Action
     {
         return Action::make('claimBadgeGift')
-            ->label('Ambil Hadiah')
+            ->label('Tukar '.BadgeMilestoneService::COIN_NAME)
             ->requiresConfirmation()
-            ->modalIcon('heroicon-o-gift')
+            ->modalIcon('heroicon-o-sparkles')
             ->modalIconColor('warning')
-            ->modalHeading('Ambil Hadiah Badge?')
+            ->modalHeading('Tukar '.BadgeMilestoneService::COIN_NAME.' untuk Badge?')
             ->modalDescription(function (array $arguments): string {
                 $style = (string) ($arguments['badgeStyle'] ?? '');
                 $badgeName = User::exclusiveAnimatedBadgeOptions()[$style] ?? 'badge pilihan Anda';
+                $cost = BadgeMilestoneService::badgeCost($style);
+                $costFormatted = number_format($cost, 0, ',', '.');
+                $coinName = BadgeMilestoneService::COIN_NAME;
 
-                return "Apakah Anda yakin ingin mengambil hadiah badge \"{$badgeName}\"? Badge akan langsung terbuka dan aktif pada profil Anda, serta slot hadiah yang dipakai tidak dapat dibatalkan.";
+                /** @var ?User $user */
+                $user = filament()->auth()->user();
+                $remainingNote = '';
+                if ($user && $cost > 0) {
+                    $balance = (int) app(BadgeMilestoneService::class)->getCoinSummary($user)['coin_balance'];
+                    $after = max(0, $balance - $cost);
+                    $remainingNote = ' Sisa saldo Anda setelah penukaran: '.number_format($after, 0, ',', '.')." {$coinName}.";
+                }
+
+                return "Apakah Anda yakin ingin menukar {$costFormatted} {$coinName} untuk membuka badge \"{$badgeName}\"? Badge akan langsung terbuka dan aktif pada profil Anda.{$remainingNote}";
             })
-            ->modalSubmitActionLabel('Ya, Ambil Hadiah')
+            ->modalSubmitActionLabel('Ya, Tukar Coin')
             ->modalCancelActionLabel('Batal')
             ->color('warning')
             ->action(function (array $arguments): void {
@@ -79,12 +91,13 @@ class EditProfile extends BaseEditProfile
             return;
         }
 
+        $cost = BadgeMilestoneService::badgeCost($badgeStyle);
         $claimed = app(BadgeMilestoneService::class)->claimGiftBadge($user, $badgeStyle);
 
         if (! $claimed) {
             Notification::make()
-                ->title('Hadiah belum dapat diklaim')
-                ->body('Selesaikan target misi sesuai role Anda terlebih dahulu atau hadiah tersebut sudah pernah diklaim.')
+                ->title('Penukaran belum dapat diproses')
+                ->body('Saldo '.BadgeMilestoneService::COIN_NAME.' Anda belum mencukupi untuk menukar badge ini atau badge tersebut sudah terbuka.')
                 ->warning()
                 ->send();
 
@@ -93,13 +106,14 @@ class EditProfile extends BaseEditProfile
 
         $this->data['developer_badge_style'] = $badgeStyle;
         $badgeName = User::exclusiveAnimatedBadgeOptions()[$badgeStyle] ?? $badgeStyle;
+        $costFormatted = number_format($cost, 0, ',', '.');
 
         UserBadgeRenderer::flushCache();
         $this->dispatch('pkt-profile-badge-updated', payload: UserProfileFormSupport::topbarSyncPayload($user));
 
         Notification::make()
-            ->title('Hadiah Badge Berhasil Diambil')
-            ->body("Badge eksklusif {$badgeName} kini terbuka dan langsung aktif pada profil Anda.")
+            ->title('Penukaran Badge Berhasil')
+            ->body("Badge {$badgeName} berhasil dibuka menggunakan {$costFormatted} ".BadgeMilestoneService::COIN_NAME.' dan langsung aktif pada profil Anda.')
             ->success()
             ->send();
     }
@@ -345,7 +359,7 @@ class EditProfile extends BaseEditProfile
 
                                 $progress = app(BadgeMilestoneService::class)->getProgress($user);
 
-                                return $progress['has_any_pending_gift'] ? 'Hadiah' : null;
+                                return $progress['has_any_pending_gift'] ? 'Tukar Coin' : null;
                             })
                             ->badgeColor('warning')
                             ->schema([
@@ -368,12 +382,10 @@ class EditProfile extends BaseEditProfile
                                         /** @var ?User $user */
                                         $user = filament()->auth()->user();
                                         if ($user?->hasFullExclusiveBadgeAccess()) {
-                                            return 'Anda memiliki hak eksklusif penuh untuk seluruh tema Classic Clean, 6 badge Eksklusif, dan 3 badge Tier Tertinggi. Perubahan langsung terlihat pada pratinjau di atas.';
+                                            return 'Anda memiliki hak eksklusif penuh untuk seluruh tema Classic Clean, 6 badge Eksklusif, dan 3 badge Tier Tertinggi tanpa memotong saldo '.BadgeMilestoneService::COIN_NAME.'. Perubahan langsung terlihat pada pratinjau di atas.';
                                         }
 
-                                        $unit = $user ? app(BadgeMilestoneService::class)->resolveMissionProfile($user)['unit_label'] : 'Penerimaan DO';
-
-                                        return "Pilih tema warna Classic Clean kapan saja. Badge Eksklusif pertama terbuka di misi 1.000 {$unit}, lalu 1 badge lagi setiap kelipatan 5.000 {$unit} (hingga 25.000), sedangkan 3 badge Tier Tertinggi terbuka di misi 50.000 {$unit} atau melalui hak eksklusif Developer.";
+                                        return 'Pilih tema warna Classic Clean kapan saja. Setiap 1 aktivitas menghasilkan '.BadgeMilestoneService::COINS_PER_ACTIVITY.' '.BadgeMilestoneService::COIN_NAME.'. Tukarkan 1.000 '.BadgeMilestoneService::COIN_NAME.' untuk setiap Badge Eksklusif atau 30.000 '.BadgeMilestoneService::COIN_NAME.' untuk setiap Badge Tier Tertinggi.';
                                     })
                                     ->default(function (): string {
                                         /** @var ?User $user */

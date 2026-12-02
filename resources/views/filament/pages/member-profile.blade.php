@@ -23,25 +23,27 @@
         $totalExclusiveCount = count($exclusiveBadgeOptions);
         $badgeTabUrl = (filament()->getProfileUrl() ?? \App\Filament\Pages\EditProfile::getUrl()).'?tab=gaya-badge';
 
-        // Target hadiah berikutnya untuk progress bar ringkas di Etalase Badge
-        $nextRewardTarget = null;
-        $nextRewardLabel = null;
+        // Target Mokondo Coin berikutnya untuk progress bar ringkas di Etalase Badge
+        $coinName = (string) ($badgeProgress['coin_name'] ?? \App\Services\BadgeMilestoneService::COIN_NAME);
+        $coinBalance = (int) ($badgeProgress['coin_balance'] ?? 0);
+        $earnedCoins = (int) ($badgeProgress['earned_coins'] ?? 0);
+        $coinsPerActivity = (int) ($badgeProgress['coins_per_activity'] ?? \App\Services\BadgeMilestoneService::COINS_PER_ACTIVITY);
+
+        $nextCoinTarget = null;
+        $nextCoinLabel = null;
         if (! $badgeProgress['has_full_access']) {
-            $countNow = (int) $badgeProgress['mission_count'];
-            $allTargets = [
-                ...\App\Services\BadgeMilestoneService::MILESTONE_TIER_1 ? [1000, 5000, 10000, 15000, 20000, 25000, 50000] : [],
-            ];
-            foreach ($allTargets as $t) {
-                if ($countNow < $t) {
-                    $nextRewardTarget = $t;
-                    $nextRewardLabel = $t === 50000 ? '3 Badge Tier Tertinggi' : '1 Slot Badge Eksklusif';
-                    break;
-                }
+            if ((int) ($badgeProgress['unclaimed_standard_count'] ?? 0) > 0) {
+                $nextCoinTarget = \App\Services\BadgeMilestoneService::EXCLUSIVE_BADGE_COST;
+                $nextCoinLabel = 'Badge Eksklusif';
+            } elseif ((int) ($badgeProgress['unclaimed_mythic_count'] ?? 0) > 0) {
+                $nextCoinTarget = \App\Services\BadgeMilestoneService::MYTHIC_BADGE_COST;
+                $nextCoinLabel = 'Badge Tier Tertinggi';
             }
         }
-        $nextRemaining = $nextRewardTarget !== null ? max(0, $nextRewardTarget - (int) $badgeProgress['mission_count']) : 0;
-        $nextPercent = $nextRewardTarget !== null && $nextRewardTarget > 0
-            ? min(100.0, round(((int) $badgeProgress['mission_count'] / $nextRewardTarget) * 100, 1))
+        $nextCoinRemaining = $nextCoinTarget !== null ? max(0, $nextCoinTarget - $coinBalance) : 0;
+        $nextActivitiesRemaining = $nextCoinRemaining > 0 ? (int) ceil($nextCoinRemaining / max(1, $coinsPerActivity)) : 0;
+        $nextCoinPercent = $nextCoinTarget !== null && $nextCoinTarget > 0
+            ? min(100.0, round(($coinBalance / $nextCoinTarget) * 100, 1))
             : 100.0;
     @endphp
 
@@ -54,14 +56,24 @@
 
                 {{-- Top Floating Action Bar --}}
                 <div class="absolute top-3.5 left-4 right-4 flex items-center justify-between gap-2">
-                    <button
-                        type="button"
-                        x-on:click="document.referrer ? window.history.back() : Livewire.navigate('{{ filament()->getHomeUrl() }}')"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-black/55 text-white backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
-                    >
-                        <x-heroicon-m-arrow-left class="w-3.5 h-3.5" />
-                        Kembali
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            x-on:click="document.referrer ? window.history.back() : Livewire.navigate('{{ \App\Filament\Pages\MemberDirectory::getUrl() }}')"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-black/55 text-white backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
+                        >
+                            <x-heroicon-m-arrow-left class="w-3.5 h-3.5" />
+                            Kembali
+                        </button>
+                        <a
+                            href="{{ \App\Filament\Pages\MemberDirectory::getUrl() }}"
+                            wire:navigate
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-black/55 text-white backdrop-blur-md border border-white/15 transition-colors"
+                        >
+                            <x-heroicon-m-user-group class="w-3.5 h-3.5" />
+                            Daftar Anggota
+                        </a>
+                    </div>
 
                     @if ($isOwnProfile)
                         <a
@@ -237,15 +249,22 @@
                             </span>
                             <div class="leading-tight">
                                 <h2 class="text-sm font-extrabold text-[#10141A] dark:text-white">
-                                    {{ $isOwnProfile ? 'Etalase Koleksi Badge & Misi' : 'Etalase Koleksi Badge' }}
+                                    {{ $isOwnProfile ? 'Etalase Koleksi Badge & '.$coinName : 'Etalase Koleksi Badge' }}
                                 </h2>
                                 <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                                    {{ $isOwnProfile ? 'Koleksi badge eksklusif dan progres menuju hadiah berikutnya' : 'Koleksi badge eksklusif milik '.$member->name }}
+                                    {{ $isOwnProfile ? 'Koleksi badge eksklusif dan saldo '.$coinName.' dari aktivitas Anda' : 'Koleksi badge eksklusif milik '.$member->name }}
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span
+                                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 tabular-nums"
+                                title="1 Aktivitas = {{ $coinsPerActivity }} {{ $coinName }}"
+                            >
+                                <svg class="w-3 h-3 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.31-8.86c-1.77-.45-2.34-.94-2.34-1.67 0-.84.79-1.43 2.1-1.43 1.38 0 1.9.66 1.94 1.64h1.71c-.05-1.34-.87-2.57-2.49-2.97V5H10.9v1.69c-1.51.32-2.72 1.3-2.72 2.81 0 1.79 1.49 2.69 3.66 3.21 1.95.46 2.34 1.15 2.34 1.87 0 .53-.39 1.39-2.1 1.39-1.6 0-2.23-.72-2.32-1.64H8.04c.1 1.7 1.36 2.66 2.86 2.97V19h2.34v-1.67c1.52-.29 2.72-1.16 2.73-2.77-.01-2.2-1.9-2.96-3.66-3.42z" /></svg>
+                                {{ number_format($badgeProgress['has_full_access'] ? $earnedCoins : $coinBalance, 0, ',', '.') }} {{ $coinName }}
+                            </span>
                             <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-slate-200 tabular-nums">
                                 {{ count($unlockedBadges) }}/{{ $totalExclusiveCount }} Terbuka
                             </span>
@@ -255,8 +274,8 @@
                                     wire:navigate
                                     class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F47920] hover:bg-[#e06512] text-white transition-colors"
                                 >
-                                    <x-heroicon-m-gift class="w-3 h-3" />
-                                    Ambil Hadiah
+                                    <x-heroicon-m-sparkles class="w-3 h-3" />
+                                    Tukar Coin
                                 </a>
                             @endif
                         </div>
@@ -288,15 +307,15 @@
                             @if (! $isOwnProfile)
                                 {{ $member->name }} belum membuka badge Eksklusif.
                             @elseif ($badgeProgress['has_any_pending_gift'])
-                                Belum ada badge Eksklusif yang dibuka. Target <strong>1.000 Aktivitas</strong> sudah tercapai; klik <strong>Ambil Hadiah</strong> untuk membuka badge Eksklusif pertama.
+                                Belum ada badge Eksklusif yang dibuka. Saldo <strong>{{ number_format($coinBalance, 0, ',', '.') }} {{ $coinName }}</strong> Anda sudah mencukupi; klik <strong>Tukar Coin</strong> untuk membuka badge Eksklusif pertama.
                             @else
-                                Belum ada badge Eksklusif yang dibuka. Kumpulkan <strong>1.000 Aktivitas</strong> untuk membuka hadiah badge Eksklusif pertama.
+                                Belum ada badge Eksklusif yang dibuka. Kumpulkan <strong>1.000 {{ $coinName }}</strong> (40 aktivitas) untuk menukar badge Eksklusif pertama, atau <strong>30.000 {{ $coinName }}</strong> untuk badge Tier Tertinggi.
                             @endif
                         </div>
                     @endif
                 </div>
 
-                {{-- Compact Progress Bar to Next Reward (Own Profile) or Neutral Summary (Other Profile) --}}
+                {{-- Compact Mokondo Coin Progress (Own Profile) or Neutral Summary (Other Profile) --}}
                 <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.07] space-y-2">
                     @if ($badgeProgress['has_full_access'])
                         <div class="flex items-center justify-between gap-2 text-xs">
@@ -308,37 +327,43 @@
                     @elseif (! $isOwnProfile)
                         <div class="flex items-center justify-between gap-2 text-xs">
                             <span class="text-slate-500 dark:text-slate-400">
-                                @if ($nextRewardTarget === null)
-                                    <span class="font-semibold text-emerald-700 dark:text-emerald-300">{{ $member->name }} telah mencapai seluruh target misi (50.000 Aktivitas).</span>
+                                @if ($nextCoinTarget === null)
+                                    <span class="font-semibold text-emerald-700 dark:text-emerald-300">{{ $member->name }} telah membuka seluruh koleksi badge Eksklusif &amp; Tier Tertinggi.</span>
                                 @else
                                     Total aktivitas tercatat milik <strong class="font-semibold text-slate-700 dark:text-slate-200">{{ $member->name }}</strong>
                                 @endif
                             </span>
                             <span class="font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">{{ number_format($badgeProgress['mission_count'], 0, ',', '.') }} Aktivitas</span>
                         </div>
-                    @elseif ($nextRewardTarget !== null)
+                    @elseif ($nextCoinTarget !== null)
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span class="font-semibold text-[#10141A] dark:text-slate-200">
-                                Menuju {{ number_format($nextRewardTarget, 0, ',', '.') }} Aktivitas
-                                <span class="text-slate-500 dark:text-slate-400 font-normal">({{ $nextRewardLabel }})</span>
+                                Menuju {{ number_format($nextCoinTarget, 0, ',', '.') }} {{ $coinName }}
+                                <span class="text-slate-500 dark:text-slate-400 font-normal">({{ $nextCoinLabel }})</span>
                             </span>
-                            <span class="font-bold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">
-                                Kurang {{ number_format($nextRemaining, 0, ',', '.') }} aktivitas
-                            </span>
+                            @if ($nextCoinRemaining > 0)
+                                <span class="font-bold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">
+                                    Kurang {{ number_format($nextCoinRemaining, 0, ',', '.') }} Coin ({{ number_format($nextActivitiesRemaining, 0, ',', '.') }} aktivitas)
+                                </span>
+                            @else
+                                <span class="font-bold text-[#F47920] dark:text-orange-300">
+                                    Saldo cukup untuk menukar!
+                                </span>
+                            @endif
                         </div>
                         <div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-white/[0.08] overflow-hidden">
                             <div
                                 class="h-full rounded-full bg-gradient-to-r from-[#0054A6] via-[#0B67C2] to-[#F47920] transition-all duration-500"
-                                style="width: {{ $nextPercent }}%"
+                                style="width: {{ $nextCoinPercent }}%"
                             ></div>
                         </div>
                         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                            <span>{{ number_format($badgeProgress['mission_count'], 0, ',', '.') }} / {{ number_format($nextRewardTarget, 0, ',', '.') }} Aktivitas</span>
-                            <span>{{ number_format($nextPercent, 1, ',', '.') }}%</span>
+                            <span>{{ number_format($coinBalance, 0, ',', '.') }} / {{ number_format($nextCoinTarget, 0, ',', '.') }} {{ $coinName }} &bull; 1 Aktivitas = {{ $coinsPerActivity }} Coin</span>
+                            <span>{{ number_format($nextCoinPercent, 1, ',', '.') }}%</span>
                         </div>
                     @else
                         <div class="flex items-center justify-between text-xs">
-                            <span class="font-semibold text-emerald-700 dark:text-emerald-300">Seluruh target misi (50.000 Aktivitas) telah tercapai.</span>
+                            <span class="font-semibold text-emerald-700 dark:text-emerald-300">Seluruh koleksi Badge Eksklusif dan Tier Tertinggi telah terbuka.</span>
                             <span class="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">100%</span>
                         </div>
                     @endif

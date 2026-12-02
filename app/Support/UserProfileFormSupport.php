@@ -130,20 +130,32 @@ class UserProfileFormSupport
     ): HtmlString {
         $progress = app(BadgeMilestoneService::class)->getProgress($user);
         $hasFullAccess = $hasFullAccessOverride ?? $progress['has_full_access'];
+        $coinName = (string) ($progress['coin_name'] ?? BadgeMilestoneService::COIN_NAME);
+        $coinBalance = (int) ($progress['coin_balance'] ?? 0);
+        $earnedCoins = (int) ($progress['earned_coins'] ?? 0);
+        $spentCoins = (int) ($progress['spent_coins'] ?? 0);
+        $coinsPerActivity = (int) ($progress['coins_per_activity'] ?? BadgeMilestoneService::COINS_PER_ACTIVITY);
+
+        $coinIcon = '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+            .'<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.31-8.86c-1.77-.45-2.34-.94-2.34-1.67 0-.84.79-1.43 2.1-1.43 1.38 0 1.9.66 1.94 1.64h1.71c-.05-1.34-.87-2.57-2.49-2.97V5H10.9v1.69c-1.51.32-2.72 1.3-2.72 2.81 0 1.79 1.49 2.69 3.66 3.21 1.95.46 2.34 1.15 2.34 1.87 0 .53-.39 1.39-2.1 1.39-1.6 0-2.23-.72-2.32-1.64H8.04c.1 1.7 1.36 2.66 2.86 2.97V19h2.34v-1.67c1.52-.29 2.72-1.16 2.73-2.77-.01-2.2-1.9-2.96-3.66-3.42z" />'
+            .'</svg>';
 
         if ($hasFullAccess) {
             return new HtmlString(
-                '<div class="rounded-2xl px-4 py-3 bg-[#0054A6]/8 dark:bg-[#83A2DB]/10 border border-[#0054A6]/20 dark:border-[#83A2DB]/20 flex flex-wrap items-center justify-between gap-2">'
+                '<div class="rounded-2xl px-4 py-3.5 bg-[#0054A6]/8 dark:bg-[#83A2DB]/10 border border-[#0054A6]/20 dark:border-[#83A2DB]/20 flex flex-wrap items-center justify-between gap-3">'
                 .'<div class="flex items-center gap-2.5">'
                 .'<span class="w-8 h-8 rounded-xl bg-[#F47920]/15 text-[#F47920] inline-flex items-center justify-center shrink-0">'
                 .'<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5l2.35 6.15L20.5 10l-6.15 2.35L12 18.5l-2.35-6.15L3.5 10l6.15-2.35L12 1.5z" /></svg>'
                 .'</span>'
                 .'<div>'
                 .'<div class="text-xs font-bold text-[#10141A] dark:text-white">Hak Badge Eksklusif Aktif</div>'
-                .'<div class="text-[11px] text-slate-500 dark:text-slate-400">Seluruh 6 badge Eksklusif dan 3 badge Tier Tertinggi (Solar Aurora, Emerald Sovereign, Crimson Eclipse) terbuka penuh tanpa syarat misi.</div>'
+                .'<div class="text-[11px] text-slate-500 dark:text-slate-400">Seluruh 6 badge Eksklusif dan 3 badge Tier Tertinggi (Solar Aurora, Emerald Sovereign, Crimson Eclipse) terbuka penuh tanpa memotong saldo '.e($coinName).'.</div>'
                 .'</div>'
                 .'</div>'
+                .'<div class="flex flex-wrap items-center gap-2">'
+                .'<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 tabular-nums">'.$coinIcon.number_format($earnedCoins, 0, ',', '.').' '.e($coinName).'</span>'
                 .'<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">Akses Penuh</span>'
+                .'</div>'
                 .'</div>'
             );
         }
@@ -151,20 +163,16 @@ class UserProfileFormSupport
         $giftBanner = '';
 
         if ($allowClaimButtons && $progress['has_any_pending_gift']) {
-            $slotRemaining = $progress['pending_choice_slots'];
-            $hasMythicGift = $progress['claimable_mythic_badges'] !== [];
-            $giftSubtitle = $slotRemaining > 0 && ! $hasMythicGift
-                ? "Anda memiliki {$slotRemaining} slot hadiah badge Eksklusif. Klik tombol Ambil Hadiah langsung pada kartu badge yang ingin Anda buka di bawah ini."
-                : 'Hadiah badge misi Anda sudah tersedia. Klik tombol Ambil Hadiah langsung pada kartu badge yang diinginkan di bawah ini.';
+            $giftSubtitle = 'Saldo Anda saat ini '.number_format($coinBalance, 0, ',', '.').' '.$coinName.'. Klik tombol Tukar Coin langsung pada kartu badge yang ingin Anda buka di bawah ini.';
 
             $giftBanner = '<div class="mb-4 rounded-2xl p-3.5 bg-gradient-to-r from-[#F47920]/12 via-amber-500/8 to-[#0054A6]/10 border border-[#F47920]/35 dark:border-[#F47920]/40">'
                 .'<div class="flex items-center justify-between gap-3">'
                 .'<div class="flex items-center gap-3 min-w-0">'
                 .'<span class="w-9 h-9 rounded-2xl bg-[#F47920] text-white inline-flex items-center justify-center shrink-0 shadow-sm">'
-                .'<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 2a2.5 2.5 0 0 0-2.45 2H4.75A1.75 1.75 0 0 0 3 5.75v2.5C3 9.216 3.784 10 4.75 10H9.25V5.5h1.5V10h4.5A1.75 1.75 0 0 0 17 8.25v-2.5A1.75 1.75 0 0 0 15.25 4h-2.8A2.5 2.5 0 0 0 10 2ZM4 11.5v4.75C4 17.216 4.784 18 5.75 18H9.25v-6.5H4Zm6.75 6.5h3.5A1.75 1.75 0 0 0 16 16.25V11.5h-5.25V18Z" /></svg>'
+                .$coinIcon
                 .'</span>'
                 .'<div class="min-w-0">'
-                .'<div class="text-sm font-bold text-[#10141A] dark:text-white">Hadiah Misi Badge Siap Diambil</div>'
+                .'<div class="text-sm font-bold text-[#10141A] dark:text-white">Saldo '.e($coinName).' Siap Ditukar</div>'
                 .'<div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">'.e($giftSubtitle).'</div>'
                 .'</div>'
                 .'</div>'
@@ -186,9 +194,9 @@ class UserProfileFormSupport
                 $statusPill = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] tabular-nums '.$pillColor.'">'.e($customPill).'</span>';
             } else {
                 $statusPill = match (true) {
-                    $milestone['completed'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Diklaim</span>',
-                    $milestone['reached'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/15 text-[#F47920] dark:text-orange-300">Siap Diambil</span>',
-                    default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/75 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 tabular-nums">'.number_format(min($progress['mission_count'], $milestone['target']), 0, ',', '.').' / '.number_format($milestone['target'], 0, ',', '.').'</span>',
+                    $milestone['completed'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Selesai</span>',
+                    $milestone['reached'] => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/15 text-[#F47920] dark:text-orange-300">Siap Ditukar</span>',
+                    default => '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/75 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 tabular-nums">'.number_format(min($coinBalance, (int) $milestone['target']), 0, ',', '.').' / '.number_format((int) $milestone['target'], 0, ',', '.').'</span>',
                 };
             }
 
@@ -210,9 +218,20 @@ class UserProfileFormSupport
                 .'</div>';
         }
 
-        $breakdownBadge = filled($progress['breakdown_text'])
-            ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 tabular-nums">'.e($progress['breakdown_text']).'</span>'
-            : '';
+        $walletStrip = '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">'
+            .'<div class="rounded-xl px-3.5 py-2.5 bg-amber-500/10 dark:bg-amber-400/10 border border-amber-500/25">'
+            .'<div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">Saldo '.e($coinName).'</div>'
+            .'<div class="mt-0.5 text-lg font-extrabold text-[#10141A] dark:text-white tabular-nums flex items-center gap-1.5"><span class="text-amber-500">'.$coinIcon.'</span>'.number_format($coinBalance, 0, ',', '.').'</div>'
+            .'</div>'
+            .'<div class="rounded-xl px-3.5 py-2.5 bg-slate-50 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">'
+            .'<div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Diperoleh</div>'
+            .'<div class="mt-0.5 text-sm font-bold text-[#10141A] dark:text-white tabular-nums">'.number_format($earnedCoins, 0, ',', '.').' Coin <span class="text-[11px] font-normal text-slate-500 dark:text-slate-400">('.number_format($progress['mission_count'], 0, ',', '.').' &times; '.$coinsPerActivity.')</span></div>'
+            .'</div>'
+            .'<div class="rounded-xl px-3.5 py-2.5 bg-slate-50 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">'
+            .'<div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Telah Ditukar</div>'
+            .'<div class="mt-0.5 text-sm font-bold text-[#10141A] dark:text-white tabular-nums">'.number_format($spentCoins, 0, ',', '.').' Coin</div>'
+            .'</div>'
+            .'</div>';
 
         return new HtmlString(
             '<div class="space-y-3">'
@@ -223,12 +242,10 @@ class UserProfileFormSupport
             .'<div class="text-xs font-bold text-[#10141A] dark:text-white">'.e($progress['mission_title']).'</div>'
             .'<div class="text-[11px] text-slate-500 dark:text-slate-400">'.e($progress['mission_description']).'</div>'
             .'</div>'
-            .'<div class="flex flex-wrap items-center gap-1.5">'
-            .$breakdownBadge
-            .'<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] tabular-nums">Total: '.number_format($progress['mission_count'], 0, ',', '.').' '.e($progress['unit_label']).'</span>'
+            .'<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] tabular-nums">1 Aktivitas = '.$coinsPerActivity.' '.e($coinName).'</span>'
             .'</div>'
-            .'</div>'
-            .'<div class="grid grid-cols-1 md:grid-cols-3 gap-3">'.implode('', $cards).'</div>'
+            .$walletStrip
+            .'<div class="grid grid-cols-1 md:grid-cols-2 gap-3">'.implode('', $cards).'</div>'
             .'</div>'
             .'</div>'
         );
@@ -250,20 +267,24 @@ class UserProfileFormSupport
             ?? ($user?->roles->first()?->name ?? 'User');
 
         $claimableBadgeKeys = [];
-        if ($allowInlineClaimButtons && $user && ! $hasFullAccess) {
+        $coinBalance = 0;
+        if ($user && ! $hasFullAccess) {
             $missionProgress = app(BadgeMilestoneService::class)->getProgress($user);
-            $claimableBadgeKeys = array_values(array_unique([
-                ...$missionProgress['claimable_choice_badges'],
-                ...$missionProgress['claimable_mythic_badges'],
-            ]));
+            $coinBalance = (int) ($missionProgress['coin_balance'] ?? 0);
+            if ($allowInlineClaimButtons) {
+                $claimableBadgeKeys = array_values(array_unique([
+                    ...$missionProgress['claimable_choice_badges'],
+                    ...$missionProgress['claimable_mythic_badges'],
+                ]));
+            }
         }
 
         $lockIcon = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">'
             .'<path fill-rule="evenodd" d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z" clip-rule="evenodd" />'
             .'</svg>';
 
-        $giftIcon = '<svg class="w-3 h-3 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">'
-            .'<path d="M10 2a2.5 2.5 0 0 0-2.45 2H4.75A1.75 1.75 0 0 0 3 5.75v2.5C3 9.216 3.784 10 4.75 10H9.25V5.5h1.5V10h4.5A1.75 1.75 0 0 0 17 8.25v-2.5A1.75 1.75 0 0 0 15.25 4h-2.8A2.5 2.5 0 0 0 10 2ZM4 11.5v4.75C4 17.216 4.784 18 5.75 18H9.25v-6.5H4Zm6.75 6.5h3.5A1.75 1.75 0 0 0 16 16.25V11.5h-5.25V18Z" />'
+        $coinChipIcon = '<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+            .'<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.31-8.86c-1.77-.45-2.34-.94-2.34-1.67 0-.84.79-1.43 2.1-1.43 1.38 0 1.9.66 1.94 1.64h1.71c-.05-1.34-.87-2.57-2.49-2.97V5H10.9v1.69c-1.51.32-2.72 1.3-2.72 2.81 0 1.79 1.49 2.69 3.66 3.21 1.95.46 2.34 1.15 2.34 1.87 0 .53-.39 1.39-2.1 1.39-1.6 0-2.23-.72-2.32-1.64H8.04c.1 1.7 1.36 2.66 2.86 2.97V19h2.34v-1.67c1.52-.29 2.72-1.16 2.73-2.77-.01-2.2-1.9-2.96-3.66-3.42z" />'
             .'</svg>';
 
         $classicDefinitions = [
@@ -293,11 +314,10 @@ class UserProfileFormSupport
             ],
         ];
 
-        $unitLabel = $user
-            ? app(BadgeMilestoneService::class)->resolveMissionProfile($user)['unit_label']
-            : 'Penerimaan DO';
-        $exclusiveHint = "Misi 1.000 lalu kelipatan 5.000 {$unitLabel} (1 badge/tahap) atau hak eksklusif Developer";
-        $mythicHint = "Misi 50.000 {$unitLabel} atau hak eksklusif Developer";
+        $exclusiveCostFormatted = number_format(BadgeMilestoneService::EXCLUSIVE_BADGE_COST, 0, ',', '.');
+        $mythicCostFormatted = number_format(BadgeMilestoneService::MYTHIC_BADGE_COST, 0, ',', '.');
+        $exclusiveHint = 'Harga '.$exclusiveCostFormatted.' '.BadgeMilestoneService::COIN_NAME.' (1 aktivitas = '.BadgeMilestoneService::COINS_PER_ACTIVITY.' Coin) atau hak eksklusif Developer';
+        $mythicHint = 'Harga '.$mythicCostFormatted.' '.BadgeMilestoneService::COIN_NAME.' (1 aktivitas = '.BadgeMilestoneService::COINS_PER_ACTIVITY.' Coin) atau hak eksklusif Developer';
 
         $exclusiveDefinitions = [
             User::DEVELOPER_BADGE_ELECTRIC => [
@@ -376,6 +396,9 @@ class UserProfileFormSupport
             $isSelectable = $unlockAllForEditor || $userUnlocked;
             $isMythic = User::isMythicBadgeStyle($key);
 
+            $badgeCost = BadgeMilestoneService::badgeCost($key);
+            $badgeCostFormatted = number_format($badgeCost, 0, ',', '.');
+
             if ($userUnlocked) {
                 $chipColor = match ($key) {
                     User::DEVELOPER_BADGE_EMERALD_SOVEREIGN => 'bg-gradient-to-r from-[#065F46] via-[#0D9488] to-[#10B981] text-emerald-50 shadow-xs',
@@ -383,7 +406,7 @@ class UserProfileFormSupport
                     User::DEVELOPER_BADGE_PKT_COMBO => 'bg-gradient-to-r from-[#0054A6] via-[#0B67C2] to-[#F47920] text-white shadow-xs',
                     default => 'bg-[#F47920]/15 text-[#F47920] dark:text-orange-300',
                 };
-                $chipText = $hasFullAccess ? $meta['tier_chip'] : ($isMythic ? 'Tier Tertinggi • Terbuka' : 'Terbuka via Misi');
+                $chipText = $hasFullAccess ? $meta['tier_chip'] : ($isMythic ? 'Tier Tertinggi • Terbuka' : 'Terbuka');
                 $statusChip = '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold '.$chipColor.'">'.$chipText.'</span>';
                 $lockedNote = '';
             } elseif ($isSelectable) {
@@ -401,12 +424,17 @@ class UserProfileFormSupport
                 };
                 $statusChip = '<button type="button" '
                     .'x-on:click.prevent.stop="$wire.mountAction(\'claimBadgeGift\', { badgeStyle: \''.e($key).'\' })" '
-                    .'class="pkt-badge-claim-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer '.$claimBtnStyle.'">'
-                    .$giftIcon.'Ambil Hadiah</button>';
-                $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F47920] dark:text-orange-300 mt-0.5">'.$giftIcon.'Siap diklaim — klik tombol Ambil Hadiah di atas.</span>';
+                    .'class="pkt-badge-claim-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer tabular-nums '.$claimBtnStyle.'">'
+                    .$coinChipIcon.'Tukar '.$badgeCostFormatted.' Coin</button>';
+                $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F47920] dark:text-orange-300 mt-0.5">'.$coinChipIcon.'Saldo cukup — klik Tukar '.$badgeCostFormatted.' Coin di atas untuk membuka badge.</span>';
             } else {
-                $statusChip = '<span class="pkt-badge-locked-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/90 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300" title="'.e($meta['unlock_hint']).'">'.$lockIcon.'Terkunci</span>';
-                $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">'.$lockIcon.e($meta['unlock_hint']).'</span>';
+                $shortage = max(0, $badgeCost - $coinBalance);
+                $neededActivities = (int) ceil($shortage / BadgeMilestoneService::COINS_PER_ACTIVITY);
+                $shortageText = ($user && ! $hasFullAccess && $shortage > 0)
+                    ? 'Harga '.$badgeCostFormatted.' '.BadgeMilestoneService::COIN_NAME.' (kurang '.number_format($shortage, 0, ',', '.').' Coin / '.number_format($neededActivities, 0, ',', '.').' aktivitas lagi).'
+                    : $meta['unlock_hint'];
+                $statusChip = '<span class="pkt-badge-locked-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/90 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300 tabular-nums" title="'.e($meta['unlock_hint']).'">'.$lockIcon.$badgeCostFormatted.' Coin</span>';
+                $lockedNote = '<span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">'.$lockIcon.e($shortageText).'</span>';
             }
 
             $previewLabel = $isSelectable ? $roleLabel : ($isMythic ? 'Tier Tertinggi' : 'Eksklusif');

@@ -272,10 +272,18 @@ class ProfileRewardCatalog
         string $alt = 'Foto Sampul',
         ?string $posterUrl = null,
         bool $deferUntilVisible = false,
+        bool $staticPosterOnly = false,
     ): string {
         if (filled($coverUrl)) {
             $safeUrl = e($coverUrl);
             $safeAlt = e($alt);
+
+            if (filled($posterUrl) && $staticPosterOnly) {
+                $safePoster = e($posterUrl);
+
+                return '<img src="'.$safePoster.'" alt="'.$safeAlt.'" loading="lazy" decoding="async" class="w-full h-full object-cover" />'
+                    .'<div class="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/15 to-transparent pointer-events-none"></div>';
+            }
 
             if (filled($posterUrl)) {
                 $safePoster = e($posterUrl);

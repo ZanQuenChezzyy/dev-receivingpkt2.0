@@ -11,6 +11,7 @@ use Filament\Livewire\Topbar;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Str;
 
 class MegaMenuTopbar extends Topbar
 {
@@ -135,15 +136,19 @@ class MegaMenuTopbar extends Topbar
 
         $menu = [];
 
-        // 1. Dashboard (Tautan langsung)
+        // 1. Dashboard (Tautan langsung) & item root tambahan (mis. Daftar Anggota)
         $dashboardItem = null;
+        /** @var list<NavigationItem> $extraRootItems */
+        $extraRootItems = [];
         foreach ($rootItems as $rootItem) {
             $url = (string) $rootItem->getUrl();
-            if ($url === Filament::getHomeUrl() || str_ends_with(rtrim($url, '/'), '/admin')) {
+            if ($dashboardItem === null && ($url === Filament::getHomeUrl() || str_ends_with(rtrim($url, '/'), '/admin'))) {
                 $dashboardItem = $rootItem;
 
-                break;
+                continue;
             }
+
+            $extraRootItems[] = $rootItem;
         }
 
         if ($dashboardItem) {
@@ -283,6 +288,24 @@ class MegaMenuTopbar extends Topbar
                 'is_active' => $domainIsActive,
                 'icon' => $domain['icon'],
                 'columns' => $builtColumns,
+            ];
+        }
+
+        // Tautan root langsung selain Dashboard (contoh: Daftar Anggota untuk seluruh user)
+        foreach ($extraRootItems as $extraRootItem) {
+            $label = (string) $extraRootItem->getLabel();
+            $key = Str::slug($label, '_');
+
+            $menu[] = [
+                'key' => $key !== '' ? $key : 'root_'.count($menu),
+                'label' => $label,
+                'type' => 'link',
+                'url' => (string) $extraRootItem->getUrl(),
+                'open_in_new_tab' => $extraRootItem->shouldOpenUrlInNewTab(),
+                'is_active' => $extraRootItem->isActive(),
+                'icon' => $extraRootItem->isActive()
+                    ? ($extraRootItem->getActiveIcon() ?? $extraRootItem->getIcon())
+                    : $extraRootItem->getIcon(),
             ];
         }
 

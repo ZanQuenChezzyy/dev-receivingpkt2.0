@@ -36,6 +36,7 @@ beforeEach(function (): void {
             $table->string('developer_badge_style', 30)->nullable()->default('none');
             $table->boolean('has_exclusive_badge')->nullable()->default(null);
             $table->json('unlocked_exclusive_badges')->nullable();
+            $table->unsignedBigInteger('mokondo_coins_spent')->default(0);
             $table->json('badge_milestone_notified')->nullable();
             $table->boolean('is_active')->default(true);
             $table->rememberToken();
@@ -48,6 +49,9 @@ beforeEach(function (): void {
             }
             if (! Schema::hasColumn('users', 'profile_title')) {
                 $table->string('profile_title', 80)->nullable();
+            }
+            if (! Schema::hasColumn('users', 'mokondo_coins_spent')) {
+                $table->unsignedBigInteger('mokondo_coins_spent')->default(0);
             }
         });
     }
@@ -259,19 +263,19 @@ test('viewing another user profile hides personal badge mission warnings and sho
     Livewire::test(MemberProfile::class, ['user' => $target->id])
         ->assertOk()
         ->assertSee('Etalase Koleksi Badge')
-        ->assertDontSee('Etalase Koleksi Badge & Misi')
+        ->assertDontSee('Etalase Koleksi Badge & Mokondo Coin')
         ->assertSee('Koleksi badge eksklusif milik User B Rekan')
         ->assertSee('User B Rekan belum membuka badge Eksklusif.')
         ->assertDontSee('Kumpulkan')
-        ->assertDontSee('Menuju 1.000 Aktivitas')
+        ->assertDontSee('Menuju 1.000 Mokondo Coin')
         ->assertDontSee('Kurang ');
 
-    // User B melihat profilnya sendiri: progres misi pribadi tetap tampil
+    // User B melihat profilnya sendiri: progres Mokondo Coin pribadi tetap tampil (1 aktivitas = 25 Coin -> kurang 975 Coin / 39 aktivitas)
     Auth::login($target);
     Livewire::test(MemberProfile::class, ['user' => $target->id])
         ->assertOk()
-        ->assertSee('Etalase Koleksi Badge & Misi')
+        ->assertSee('Etalase Koleksi Badge & Mokondo Coin')
         ->assertSee('Kumpulkan')
-        ->assertSee('Menuju 1.000 Aktivitas')
-        ->assertSee('Kurang 999 aktivitas');
+        ->assertSee('Menuju 1.000 Mokondo Coin')
+        ->assertSee('Kurang 975 Coin (39 aktivitas)');
 });

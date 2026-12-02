@@ -8,6 +8,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EmailGrsSettings;
 use App\Filament\Pages\LaporanBulananReceiving;
 use App\Filament\Pages\LaporanMaterialDiambil;
+use App\Filament\Pages\MemberDirectory;
 use App\Filament\Pages\MonitoringMaterial;
 use App\Filament\Pages\NonStockAgingMonitoring;
 use App\Filament\Pages\ScanWarehouseTransmittal;
@@ -54,6 +55,7 @@ class LeftRailMenuService
             'invoicing_receipts',
             'scan_warehouse_transmittal',
             'non_stock_aging',
+            'member_directory',
         ];
     }
 
@@ -81,6 +83,15 @@ class LeftRailMenuService
                 'icon' => 'heroicon-o-squares-2x2',
                 'exact' => true,
                 'locked' => true,
+            ],
+            [
+                'key' => 'member_directory',
+                'label' => __('Daftar Anggota'),
+                'group' => __('Utama'),
+                'class' => MemberDirectory::class,
+                'icon' => 'heroicon-o-user-group',
+                'exact' => true,
+                'locked' => false,
             ],
             // Penerimaan & QC
             [
@@ -505,6 +516,7 @@ class LeftRailMenuService
     {
         return match ($key) {
             self::DASHBOARD_KEY => __('Dashboard'),
+            'member_directory' => __('Anggota'),
             'delivery_order_receipts' => __('DO'),
             'delivery_order_receipt_details' => __('Detail DO'),
             'monitoring_material' => __('Material'),

@@ -16,6 +16,14 @@ use Illuminate\Support\Facades\Schema;
 
 class BadgeMilestoneService
 {
+    public const COIN_NAME = 'Mokondo Coin';
+
+    public const COINS_PER_ACTIVITY = 25;
+
+    public const EXCLUSIVE_BADGE_COST = 1000;
+
+    public const MYTHIC_BADGE_COST = 30000;
+
     public const MILESTONE_EXCLUSIVE_STEP = 5000;
 
     public const MILESTONE_TIER_1 = 1000;
@@ -23,6 +31,58 @@ class BadgeMilestoneService
     public const MILESTONE_TIER_2 = 25000;
 
     public const MILESTONE_TIER_3 = 50000;
+
+    public static function badgeCost(string $badgeStyle): int
+    {
+        if (User::isMythicBadgeStyle($badgeStyle)) {
+            return self::MYTHIC_BADGE_COST;
+        }
+
+        if (User::isStandardExclusiveBadgeStyle($badgeStyle)) {
+            return self::EXCLUSIVE_BADGE_COST;
+        }
+
+        return 0;
+    }
+
+    public static function coinsFromActivities(int $activityCount): int
+    {
+        return max(0, $activityCount) * self::COINS_PER_ACTIVITY;
+    }
+
+    /**
+     * Menghitung ringkasan saldo Mokondo Coin seorang pengguna dari total aktivitas.
+     *
+     * @return array{
+     *     activity_count: int,
+     *     earned_coins: int,
+     *     spent_coins: int,
+     *     coin_balance: int,
+     *     coins_per_activity: int,
+     *     exclusive_badge_cost: int,
+     *     mythic_badge_cost: int
+     * }
+     */
+    public function getCoinSummary(User $user, ?int $activityCountOverride = null): array
+    {
+        $activityCount = $activityCountOverride !== null
+            ? max(0, $activityCountOverride)
+            : (int) (app(UserActivityLogService::class)->getSummaryCounts($user)['total'] ?? 0);
+
+        $earnedCoins = self::coinsFromActivities($activityCount);
+        $spentCoins = max(0, (int) ($user->mokondo_coins_spent ?? 0));
+        $coinBalance = max(0, $earnedCoins - $spentCoins);
+
+        return [
+            'activity_count' => $activityCount,
+            'earned_coins' => $earnedCoins,
+            'spent_coins' => $spentCoins,
+            'coin_balance' => $coinBalance,
+            'coins_per_activity' => self::COINS_PER_ACTIVITY,
+            'exclusive_badge_cost' => self::EXCLUSIVE_BADGE_COST,
+            'mythic_badge_cost' => self::MYTHIC_BADGE_COST,
+        ];
+    }
 
     public const TRACK_TOTAL_ACTIVITY = 'total_activity';
 
@@ -97,8 +157,8 @@ class BadgeMilestoneService
         return [
             'track' => self::TRACK_TOTAL_ACTIVITY,
             'role_label' => $displayRole,
-            'mission_title' => 'Misi Total Aktivitas Sistem',
-            'mission_description' => 'Kumpulkan total aktivitas operasional lintas modul (Penerimaan & GRS, Gudang & MIR, serta Invoice & Monitoring) untuk membuka hadiah badge eksklusif dan tier tertinggi.',
+            'mission_title' => 'Sistem Poin '.self::COIN_NAME,
+            'mission_description' => 'Setiap 1 aktivitas operasional bernilai '.self::COINS_PER_ACTIVITY.' '.self::COIN_NAME.'. Tukarkan saldo koin untuk membuka Badge Eksklusif (1.000 Coin) atau Badge Tier Tertinggi (30.000 Coin).',
             'unit_label' => 'Aktivitas',
         ];
     }
@@ -320,8 +380,8 @@ class BadgeMilestoneService
         $profile = $this->resolveMissionProfile($user);
         $metrics = $doCountOverride !== null
             ? [
-                'total' => $doCountOverride,
-                'do_count' => $doCountOverride,
+                'total' => max(0, $doCountOverride),
+                'do_count' => max(0, $doCountOverride),
                 'grs_count' => 0,
                 'invoice_count' => 0,
                 'warehouse_count' => 0,
@@ -330,96 +390,89 @@ class BadgeMilestoneService
             ]
             : $this->calculateMissionCount($user, $profile['track']);
 
-        $missionCount = $metrics['total'];
+        $missionCount = (int) $metrics['total'];
         $hasFullAccess = $user->hasFullExclusiveBadgeAccess();
         $claimedBadges = $user->claimedExclusiveBadges();
 
+        $earnedCoins = self::coinsFromActivities($missionCount);
+        $spentCoins = max(0, (int) ($user->mokondo_coins_spent ?? 0));
+        $coinBalance = max(0, $earnedCoins - $spentCoins);
+
         $standardExclusiveKeys = array_keys(User::standardExclusiveBadgeOptions());
-        $exclusiveTargets = $this->exclusiveMilestoneTargets();
         $totalStandardCount = count($standardExclusiveKeys);
         $claimedStandardBadges = array_values(array_intersect($claimedBadges, $standardExclusiveKeys));
+        $claimedStandardCount = count($claimedStandardBadges);
+        $unclaimedStandardBadges = array_values(array_diff($standardExclusiveKeys, $claimedStandardBadges));
+        $allStandardClaimed = $claimedStandardCount >= $totalStandardCount;
 
-        // Slot 1 terbuka di 1.000, lalu slot 2..6 masing-masing di 5.000, 10.000, 15.000, 20.000, 25.000
-        $earnedStandardSlots = 0;
-        foreach ($exclusiveTargets as $target) {
-            if ($missionCount >= $target) {
-                $earnedStandardSlots++;
-            }
-        }
-
-        $pendingChoiceSlots = $hasFullAccess
-            ? 0
-            : max(0, $earnedStandardSlots - count($claimedStandardBadges));
-
-        $claimableChoiceBadges = $pendingChoiceSlots > 0
-            ? array_values(array_diff($standardExclusiveKeys, $claimedStandardBadges))
-            : [];
-
-        // Misi 50.000: buka 3 badge Tier Tertinggi (Solar Aurora, Emerald Sovereign, Crimson Eclipse)
         $mythicKeys = array_keys(User::mythicBadgeOptions());
+        $totalMythicCount = count($mythicKeys);
         $claimedMythicBadges = array_values(array_intersect($claimedBadges, $mythicKeys));
-        $claimableMythicBadges = (! $hasFullAccess && $missionCount >= self::MILESTONE_TIER_3)
-            ? array_values(array_diff($mythicKeys, $claimedMythicBadges))
+        $claimedMythicCount = count($claimedMythicBadges);
+        $unclaimedMythicBadges = array_values(array_diff($mythicKeys, $claimedMythicBadges));
+        $allMythicClaimed = $claimedMythicCount >= $totalMythicCount;
+
+        $affordableStandardCount = $hasFullAccess
+            ? 0
+            : min(count($unclaimedStandardBadges), intdiv($coinBalance, self::EXCLUSIVE_BADGE_COST));
+
+        $affordableMythicCount = $hasFullAccess
+            ? 0
+            : min(count($unclaimedMythicBadges), intdiv($coinBalance, self::MYTHIC_BADGE_COST));
+
+        $claimableChoiceBadges = (! $hasFullAccess && $coinBalance >= self::EXCLUSIVE_BADGE_COST)
+            ? $unclaimedStandardBadges
             : [];
+
+        $claimableMythicBadges = (! $hasFullAccess && $coinBalance >= self::MYTHIC_BADGE_COST)
+            ? $unclaimedMythicBadges
+            : [];
+
         $canClaimSolarAurora = in_array(User::DEVELOPER_BADGE_PKT_COMBO, $claimableMythicBadges, true);
 
         $unit = $profile['unit_label'];
         $mythicNames = implode(', ', User::mythicBadgeOptions());
 
-        $claimedStandardCount = count($claimedStandardBadges);
-        $tier1Reached = $hasFullAccess || $missionCount >= self::MILESTONE_TIER_1;
-        $tier1Completed = $hasFullAccess || $claimedStandardCount >= 1;
+        $standardPercent = ($hasFullAccess || $allStandardClaimed)
+            ? 100.0
+            : min(100.0, round(($coinBalance / self::EXCLUSIVE_BADGE_COST) * 100, 1));
 
-        // 5 tahap kelipatan 5.000 (5.000, 10.000, 15.000, 20.000, 25.000) untuk 5 badge Eksklusif berikutnya
-        $stepSize = self::MILESTONE_EXCLUSIVE_STEP;
-        $totalStepStages = max(1, $totalStandardCount - 1);
-        $completedStepStages = $hasFullAccess
-            ? $totalStepStages
-            : min($totalStepStages, intdiv(max(0, $missionCount), $stepSize));
-        $currentStepProgress = $completedStepStages >= $totalStepStages
-            ? $stepSize
-            : (max(0, $missionCount) % $stepSize);
-        $claimedStepStages = max(0, $claimedStandardCount - 1);
-        $stepHasUnclaimed = ! $hasFullAccess && $completedStepStages > $claimedStepStages;
-        $stepAllCompleted = $hasFullAccess || $claimedStandardCount >= $totalStandardCount;
-        $stepProgressPill = number_format($currentStepProgress, 0, ',', '.')
-            .'/'.number_format($stepSize, 0, ',', '.')
-            .' dari '.$completedStepStages.'/'.$totalStepStages;
+        $standardPill = match (true) {
+            $hasFullAccess || $allStandardClaimed => "Semua Terbuka ({$totalStandardCount}/{$totalStandardCount})",
+            $affordableStandardCount > 0 => "Bisa Tukar {$affordableStandardCount} Badge",
+            default => number_format($coinBalance, 0, ',', '.').' / '.number_format(self::EXCLUSIVE_BADGE_COST, 0, ',', '.').' Coin',
+        };
+
+        $mythicPercent = ($hasFullAccess || $allMythicClaimed)
+            ? 100.0
+            : min(100.0, round(($coinBalance / self::MYTHIC_BADGE_COST) * 100, 1));
+
+        $mythicPill = match (true) {
+            $hasFullAccess || $allMythicClaimed => "Semua Terbuka ({$totalMythicCount}/{$totalMythicCount})",
+            $affordableMythicCount > 0 => "Bisa Tukar {$affordableMythicCount} Badge",
+            default => number_format($coinBalance, 0, ',', '.').' / '.number_format(self::MYTHIC_BADGE_COST, 0, ',', '.').' Coin',
+        };
 
         $milestones = [
             [
-                'key' => (string) self::MILESTONE_TIER_1,
-                'target' => self::MILESTONE_TIER_1,
-                'title' => 'Misi '.number_format(self::MILESTONE_TIER_1, 0, ',', '.').' '.$unit,
-                'reward_label' => $tier1Completed
-                    ? "Hadiah badge Eksklusif pertama (1.000 {$unit}) telah diklaim."
-                    : "Hadiah Pilih 1 badge Eksklusif pertama saat mencapai 1.000 {$unit}.",
-                'reached' => $tier1Reached,
-                'completed' => $tier1Completed,
-                'percent' => $hasFullAccess ? 100.0 : min(100.0, round(($missionCount / self::MILESTONE_TIER_1) * 100, 1)),
-                'progress_pill' => null,
+                'key' => 'coin_'.self::EXCLUSIVE_BADGE_COST,
+                'target' => self::EXCLUSIVE_BADGE_COST,
+                'title' => 'Badge Eksklusif (1.000 '.self::COIN_NAME.')',
+                'reward_label' => 'Harga 1.000 '.self::COIN_NAME.' per badge (setara 40 aktivitas) • '.$claimedStandardCount.'/'.$totalStandardCount.' badge terbuka.',
+                'reached' => $hasFullAccess || $allStandardClaimed || $coinBalance >= self::EXCLUSIVE_BADGE_COST,
+                'completed' => $hasFullAccess || $allStandardClaimed,
+                'percent' => $standardPercent,
+                'progress_pill' => $standardPill,
             ],
             [
-                'key' => (string) self::MILESTONE_TIER_2,
-                'target' => $stepSize,
-                'title' => 'Koleksi Kelipatan 5.000 '.$unit,
-                'reward_label' => "Setiap 5.000 {$unit} membuka 1 badge Eksklusif tambahan ({$claimedStandardCount}/{$totalStandardCount} terbuka).",
-                'reached' => $stepHasUnclaimed || $stepAllCompleted,
-                'completed' => $stepAllCompleted,
-                'percent' => ($hasFullAccess || $completedStepStages >= $totalStepStages)
-                    ? 100.0
-                    : min(100.0, round(($currentStepProgress / $stepSize) * 100, 1)),
-                'progress_pill' => $stepProgressPill,
-            ],
-            [
-                'key' => (string) self::MILESTONE_TIER_3,
-                'target' => self::MILESTONE_TIER_3,
-                'title' => 'Misi Tertinggi 50.000 '.$unit,
-                'reward_label' => "Hadiah Tier Tertinggi (3 Badge): {$mythicNames}",
-                'reached' => $hasFullAccess || $missionCount >= self::MILESTONE_TIER_3,
-                'completed' => $hasFullAccess || count($claimedMythicBadges) >= count($mythicKeys),
-                'percent' => $hasFullAccess ? 100.0 : min(100.0, round(($missionCount / self::MILESTONE_TIER_3) * 100, 1)),
-                'progress_pill' => null,
+                'key' => 'coin_'.self::MYTHIC_BADGE_COST,
+                'target' => self::MYTHIC_BADGE_COST,
+                'title' => 'Badge Tier Tertinggi (30.000 '.self::COIN_NAME.')',
+                'reward_label' => 'Harga 30.000 '.self::COIN_NAME.' per badge (setara 1.200 aktivitas): '.$mythicNames.' • '.$claimedMythicCount.'/'.$totalMythicCount.' terbuka.',
+                'reached' => $hasFullAccess || $allMythicClaimed || $coinBalance >= self::MYTHIC_BADGE_COST,
+                'completed' => $hasFullAccess || $allMythicClaimed,
+                'percent' => $mythicPercent,
+                'progress_pill' => $mythicPill,
             ],
         ];
 
@@ -432,12 +485,23 @@ class BadgeMilestoneService
             'mission_count' => $missionCount,
             'do_count' => $missionCount,
             'breakdown_text' => $metrics['breakdown_text'],
+            'coin_name' => self::COIN_NAME,
+            'coins_per_activity' => self::COINS_PER_ACTIVITY,
+            'exclusive_badge_cost' => self::EXCLUSIVE_BADGE_COST,
+            'mythic_badge_cost' => self::MYTHIC_BADGE_COST,
+            'earned_coins' => $earnedCoins,
+            'spent_coins' => $spentCoins,
+            'coin_balance' => $coinBalance,
+            'affordable_standard_count' => $affordableStandardCount,
+            'affordable_mythic_count' => $affordableMythicCount,
+            'unclaimed_standard_count' => count($unclaimedStandardBadges),
+            'unclaimed_mythic_count' => count($unclaimedMythicBadges),
             'exclusive_step' => self::MILESTONE_EXCLUSIVE_STEP,
-            'earned_standard_slots' => $earnedStandardSlots,
+            'earned_standard_slots' => $claimedStandardCount + $affordableStandardCount,
             'total_standard_slots' => $totalStandardCount,
             'has_full_access' => $hasFullAccess,
             'claimed_badges' => $claimedBadges,
-            'pending_choice_slots' => $pendingChoiceSlots,
+            'pending_choice_slots' => $affordableStandardCount,
             'claimable_choice_badges' => $claimableChoiceBadges,
             'claimable_mythic_badges' => $claimableMythicBadges,
             'can_claim_solar_aurora' => $canClaimSolarAurora,
@@ -473,9 +537,9 @@ class BadgeMilestoneService
     }
 
     /**
-     * Memeriksa apakah user baru mencapai milestone 1.000 / 5.000 / 50.000 sesuai role dan mengirim Gift Notification sekali per tier.
+     * Memeriksa apakah saldo Mokondo Coin pengguna mencapai ambang penukaran (1.000 / 30.000 Coin) dan mengirim notifikasi sekali per ambang.
      *
-     * @return list<string> Daftar key milestone yang baru dikirim notifikasinya
+     * @return list<string> Daftar key ambang koin yang baru dikirim notifikasinya
      */
     public function syncMilestonesAndNotify(User $user, ?int $doCountOverride = null): array
     {
@@ -484,8 +548,7 @@ class BadgeMilestoneService
         }
 
         $progress = $this->getProgress($user, $doCountOverride);
-        $count = $progress['mission_count'];
-        $unit = $progress['unit_label'];
+        $coinBalance = (int) $progress['coin_balance'];
         $alreadyNotified = is_array($user->badge_milestone_notified)
             ? array_values(array_unique(array_map('strval', $user->badge_milestone_notified)))
             : [];
@@ -493,37 +556,39 @@ class BadgeMilestoneService
         $newlyNotified = [];
         $profileUrl = $this->resolveProfileUrl();
 
-        // Kelipatan 5.000 (5.000, 10.000, 15.000, 20.000, 25.000, 30.000): masing-masing buka 1 badge Eksklusif
-        $exclusiveTargets = $this->exclusiveMilestoneTargets();
-        $totalExclusiveSlots = count($exclusiveTargets);
+        // Ambang 1.000 Mokondo Coin: cukup untuk menukar 1 Badge Eksklusif
+        $exclusiveKey = 'coin_'.self::EXCLUSIVE_BADGE_COST;
+        if (
+            $coinBalance >= self::EXCLUSIVE_BADGE_COST
+            && (int) $progress['unclaimed_standard_count'] > 0
+            && ! in_array($exclusiveKey, $alreadyNotified, true)
+        ) {
+            $alreadyNotified[] = $exclusiveKey;
+            $newlyNotified[] = $exclusiveKey;
 
-        foreach ($exclusiveTargets as $index => $target) {
-            $milestoneKey = (string) $target;
-            if ($count >= $target && ! in_array($milestoneKey, $alreadyNotified, true)) {
-                $alreadyNotified[] = $milestoneKey;
-                $newlyNotified[] = $milestoneKey;
-                $slotNumber = $index + 1;
-                $formattedTarget = number_format($target, 0, ',', '.');
-
-                $this->sendGiftNotification(
-                    user: $user,
-                    title: "Hadiah Misi {$formattedTarget} {$unit}",
-                    body: 'Selamat '.$user->name.'! Anda telah mencapai '.number_format($count, 0, ',', '.')." {$unit}. Ambil hadiah di Pengaturan Profil untuk memilih 1 badge Eksklusif (Slot {$slotNumber} dari {$totalExclusiveSlots}).",
-                    profileUrl: $profileUrl,
-                );
-            }
-        }
-
-        // Tier 3: 50.000 (Tier Tertinggi: Solar Aurora, Emerald Sovereign, Crimson Eclipse)
-        $tier3Key = (string) self::MILESTONE_TIER_3;
-        if ($count >= self::MILESTONE_TIER_3 && ! in_array($tier3Key, $alreadyNotified, true)) {
-            $alreadyNotified[] = $tier3Key;
-            $newlyNotified[] = $tier3Key;
-            $mythicList = implode(', ', User::mythicBadgeOptions());
             $this->sendGiftNotification(
                 user: $user,
-                title: "Hadiah Tier Tertinggi: 50.000 {$unit}",
-                body: 'Pencapaian luar biasa, '.$user->name.'! Anda telah mencapai '.number_format($count, 0, ',', '.')." {$unit} dan berhak mengklaim 3 badge Tier Tertinggi ({$mythicList}).",
+                title: 'Saldo '.self::COIN_NAME.' Siap Ditukar (1.000 Coin)',
+                body: 'Selamat '.$user->name.'! Saldo Anda saat ini '.number_format($coinBalance, 0, ',', '.').' '.self::COIN_NAME.'. Tukarkan 1.000 '.self::COIN_NAME.' di Pengaturan Profil untuk membuka Badge Eksklusif pilihan Anda.',
+                profileUrl: $profileUrl,
+            );
+        }
+
+        // Ambang 30.000 Mokondo Coin: cukup untuk menukar 1 Badge Tier Tertinggi
+        $mythicKey = 'coin_'.self::MYTHIC_BADGE_COST;
+        if (
+            $coinBalance >= self::MYTHIC_BADGE_COST
+            && (int) $progress['unclaimed_mythic_count'] > 0
+            && ! in_array($mythicKey, $alreadyNotified, true)
+        ) {
+            $alreadyNotified[] = $mythicKey;
+            $newlyNotified[] = $mythicKey;
+            $mythicList = implode(', ', User::mythicBadgeOptions());
+
+            $this->sendGiftNotification(
+                user: $user,
+                title: 'Saldo '.self::COIN_NAME.' Mencapai 30.000 Coin',
+                body: 'Pencapaian luar biasa, '.$user->name.'! Saldo Anda mencapai '.number_format($coinBalance, 0, ',', '.').' '.self::COIN_NAME.' dan dapat ditukar dengan Badge Tier Tertinggi ('.$mythicList.').',
                 profileUrl: $profileUrl,
             );
         }
@@ -542,7 +607,7 @@ class BadgeMilestoneService
     }
 
     /**
-     * Mengklaim hadiah badge eksklusif atau tier tertinggi berdasarkan pencapaian misi role pengguna.
+     * Menukarkan saldo Mokondo Coin untuk membuka badge Eksklusif (1.000 Coin) atau Tier Tertinggi (30.000 Coin).
      */
     public function claimGiftBadge(User $user, string $badgeStyle, ?int $doCountOverride = null): bool
     {
@@ -554,15 +619,18 @@ class BadgeMilestoneService
             return false;
         }
 
+        $cost = self::badgeCost($badgeStyle);
+        if ($cost <= 0) {
+            return false;
+        }
+
         $progress = $this->getProgress($user, $doCountOverride);
 
-        $isEligible = match (true) {
-            User::isStandardExclusiveBadgeStyle($badgeStyle) => in_array($badgeStyle, $progress['claimable_choice_badges'], true),
-            User::isMythicBadgeStyle($badgeStyle) => in_array($badgeStyle, $progress['claimable_mythic_badges'], true),
-            default => false,
-        };
+        if (in_array($badgeStyle, $progress['claimed_badges'], true)) {
+            return false;
+        }
 
-        if (! $isEligible) {
+        if ((int) $progress['coin_balance'] < $cost) {
             return false;
         }
 
@@ -571,10 +639,16 @@ class BadgeMilestoneService
             $badgeStyle,
         ]));
 
-        $user->forceFill([
+        $attributes = [
             'unlocked_exclusive_badges' => $updatedUnlocked,
             'developer_badge_style' => $badgeStyle,
-        ])->save();
+        ];
+
+        if (Schema::hasColumn('users', 'mokondo_coins_spent')) {
+            $attributes['mokondo_coins_spent'] = (int) $progress['spent_coins'] + $cost;
+        }
+
+        $user->forceFill($attributes)->save();
 
         UserBadgeRenderer::flushCache();
 
@@ -595,7 +669,7 @@ class BadgeMilestoneService
                 ->iconColor('warning')
                 ->actions([
                     Action::make('claim_badge_gift')
-                        ->label('Ambil Hadiah Badge')
+                        ->label('Tukar '.self::COIN_NAME)
                         ->button()
                         ->color('warning')
                         ->url($profileUrl),

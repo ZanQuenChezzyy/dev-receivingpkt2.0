@@ -58,6 +58,111 @@ class UserProfileGamificationService
     }
 
     /**
+     * Mengambil total aktivitas sepanjang waktu untuk seluruh pengguna sekaligus (batch query, cache 2 menit)
+     * agar halaman Daftar Anggota tidak mengalami N+1 query.
+     *
+     * @return array<int, int>
+     */
+    public function getAllTimeActivityTotalsByUser(int $cacheSeconds = 120): array
+    {
+        $builder = function (): array {
+            $totals = [];
+
+            foreach (self::ACTIVITY_SOURCES as $source) {
+                $table = $source['table'];
+                if (! $this->hasTable($table)) {
+                    continue;
+                }
+
+                $columns = $source['columns'];
+
+                try {
+                    if (count($columns) === 1) {
+                        $col = $columns[0];
+                        $rows = DB::table($table)
+                            ->select($col, DB::raw('COUNT(*) as cnt'))
+                            ->whereNotNull($col)
+                            ->groupBy($col)
+                            ->get();
+
+                        foreach ($rows as $row) {
+                            $uid = (int) ($row->{$col} ?? 0);
+                            if ($uid > 0) {
+                                $totals[$uid] = ($totals[$uid] ?? 0) + (int) $row->cnt;
+                            }
+                        }
+                    } else {
+                        $colA = $columns[0];
+                        $colB = $columns[1];
+
+                        $rowsA = DB::table($table)
+                            ->select($colA, DB::raw('COUNT(*) as cnt'))
+                            ->whereNotNull($colA)
+                            ->groupBy($colA)
+                            ->get();
+
+                        foreach ($rowsA as $row) {
+                            $uid = (int) ($row->{$colA} ?? 0);
+                            if ($uid > 0) {
+                                $totals[$uid] = ($totals[$uid] ?? 0) + (int) $row->cnt;
+                            }
+                        }
+
+                        $rowsB = DB::table($table)
+                            ->select($colB, DB::raw('COUNT(*) as cnt'))
+                            ->whereNotNull($colB)
+                            ->where(function ($q) use ($colA, $colB): void {
+                                $q->whereNull($colA)->orWhereColumn($colB, '!=', $colA);
+                            })
+                            ->groupBy($colB)
+                            ->get();
+
+                        foreach ($rowsB as $row) {
+                            $uid = (int) ($row->{$colB} ?? 0);
+                            if ($uid > 0) {
+                                $totals[$uid] = ($totals[$uid] ?? 0) + (int) $row->cnt;
+                            }
+                        }
+                    }
+                } catch (\Throwable) {
+                    continue;
+                }
+            }
+
+            return $totals;
+        };
+
+        if ($cacheSeconds <= 0 || app()->runningUnitTests()) {
+            return $builder();
+        }
+
+        return Cache::remember('pkt_all_time_activity_totals_v1', $cacheSeconds, $builder);
+    }
+
+    /**
+     * Mengambil total apresiasi yang diterima setiap pengguna dalam satu query agregat.
+     *
+     * @return array<int, int>
+     */
+    public function getAppreciationTotalsByUser(): array
+    {
+        if (! $this->hasTable('user_appreciations')) {
+            return [];
+        }
+
+        try {
+            return UserAppreciation::query()
+                ->select('to_user_id', DB::raw('COUNT(*) as cnt'))
+                ->groupBy('to_user_id')
+                ->pluck('cnt', 'to_user_id')
+                ->mapWithKeys(static fn ($cnt, $uid): array => [(int) $uid => (int) $cnt])
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
      * Mengambil peringkat kontributor untuk bulan tertentu (di-cache 5 menit).
      *
      * @return array{
