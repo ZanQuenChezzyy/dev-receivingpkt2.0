@@ -102,7 +102,8 @@ class UsersTable
 
                 ToggleColumn::make('is_active')
                     ->label('Status Aktif')
-                    ->disabled(fn (User $record): bool => $record->id === Auth::id()),
+                    ->visible(fn (): bool => UserResource::canManageUsers())
+                    ->disabled(fn (User $record): bool => $record->id === Auth::id() || ! UserResource::canEdit($record)),
             ])
             ->filters([
                 TernaryFilter::make('is_active')

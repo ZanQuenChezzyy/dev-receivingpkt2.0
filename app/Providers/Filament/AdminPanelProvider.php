@@ -8,7 +8,7 @@ use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\Login;
-use App\Filament\Pages\MemberDirectory;
+use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\SetLocale;
 use App\Services\UserImpersonationService;
@@ -92,7 +92,7 @@ class AdminPanelProvider extends PanelProvider
                     ->sort(-10),
                 'member_directory' => Action::make('member_directory')
                     ->label(__('Daftar Pengguna'))
-                    ->url(fn (): string => MemberDirectory::getUrl())
+                    ->url(fn (): string => UserResource::getUrl('index'))
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->sort(5),
                 'customize_left_rail' => Action::make('customize_left_rail')

@@ -4,6 +4,9 @@ use App\Filament\GlobalSearch\SystemGlobalSearchProvider;
 use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\MemberDirectory;
 use App\Filament\Pages\MemberProfile;
+use App\Filament\Resources\Users\Pages\CreateUser;
+use App\Filament\Resources\Users\Pages\EditUser;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\LeftRailMenuService;
@@ -20,7 +23,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -108,9 +113,16 @@ beforeEach(function (): void {
     Role::firstOrCreate(['name' => 'Operator', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'Staff Invoice', 'guard_name' => 'web']);
     Role::firstOrCreate(['name' => 'Admin Sparepart', 'guard_name' => 'web']);
+
+    Permission::firstOrCreate(['name' => 'View Any User', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'View User', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'Create User', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'Update User', 'guard_name' => 'web']);
+    Permission::firstOrCreate(['name' => 'Delete User', 'guard_name' => 'web']);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
 });
 
-test('regular non-admin user sees Daftar Pengguna with single primary role, today activity count, hidden coin, and progressive animated cover', function (): void {
+test('regular non-admin user accesses unified Daftar Pengguna in read-only card mode while management actions and pages remain forbidden', function (): void {
     Storage::fake('public');
     Storage::disk('public')->put('cover_upload/siti-anim.webp', 'fake-anim');
     Storage::disk('public')->put('cover_upload/siti-anim.poster.webp', 'fake-poster');
@@ -147,7 +159,7 @@ test('regular non-admin user sees Daftar Pengguna with single primary role, toda
     ]);
     $inactive->assignRole('Operator');
 
-    // Siti: 3 aktivitas hari ini + 4 aktivitas kemarin (total 7)
+    // Siti: 3 aktivitas hari ini + 4 aktivitas 2 hari lalu (total 7)
     for ($i = 1; $i <= 3; $i++) {
         DB::table('delivery_order_receipts')->insert([
             'delivery_order_no' => "DO-TODAY-{$i}",
@@ -165,7 +177,6 @@ test('regular non-admin user sees Daftar Pengguna with single primary role, toda
         ]);
     }
 
-    // Verifikasi helper single primary role
     $primaryBadgeHtml = DeveloperBadgeRenderer::renderPrimaryUserRole($multiRoleUser->load('roles'), 'sm')->toHtml();
     expect($primaryBadgeHtml)->toContain('Developer')
         ->and($primaryBadgeHtml)->not->toContain('Staff Invoice');
@@ -173,13 +184,19 @@ test('regular non-admin user sees Daftar Pengguna with single primary role, toda
     Auth::login($operator);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-    expect(UserResource::canAccess())->toBeFalse()
-        ->and(MemberDirectory::canAccess())->toBeTrue();
+    // Operator boleh melihat direktori, tetapi seluruh izin kelola tetap terkunci oleh UserPolicy
+    expect(UserResource::canAccess())->toBeTrue()
+        ->and(UserResource::canManageUsers())->toBeFalse()
+        ->and(UserResource::canViewAny())->toBeFalse()
+        ->and(UserResource::canCreate())->toBeFalse()
+        ->and(UserResource::canEdit($multiRoleUser))->toBeFalse()
+        ->and(UserResource::canDelete($multiRoleUser))->toBeFalse();
 
-    $component = Livewire::test(MemberDirectory::class)
+    $component = Livewire::test(ListUsers::class)
         ->assertOk()
         ->assertSee('Daftar Pengguna')
-        ->assertDontSee('Daftar Anggota')
+        ->assertDontSee('Tabel Kelola')
+        ->assertDontSee(__('user.create_user'))
         ->assertDontSee('Mokondo Coin')
         ->assertDontSee('Top Kontributor')
         ->assertSee('Hari Ini')
@@ -193,12 +210,68 @@ test('regular non-admin user sees Daftar Pengguna with single primary role, toda
         ->assertSee(MemberProfile::getUrl(['user' => $multiRoleUser->id]))
         ->assertDontSee('Karyawan Nonaktif');
 
+    // Percobaan pindah ke mode tabel kelola atau filter nonaktif ditolak di sisi server
+    $component->call('setViewMode', 'table')
+        ->call('setStatusFilter', 'inactive');
+    expect($component->instance()->resolvedViewMode)->toBe('cards')
+        ->and($component->get('statusFilter'))->toBe('active');
+
     $sitiRow = collect($component->instance()->allMembers)->firstWhere('id', $multiRoleUser->id);
     expect($sitiRow['today_activity_count'])->toBe(3)
         ->and($sitiRow['activity_count'])->toBe(7);
+
+    // Halaman tambah & ubah pengguna tetap menghasilkan 403 Forbidden bagi pengguna biasa
+    Livewire::test(CreateUser::class)->assertForbidden();
+    Livewire::test(EditUser::class, ['record' => $multiRoleUser->getRouteKey()])->assertForbidden();
 });
 
-test('MemberDirectory supports search, role filter, online toggle, sorting, and left/right pagination', function (): void {
+test('authorized admin sees management switcher, create/edit buttons, inactive filter, and full management table', function (): void {
+    $admin = User::query()->create([
+        'name' => 'Admin Pengelola',
+        'npk' => '210001',
+        'email' => 'admin.kelola@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => true,
+    ]);
+    $admin->assignRole('Developer');
+    $admin->givePermissionTo(['View Any User', 'View User', 'Create User', 'Update User', 'Delete User']);
+
+    $inactive = User::query()->create([
+        'name' => 'Akun Nonaktif',
+        'npk' => '210099',
+        'email' => 'akun.nonaktif@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => false,
+    ]);
+    $inactive->assignRole('Operator');
+
+    Auth::login($admin);
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    expect(UserResource::canManageUsers())->toBeTrue()
+        ->and(UserResource::canCreate())->toBeTrue()
+        ->and(UserResource::canEdit($inactive))->toBeTrue();
+
+    $component = Livewire::test(ListUsers::class)
+        ->assertOk()
+        ->assertSee('Kartu')
+        ->assertSee('Tabel Kelola')
+        ->assertSee(__('user.create_user'))
+        ->assertSee(UserResource::getUrl('edit', ['record' => $admin]))
+        ->assertDontSee('Akun Nonaktif');
+
+    // Admin dapat memfilter status Nonaktif pada mode kartu
+    $component->call('setStatusFilter', 'inactive')
+        ->assertSee('Akun Nonaktif')
+        ->assertSee('Nonaktif');
+
+    // Admin dapat beralih ke mode Tabel Kelola
+    $component->call('setViewMode', 'table');
+    expect($component->instance()->resolvedViewMode)->toBe('table');
+    $component->assertSee('Akun Nonaktif');
+});
+
+test('ListUsers supports search, role filter, online toggle, sorting, and left/right pagination', function (): void {
     $viewer = User::query()->create([
         'name' => 'Andi Pratama',
         'npk' => '260001',
@@ -228,7 +301,6 @@ test('MemberDirectory supports search, role filter, online toggle, sorting, and 
 
     Cache::put('user-is-online-'.$sparepart->id, true, now()->addMinutes(5));
 
-    // Zaki punya 6 aktivitas hari ini, Andi punya 2 aktivitas hari ini, Citra 0
     for ($i = 1; $i <= 6; $i++) {
         DB::table('delivery_order_receipts')->insert([
             'delivery_order_no' => "DO-ZAKI-{$i}",
@@ -249,58 +321,49 @@ test('MemberDirectory supports search, role filter, online toggle, sorting, and 
     Auth::login($viewer);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-    $component = Livewire::test(MemberDirectory::class)
-        ->assertOk();
+    $component = Livewire::test(ListUsers::class)->assertOk();
 
-    // Default sort (online dahulu, lalu aktivitas hari ini): Zaki (online, 6) -> Andi (online, 2) -> Citra (offline, 0)
     $items = $component->instance()->filteredMembers['items'];
     expect(array_column($items, 'name'))->toBe(['Zaki Sparepart', 'Andi Pratama', 'Citra Offline'])
         ->and($items[0]['today_activity_count'])->toBe(6)
         ->and($items[1]['today_activity_count'])->toBe(2)
         ->and($items[2]['today_activity_count'])->toBe(0);
 
-    // Filter pencarian NPK
-    $component->set('search', '260002')
+    $component->set('directorySearch', '260002')
         ->assertSee('Zaki Sparepart')
         ->assertDontSee('Andi Pratama');
 
-    // Filter role
-    $component->call('resetFilters')
+    $component->call('resetDirectoryFilters')
         ->call('setRoleFilter', 'Operator')
         ->assertSee('Andi Pratama')
         ->assertDontSee('Zaki Sparepart');
 
-    // Filter online saja
-    $component->call('resetFilters')
+    $component->call('resetDirectoryFilters')
         ->call('toggleOnlyOnline')
         ->assertSee('Zaki Sparepart')
         ->assertSee('Andi Pratama')
         ->assertDontSee('Citra Offline');
 
-    // Urutkan nama A-Z + uji pagination tombol kiri & kanan (perPage = 2 -> 2 halaman)
-    $component->call('resetFilters')
+    $component->call('resetDirectoryFilters')
         ->set('sortBy', 'name')
         ->set('perPage', 2)
         ->assertSee('1 / 2')
         ->assertSeeHtml('aria-label="Halaman sebelumnya"')
-        ->assertSeeHtml('aria-label="Halaman berikutnya"')
-        ->assertDontSee('Muat Anggota Lainnya');
+        ->assertSeeHtml('aria-label="Halaman berikutnya"');
 
     expect(array_column($component->instance()->filteredMembers['items'], 'name'))
         ->toBe(['Andi Pratama', 'Citra Offline']);
 
-    $component->call('nextPage')
-        ->assertSee('2 / 2');
+    $component->call('nextDirectoryPage')->assertSee('2 / 2');
     expect(array_column($component->instance()->filteredMembers['items'], 'name'))
         ->toBe(['Zaki Sparepart']);
 
-    $component->call('previousPage')
-        ->assertSee('1 / 2');
+    $component->call('previousDirectoryPage')->assertSee('1 / 2');
     expect(array_column($component->instance()->filteredMembers['items'], 'name'))
         ->toBe(['Andi Pratama', 'Citra Offline']);
 });
 
-test('MemberDirectory is wired as Daftar Pengguna inside Master & Sistem, User Menu, LeftRailMenuService, and Global Search', function (): void {
+test('single unified Daftar Pengguna navigation is wired cleanly without duplicate entries and old route redirects', function (): void {
     $user = User::query()->create([
         'name' => 'Rina Operator',
         'npk' => '270001',
@@ -314,17 +377,25 @@ test('MemberDirectory is wired as Daftar Pengguna inside Master & Sistem, User M
     $panel = Filament::getPanel('admin');
     Filament::setCurrentPanel($panel);
 
-    expect($panel->getUserMenuItems())->toHaveKey('member_directory')
-        ->and(MemberDirectory::getNavigationLabel())->toBe(__('Daftar Pengguna'))
-        ->and(MemberDirectory::getNavigationGroup())->toBe(__('Kelola Pengguna'));
+    // Tidak ada menu duplikat: MemberDirectory tidak diregister ke navigasi dan mengarah ke UserResource
+    expect(MemberDirectory::shouldRegisterNavigation())->toBeFalse()
+        ->and(UserResource::getNavigationLabel())->toBe(__('Daftar Pengguna'))
+        ->and(UserResource::getNavigationGroup())->toBe('Kelola Pengguna')
+        ->and($panel->getUserMenuItems())->toHaveKey('member_directory');
 
+    Livewire::test(MemberDirectory::class)
+        ->assertRedirect(UserResource::getUrl('index'));
+
+    // LeftRailMenuService hanya memiliki 1 entri 'users' (Daftar Pengguna) di Data Master & Sistem
     $railService = app(LeftRailMenuService::class);
     $available = $railService->availableCustomizableItems();
-    expect($available)->toHaveKey('member_directory')
-        ->and($available['member_directory']['label'])->toBe(__('Daftar Pengguna'))
-        ->and($available['member_directory']['group'])->toBe(__('Data Master & Sistem'))
-        ->and($railService->shortLabelFor('member_directory', 'Daftar Pengguna'))->toBe(__('Pengguna'));
+    expect($available)->toHaveKey('users')
+        ->and($available)->not->toHaveKey('member_directory')
+        ->and($available['users']['label'])->toBe(__('Daftar Pengguna'))
+        ->and($available['users']['group'])->toBe(__('Data Master & Sistem'))
+        ->and($railService->shortLabelFor('users', 'Daftar Pengguna'))->toBe(__('Pengguna'));
 
+    // MegaMenuTopbar menampilkan Daftar Pengguna di Master & Sistem -> Pengguna
     $panel->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups([
         NavigationGroup::make()->items([
             NavigationItem::make('Dashboard')
@@ -333,7 +404,7 @@ test('MemberDirectory is wired as Daftar Pengguna inside Master & Sistem, User M
         ]),
         NavigationGroup::make('Kelola Pengguna')->items([
             NavigationItem::make('Daftar Pengguna')
-                ->url('/admin/daftar-anggota')
+                ->url('/admin/users')
                 ->icon('heroicon-o-user-group'),
         ]),
     ]));
@@ -346,7 +417,12 @@ test('MemberDirectory is wired as Daftar Pengguna inside Master & Sistem, User M
         ->and($master['columns'][0]['title'])->toBe(__('Pengguna'))
         ->and($master['columns'][0]['items'][0]['label'])->toBe('Daftar Pengguna');
 
+    // Global Search menemukan menu Daftar Pengguna, namun hasil record UserResource tetap dibatasi izin View Any User
     $searchResults = app(SystemGlobalSearchProvider::class)->getResults('daftar pengguna');
     $menuCategory = $searchResults?->getCategories()['Menu & Halaman'] ?? collect();
     expect($menuCategory->pluck('title')->all())->toContain('Daftar Pengguna');
+
+    $userResults = app(SystemGlobalSearchProvider::class)->getResults('Rina Operator');
+    $userCategory = $userResults?->getCategories()[UserResource::getPluralModelLabel()] ?? collect();
+    expect($userCategory)->toBeEmpty();
 });

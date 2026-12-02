@@ -8,7 +8,6 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EmailGrsSettings;
 use App\Filament\Pages\LaporanBulananReceiving;
 use App\Filament\Pages\LaporanMaterialDiambil;
-use App\Filament\Pages\MemberDirectory;
 use App\Filament\Pages\MonitoringMaterial;
 use App\Filament\Pages\NonStockAgingMonitoring;
 use App\Filament\Pages\ScanWarehouseTransmittal;
@@ -55,7 +54,7 @@ class LeftRailMenuService
             'invoicing_receipts',
             'scan_warehouse_transmittal',
             'non_stock_aging',
-            'member_directory',
+            'users',
         ];
     }
 
@@ -333,20 +332,11 @@ class LeftRailMenuService
                 'locked' => false,
             ],
             [
-                'key' => 'member_directory',
+                'key' => 'users',
                 'label' => __('Daftar Pengguna'),
                 'group' => __('Data Master & Sistem'),
-                'class' => MemberDirectory::class,
-                'icon' => 'heroicon-o-user-group',
-                'exact' => true,
-                'locked' => false,
-            ],
-            [
-                'key' => 'users',
-                'label' => __('Pengguna'),
-                'group' => __('Data Master & Sistem'),
                 'class' => UserResource::class,
-                'icon' => 'heroicon-o-users',
+                'icon' => 'heroicon-o-user-group',
                 'exact' => false,
                 'locked' => false,
             ],
@@ -516,7 +506,6 @@ class LeftRailMenuService
     {
         return match ($key) {
             self::DASHBOARD_KEY => __('Dashboard'),
-            'member_directory' => __('Pengguna'),
             'delivery_order_receipts' => __('DO'),
             'delivery_order_receipt_details' => __('Detail DO'),
             'monitoring_material' => __('Material'),
@@ -544,7 +533,7 @@ class LeftRailMenuService
             'location_receivings' => __('Lokasi'),
             'calendar_notes' => __('Kalender'),
             'pic_material_assignments' => __('PIC'),
-            'users' => __('User'),
+            'users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
     }

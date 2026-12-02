@@ -16,6 +16,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 use UnitEnum;
 
 class UserResource extends Resource
@@ -26,13 +27,35 @@ class UserResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Kelola Pengguna';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::Users;
+    protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::UserGroup;
+
+    public static function canAccess(): bool
+    {
+        return filament()->auth()->check();
+    }
+
+    /**
+     * Memeriksa apakah pengguna saat ini memiliki izin pengelolaan akun (kelola tabel, tambah, ubah, hapus, atau Developer).
+     */
+    public static function canManageUsers(): bool
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        return static::canViewAny()
+            || static::canCreate()
+            || $user->can('Update User')
+            || $user->can('Delete User')
+            || $user->hasRole('Developer');
+    }
 
     public static function getNavigationLabel(): string
     {
-        return __('user.user_label');
+        return __('Daftar Pengguna');
     }
 
     public static function getModelLabel(): string
@@ -42,12 +65,12 @@ class UserResource extends Resource
 
     public static function getPluralModelLabel(): string
     {
-        return __('user.users');
+        return __('Daftar Pengguna');
     }
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?int $navigationSort = 101;
+    protected static ?int $navigationSort = 100;
 
     protected static ?string $slug = 'users';
 

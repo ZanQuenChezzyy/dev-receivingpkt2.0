@@ -74,14 +74,14 @@
                     <div class="flex items-center gap-2">
                         <button
                             type="button"
-                            x-on:click="document.referrer ? window.history.back() : Livewire.navigate('{{ \App\Filament\Pages\MemberDirectory::getUrl() }}')"
+                            x-on:click="document.referrer ? window.history.back() : Livewire.navigate('{{ \App\Filament\Resources\Users\UserResource::getUrl('index') }}')"
                             class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-black/55 text-white backdrop-blur-md border border-white/15 transition-colors cursor-pointer"
                         >
                             <x-heroicon-m-arrow-left class="w-3.5 h-3.5" />
                             Kembali
                         </button>
                         <a
-                            href="{{ \App\Filament\Pages\MemberDirectory::getUrl() }}"
+                            href="{{ \App\Filament\Resources\Users\UserResource::getUrl('index') }}"
                             wire:navigate
                             class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-black/55 text-white backdrop-blur-md border border-white/15 transition-colors"
                         >

@@ -89,7 +89,6 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
      */
     private const MENU_KEYWORD_ALIASES = [
         'dashboard' => ['beranda admin', 'ringkasan', 'utama', 'overview', 'home', 'statistik'],
-        'daftar-anggota' => ['daftar pengguna', 'daftar user', 'daftar anggota', 'anggota', 'direktori', 'semua user', 'rekan kerja', 'tim receiving', 'profil rekan'],
         'delivery-order-receipts' => ['do', 'delivery order', 'penerimaan barang', 'receiving', '103', 'dof'],
         'delivery-order-receipt-details' => ['detail do', 'item do', 'material do', 'rincian barang'],
         'grs-rdtvs' => ['grs', 'rdtv', 'slip', 'qc', 'dokumen grs'],
@@ -119,7 +118,7 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
         'warehouse-destinations' => ['gudang tujuan', 'tujuan pengiriman', 'warehouse'],
         'requesting-units' => ['unit peminta', 'departemen', 'pic unit', 'avp', 'vp', 'requisitioner'],
         'pic-material-assignments' => ['pic material', 'pembagian pic', 'penanggung jawab'],
-        'users' => ['pengguna', 'user', 'akun', 'npk', 'karyawan'],
+        'users' => ['daftar pengguna', 'daftar user', 'daftar anggota', 'kelola pengguna', 'pengguna', 'user', 'akun', 'npk', 'karyawan', 'direktori', 'rekan kerja'],
         'roles' => ['role', 'peran', 'jabatan', 'hak akses'],
         'permissions' => ['permission', 'izin', 'akses'],
     ];
@@ -876,6 +875,7 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
             [
                 'resource' => UserResource::class,
                 'label' => UserResource::getPluralModelLabel(),
+                'authorize' => fn (): bool => UserResource::canViewAny(),
                 'attributes' => [
                     'name',
                     'npk',
@@ -930,7 +930,11 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
     {
         $resource = $definition['resource'];
 
-        if (! $resource::canAccess()) {
+        $authorized = isset($definition['authorize'])
+            ? (bool) ($definition['authorize'])()
+            : $resource::canAccess();
+
+        if (! $authorized) {
             return collect();
         }
 
