@@ -253,55 +253,48 @@ class ProfileCoverOptimizer
             $im = $im->coalesceImages();
             $frameCount = $im->getNumberImages();
 
+            if ($frameCount === 0) {
+                $im->clear();
+                $im->destroy();
+
+                return null;
+            }
+
             // Jika frame sangat banyak (>100), lewati tiap frame ganjil sambil menggandakan delay
             // agar kecepatan gerak tetap sama persis namun RAM & ukuran turun 2x lipat.
             $skipStride = $frameCount > self::MAX_ANIMATED_FRAMES ? 2 : 1;
             $quality = $frameCount > 80 ? 64 : 70;
 
-            $output = new Imagick;
-            $output->setFormat('webp');
-
-            $index = 0;
-            foreach ($im as $frame) {
-                if ($skipStride > 1 && ($index % $skipStride) !== 0) {
-                    $index++;
-
-                    continue;
+            if ($skipStride > 1) {
+                for ($i = $frameCount - 1; $i >= 0; $i--) {
+                    $im->setIteratorIndex($i);
+                    if (($i % $skipStride) !== 0) {
+                        $im->removeImage();
+                    } else {
+                        $delay = max(1, (int) $im->getImageDelay());
+                        $im->setImageDelay($delay * $skipStride);
+                    }
                 }
-
-                $cloned = clone $frame;
-                if ($cloned->getImageWidth() > self::MAX_ANIMATED_WIDTH) {
-                    $cloned->thumbnailImage(self::MAX_ANIMATED_WIDTH, 0);
-                }
-
-                if ($skipStride > 1) {
-                    $delay = max(1, (int) $cloned->getImageDelay());
-                    $cloned->setImageDelay($delay * $skipStride);
-                }
-
-                $cloned->setImageFormat('webp');
-                $cloned->setOption('webp:method', '2');
-                $cloned->setImageCompressionQuality($quality);
-                $output->addImage($cloned);
-                $cloned->clear();
-                $cloned->destroy();
-                $index++;
             }
 
+            $im->setOption('webp:lossless', 'false');
+            $im->setOption('webp:method', '2');
+
+            foreach ($im as $frame) {
+                if ($frame->getImageWidth() > self::MAX_ANIMATED_WIDTH) {
+                    $frame->thumbnailImage(self::MAX_ANIMATED_WIDTH, 0);
+                }
+
+                $frame->setImageFormat('webp');
+                $frame->setOption('webp:lossless', 'false');
+                $frame->setOption('webp:method', '2');
+                $frame->setImageCompressionQuality($quality);
+            }
+
+            $im->setImageIterations(0);
+            $im->writeImages($tmpTargetWebp, true);
             $im->clear();
             $im->destroy();
-
-            if ($output->getNumberImages() === 0) {
-                $output->clear();
-                $output->destroy();
-
-                return null;
-            }
-
-            $output->setImageIterations(0);
-            $output->writeImages($tmpTargetWebp, true);
-            $output->clear();
-            $output->destroy();
 
             $newSize = is_file($tmpTargetWebp) ? (int) (@filesize($tmpTargetWebp) ?: 0) : 0;
 
