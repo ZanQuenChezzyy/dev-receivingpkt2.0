@@ -309,7 +309,7 @@
                             @elseif ($badgeProgress['has_any_pending_gift'])
                                 Belum ada badge Eksklusif yang dibuka. Saldo <strong>{{ number_format($coinBalance, 0, ',', '.') }} {{ $coinName }}</strong> Anda sudah mencukupi; klik <strong>Tukar Coin</strong> untuk membuka badge Eksklusif pertama.
                             @else
-                                Belum ada badge Eksklusif yang dibuka. Kumpulkan <strong>1.000 {{ $coinName }}</strong> (40 aktivitas) untuk menukar badge Eksklusif pertama, atau <strong>30.000 {{ $coinName }}</strong> untuk badge Tier Tertinggi.
+                                Belum ada badge Eksklusif yang dibuka. Kumpulkan <strong>{{ number_format(\App\Services\BadgeMilestoneService::EXCLUSIVE_BADGE_COST, 0, ',', '.') }} {{ $coinName }}</strong> ({{ number_format((int) ceil(\App\Services\BadgeMilestoneService::EXCLUSIVE_BADGE_COST / max(1, $coinsPerActivity)), 0, ',', '.') }} aktivitas) untuk menukar badge Eksklusif pertama, atau <strong>{{ number_format(\App\Services\BadgeMilestoneService::MYTHIC_BADGE_COST, 0, ',', '.') }} {{ $coinName }}</strong> untuk badge Tier Tertinggi.
                             @endif
                         </div>
                     @endif

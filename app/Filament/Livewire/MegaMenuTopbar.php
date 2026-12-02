@@ -243,7 +243,7 @@ class MegaMenuTopbar extends Topbar
                         'expand_warehouse' => false,
                     ],
                     [
-                        'title' => __('Kelola Pengguna'),
+                        'title' => __('Anggota & Pengguna'),
                         'accent' => 'orange',
                         'aliases' => ['Kelola Pengguna'],
                         'expand_warehouse' => false,

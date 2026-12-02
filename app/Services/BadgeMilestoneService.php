@@ -20,9 +20,9 @@ class BadgeMilestoneService
 
     public const COINS_PER_ACTIVITY = 25;
 
-    public const EXCLUSIVE_BADGE_COST = 1000;
+    public const EXCLUSIVE_BADGE_COST = 30000;
 
-    public const MYTHIC_BADGE_COST = 30000;
+    public const MYTHIC_BADGE_COST = 60000;
 
     public const MILESTONE_EXCLUSIVE_STEP = 5000;
 
@@ -154,11 +154,14 @@ class BadgeMilestoneService
 
         $displayRole = $roleNames[0] ?? 'Pengguna';
 
+        $exclusiveCostLabel = number_format(self::EXCLUSIVE_BADGE_COST, 0, ',', '.');
+        $mythicCostLabel = number_format(self::MYTHIC_BADGE_COST, 0, ',', '.');
+
         return [
             'track' => self::TRACK_TOTAL_ACTIVITY,
             'role_label' => $displayRole,
             'mission_title' => 'Sistem Poin '.self::COIN_NAME,
-            'mission_description' => 'Setiap 1 aktivitas operasional bernilai '.self::COINS_PER_ACTIVITY.' '.self::COIN_NAME.'. Tukarkan saldo koin untuk membuka Badge Eksklusif (1.000 Coin) atau Badge Tier Tertinggi (30.000 Coin).',
+            'mission_description' => 'Setiap 1 aktivitas operasional bernilai '.self::COINS_PER_ACTIVITY.' '.self::COIN_NAME.'. Tukarkan saldo koin untuk membuka Badge Eksklusif ('.$exclusiveCostLabel.' Coin) atau Badge Tier Tertinggi ('.$mythicCostLabel.' Coin).',
             'unit_label' => 'Aktivitas',
         ];
     }
@@ -453,12 +456,17 @@ class BadgeMilestoneService
             default => number_format($coinBalance, 0, ',', '.').' / '.number_format(self::MYTHIC_BADGE_COST, 0, ',', '.').' Coin',
         };
 
+        $exclusiveCostFormatted = number_format(self::EXCLUSIVE_BADGE_COST, 0, ',', '.');
+        $exclusiveActivitiesFormatted = number_format((int) ceil(self::EXCLUSIVE_BADGE_COST / self::COINS_PER_ACTIVITY), 0, ',', '.');
+        $mythicCostFormatted = number_format(self::MYTHIC_BADGE_COST, 0, ',', '.');
+        $mythicActivitiesFormatted = number_format((int) ceil(self::MYTHIC_BADGE_COST / self::COINS_PER_ACTIVITY), 0, ',', '.');
+
         $milestones = [
             [
                 'key' => 'coin_'.self::EXCLUSIVE_BADGE_COST,
                 'target' => self::EXCLUSIVE_BADGE_COST,
-                'title' => 'Badge Eksklusif (1.000 '.self::COIN_NAME.')',
-                'reward_label' => 'Harga 1.000 '.self::COIN_NAME.' per badge (setara 40 aktivitas) • '.$claimedStandardCount.'/'.$totalStandardCount.' badge terbuka.',
+                'title' => 'Badge Eksklusif ('.$exclusiveCostFormatted.' '.self::COIN_NAME.')',
+                'reward_label' => 'Harga '.$exclusiveCostFormatted.' '.self::COIN_NAME.' per badge (setara '.$exclusiveActivitiesFormatted.' aktivitas) • '.$claimedStandardCount.'/'.$totalStandardCount.' badge terbuka.',
                 'reached' => $hasFullAccess || $allStandardClaimed || $coinBalance >= self::EXCLUSIVE_BADGE_COST,
                 'completed' => $hasFullAccess || $allStandardClaimed,
                 'percent' => $standardPercent,
@@ -467,8 +475,8 @@ class BadgeMilestoneService
             [
                 'key' => 'coin_'.self::MYTHIC_BADGE_COST,
                 'target' => self::MYTHIC_BADGE_COST,
-                'title' => 'Badge Tier Tertinggi (30.000 '.self::COIN_NAME.')',
-                'reward_label' => 'Harga 30.000 '.self::COIN_NAME.' per badge (setara 1.200 aktivitas): '.$mythicNames.' • '.$claimedMythicCount.'/'.$totalMythicCount.' terbuka.',
+                'title' => 'Badge Tier Tertinggi ('.$mythicCostFormatted.' '.self::COIN_NAME.')',
+                'reward_label' => 'Harga '.$mythicCostFormatted.' '.self::COIN_NAME.' per badge (setara '.$mythicActivitiesFormatted.' aktivitas): '.$mythicNames.' • '.$claimedMythicCount.'/'.$totalMythicCount.' terbuka.',
                 'reached' => $hasFullAccess || $allMythicClaimed || $coinBalance >= self::MYTHIC_BADGE_COST,
                 'completed' => $hasFullAccess || $allMythicClaimed,
                 'percent' => $mythicPercent,
@@ -556,7 +564,10 @@ class BadgeMilestoneService
         $newlyNotified = [];
         $profileUrl = $this->resolveProfileUrl();
 
-        // Ambang 1.000 Mokondo Coin: cukup untuk menukar 1 Badge Eksklusif
+        $exclusiveCostFormatted = number_format(self::EXCLUSIVE_BADGE_COST, 0, ',', '.');
+        $mythicCostFormatted = number_format(self::MYTHIC_BADGE_COST, 0, ',', '.');
+
+        // Ambang Badge Eksklusif: cukup untuk menukar 1 Badge Eksklusif
         $exclusiveKey = 'coin_'.self::EXCLUSIVE_BADGE_COST;
         if (
             $coinBalance >= self::EXCLUSIVE_BADGE_COST
@@ -568,13 +579,13 @@ class BadgeMilestoneService
 
             $this->sendGiftNotification(
                 user: $user,
-                title: 'Saldo '.self::COIN_NAME.' Siap Ditukar (1.000 Coin)',
-                body: 'Selamat '.$user->name.'! Saldo Anda saat ini '.number_format($coinBalance, 0, ',', '.').' '.self::COIN_NAME.'. Tukarkan 1.000 '.self::COIN_NAME.' di Pengaturan Profil untuk membuka Badge Eksklusif pilihan Anda.',
+                title: 'Saldo '.self::COIN_NAME.' Siap Ditukar ('.$exclusiveCostFormatted.' Coin)',
+                body: 'Selamat '.$user->name.'! Saldo Anda saat ini '.number_format($coinBalance, 0, ',', '.').' '.self::COIN_NAME.'. Tukarkan '.$exclusiveCostFormatted.' '.self::COIN_NAME.' di Pengaturan Profil untuk membuka Badge Eksklusif pilihan Anda.',
                 profileUrl: $profileUrl,
             );
         }
 
-        // Ambang 30.000 Mokondo Coin: cukup untuk menukar 1 Badge Tier Tertinggi
+        // Ambang Badge Tier Tertinggi: cukup untuk menukar 1 Badge Tier Tertinggi
         $mythicKey = 'coin_'.self::MYTHIC_BADGE_COST;
         if (
             $coinBalance >= self::MYTHIC_BADGE_COST
@@ -587,7 +598,7 @@ class BadgeMilestoneService
 
             $this->sendGiftNotification(
                 user: $user,
-                title: 'Saldo '.self::COIN_NAME.' Mencapai 30.000 Coin',
+                title: 'Saldo '.self::COIN_NAME.' Mencapai '.$mythicCostFormatted.' Coin',
                 body: 'Pencapaian luar biasa, '.$user->name.'! Saldo Anda mencapai '.number_format($coinBalance, 0, ',', '.').' '.self::COIN_NAME.' dan dapat ditukar dengan Badge Tier Tertinggi ('.$mythicList.').',
                 profileUrl: $profileUrl,
             );

@@ -195,8 +195,8 @@ test('Regular staff user can customize Classic Clean badge while exclusive anima
         ->assertSee('Sparkling Lightning')
         ->assertSee('Blazing Ember')
         ->assertSee('Solar Aurora')
-        ->assertSee('Harga 1.000 Mokondo Coin (kurang 1.000 Coin / 40 aktivitas lagi).')
         ->assertSee('Harga 30.000 Mokondo Coin (kurang 30.000 Coin / 1.200 aktivitas lagi).')
+        ->assertSee('Harga 60.000 Mokondo Coin (kurang 60.000 Coin / 2.400 aktivitas lagi).')
         ->fillForm([
             'name' => 'Staff Biasa',
             'npk' => '2100103',
@@ -325,7 +325,7 @@ test('Developer can grant and revoke exclusive animated badge access for any use
         ->and(UserBadgeRenderer::render($staff))->not->toContain('pkt-user-pill--');
 });
 
-test('regular user earns 25 Mokondo Coin per activity and redeems exclusive badges at 1000 coins and mythic badges at 30000 coins', function (): void {
+test('regular user earns 25 Mokondo Coin per activity and redeems exclusive badges at 30000 coins and mythic badges at 60000 coins', function (): void {
     $andre = User::query()->create([
         'name' => 'Andre Receiving',
         'npk' => '2100401',
@@ -339,86 +339,86 @@ test('regular user earns 25 Mokondo Coin per activity and redeems exclusive badg
 
     $service = app(BadgeMilestoneService::class);
 
-    // 1. 39 aktivitas = 975 Mokondo Coin: belum cukup menukar badge 1.000 Coin & belum ada notifikasi
-    expect(BadgeMilestoneService::coinsFromActivities(39))->toBe(975)
-        ->and($service->syncMilestonesAndNotify($andre, doCountOverride: 39))->toBe([])
-        ->and($service->claimGiftBadge($andre, User::DEVELOPER_BADGE_ELECTRIC, doCountOverride: 39))->toBeFalse()
+    // 1. 1.199 aktivitas = 29.975 Mokondo Coin: belum cukup menukar badge 30.000 Coin & belum ada notifikasi
+    expect(BadgeMilestoneService::coinsFromActivities(1199))->toBe(29975)
+        ->and($service->syncMilestonesAndNotify($andre, doCountOverride: 1199))->toBe([])
+        ->and($service->claimGiftBadge($andre, User::DEVELOPER_BADGE_ELECTRIC, doCountOverride: 1199))->toBeFalse()
         ->and(DB::table('notifications')->where('notifiable_id', $andre->id)->count())->toBe(0);
 
-    // 2. 40 aktivitas = 1.000 Mokondo Coin: dapat 1 notifikasi (tidak duplikat) & cukup untuk menukar 1 badge Eksklusif
-    expect($service->syncMilestonesAndNotify($andre, doCountOverride: 40))->toBe(['coin_1000'])
-        ->and($service->syncMilestonesAndNotify($andre->fresh(), doCountOverride: 40))->toBe([])
+    // 2. 1.200 aktivitas = 30.000 Mokondo Coin: dapat 1 notifikasi (tidak duplikat) & cukup untuk menukar 1 badge Eksklusif
+    expect($service->syncMilestonesAndNotify($andre, doCountOverride: 1200))->toBe(['coin_30000'])
+        ->and($service->syncMilestonesAndNotify($andre->fresh(), doCountOverride: 1200))->toBe([])
         ->and(DB::table('notifications')->where('notifiable_id', $andre->id)->count())->toBe(1);
 
-    $progress1k = $service->getProgress($andre->fresh(), doCountOverride: 40);
-    expect($progress1k['earned_coins'])->toBe(1000)
-        ->and($progress1k['spent_coins'])->toBe(0)
-        ->and($progress1k['coin_balance'])->toBe(1000)
-        ->and($progress1k['affordable_standard_count'])->toBe(1)
-        ->and($progress1k['pending_choice_slots'])->toBe(1)
-        ->and($progress1k['claimable_choice_badges'])->toBe(array_keys(User::standardExclusiveBadgeOptions()))
-        ->and($progress1k['claimable_mythic_badges'])->toBe([])
-        ->and($progress1k['can_claim_solar_aurora'])->toBeFalse();
+    $progress30k = $service->getProgress($andre->fresh(), doCountOverride: 1200);
+    expect($progress30k['earned_coins'])->toBe(30000)
+        ->and($progress30k['spent_coins'])->toBe(0)
+        ->and($progress30k['coin_balance'])->toBe(30000)
+        ->and($progress30k['affordable_standard_count'])->toBe(1)
+        ->and($progress30k['pending_choice_slots'])->toBe(1)
+        ->and($progress30k['claimable_choice_badges'])->toBe(array_keys(User::standardExclusiveBadgeOptions()))
+        ->and($progress30k['claimable_mythic_badges'])->toBe([])
+        ->and($progress30k['can_claim_solar_aurora'])->toBeFalse();
 
-    // Andre menukar 1.000 Coin untuk Royal Obsidian -> saldo terpotong menjadi 0, tidak bisa tukar badge ke-2 di 40 maupun 79 aktivitas
-    expect($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_OBSIDIAN_GOLD, doCountOverride: 40))->toBeTrue();
+    // Andre menukar 30.000 Coin untuk Royal Obsidian -> saldo terpotong menjadi 0, tidak bisa tukar badge ke-2 di 1.200 maupun 2.399 aktivitas
+    expect($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_OBSIDIAN_GOLD, doCountOverride: 1200))->toBeTrue();
     $andre->refresh();
 
-    expect($andre->mokondo_coins_spent)->toBe(1000)
+    expect($andre->mokondo_coins_spent)->toBe(30000)
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_OBSIDIAN_GOLD))->toBeTrue()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_FLAME))->toBeFalse()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_PKT_COMBO))->toBeFalse()
         ->and($andre->resolvedDeveloperBadgeStyle())->toBe(User::DEVELOPER_BADGE_OBSIDIAN_GOLD)
-        ->and($service->claimGiftBadge($andre, User::DEVELOPER_BADGE_FLAME, doCountOverride: 40))->toBeFalse()
-        ->and($service->claimGiftBadge($andre, User::DEVELOPER_BADGE_FLAME, doCountOverride: 79))->toBeFalse();
+        ->and($service->claimGiftBadge($andre, User::DEVELOPER_BADGE_FLAME, doCountOverride: 1200))->toBeFalse()
+        ->and($service->claimGiftBadge($andre, User::DEVELOPER_BADGE_FLAME, doCountOverride: 2399))->toBeFalse();
 
-    // 3. 80 aktivitas = 2.000 Coin diperoleh - 1.000 terpakai = saldo 1.000 Coin -> cukup menukar badge Eksklusif ke-2
-    $progress2k = $service->getProgress($andre->fresh(), doCountOverride: 80);
-    expect($progress2k['coin_balance'])->toBe(1000)
-        ->and($progress2k['affordable_standard_count'])->toBe(1)
-        ->and($progress2k['claimable_choice_badges'])->toBe([
+    // 3. 2.400 aktivitas = 60.000 Coin diperoleh - 30.000 terpakai = saldo 30.000 Coin -> cukup menukar badge Eksklusif ke-2
+    $progress60k = $service->getProgress($andre->fresh(), doCountOverride: 2400);
+    expect($progress60k['coin_balance'])->toBe(30000)
+        ->and($progress60k['affordable_standard_count'])->toBe(1)
+        ->and($progress60k['claimable_choice_badges'])->toBe([
             User::DEVELOPER_BADGE_ELECTRIC,
             User::DEVELOPER_BADGE_FLAME,
             User::DEVELOPER_BADGE_ARCTIC_PLATINUM,
             User::DEVELOPER_BADGE_AMETHYST_CROWN,
             User::DEVELOPER_BADGE_ROSE_TITANIUM,
         ])
-        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_ROSE_TITANIUM, doCountOverride: 80))->toBeTrue()
-        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_FLAME, doCountOverride: 80))->toBeFalse()
-        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_FLAME, doCountOverride: 119))->toBeFalse();
+        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_ROSE_TITANIUM, doCountOverride: 2400))->toBeTrue()
+        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_FLAME, doCountOverride: 2400))->toBeFalse()
+        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_FLAME, doCountOverride: 3599))->toBeFalse();
 
     $andre->refresh();
-    expect($andre->mokondo_coins_spent)->toBe(2000)
+    expect($andre->mokondo_coins_spent)->toBe(60000)
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_OBSIDIAN_GOLD))->toBeTrue()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_ROSE_TITANIUM))->toBeTrue()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_FLAME))->toBeFalse()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_PKT_COMBO))->toBeFalse();
 
-    // 4. Di bawah saldo 30.000 Coin (1.279 aktivitas = 31.975 - 2.000 = 29.975 Coin): Tier Tertinggi masih terkunci
-    expect($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_PKT_COMBO, doCountOverride: 1279))->toBeFalse();
+    // 4. Di bawah saldo 60.000 Coin (4.799 aktivitas = 119.975 - 60.000 = 59.975 Coin): Tier Tertinggi masih terkunci
+    expect($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_PKT_COMBO, doCountOverride: 4799))->toBeFalse();
 
-    // 5. Mencapai saldo 30.000 Coin (1.280 aktivitas = 32.000 - 2.000 = 30.000 Coin): notifikasi coin_30000 terkirim & siap menukar 1 badge Tier Tertinggi
-    expect($service->syncMilestonesAndNotify($andre->fresh(), doCountOverride: 1280))->toBe(['coin_30000'])
-        ->and($service->syncMilestonesAndNotify($andre->fresh(), doCountOverride: 1280))->toBe([]);
+    // 5. Mencapai saldo 60.000 Coin (4.800 aktivitas = 120.000 - 60.000 = 60.000 Coin): notifikasi coin_60000 terkirim & siap menukar 1 badge Tier Tertinggi
+    expect($service->syncMilestonesAndNotify($andre->fresh(), doCountOverride: 4800))->toBe(['coin_60000'])
+        ->and($service->syncMilestonesAndNotify($andre->fresh(), doCountOverride: 4800))->toBe([]);
 
-    $progress30k = $service->getProgress($andre->fresh(), doCountOverride: 1280);
-    expect($progress30k['coin_balance'])->toBe(30000)
-        ->and($progress30k['can_claim_solar_aurora'])->toBeTrue()
-        ->and($progress30k['claimable_mythic_badges'])->toBe([
+    $progressMythic = $service->getProgress($andre->fresh(), doCountOverride: 4800);
+    expect($progressMythic['coin_balance'])->toBe(60000)
+        ->and($progressMythic['can_claim_solar_aurora'])->toBeTrue()
+        ->and($progressMythic['claimable_mythic_badges'])->toBe([
             User::DEVELOPER_BADGE_PKT_COMBO,
             User::DEVELOPER_BADGE_EMERALD_SOVEREIGN,
             User::DEVELOPER_BADGE_CRIMSON_ECLIPSE,
         ])
-        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_PKT_COMBO, doCountOverride: 1280))->toBeTrue()
-        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_EMERALD_SOVEREIGN, doCountOverride: 1280))->toBeFalse();
+        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_PKT_COMBO, doCountOverride: 4800))->toBeTrue()
+        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_EMERALD_SOVEREIGN, doCountOverride: 4800))->toBeFalse();
 
-    // Menambah aktivitas hingga total 3.680 (92.000 Coin diperoleh = 2x1.000 + 3x30.000) untuk menukar 2 badge Tier Tertinggi lainnya
-    expect($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_EMERALD_SOVEREIGN, doCountOverride: 3680))->toBeTrue()
-        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_CRIMSON_ECLIPSE, doCountOverride: 3680))->toBeTrue();
+    // Menambah aktivitas hingga total 9.600 (240.000 Coin diperoleh = 2x30.000 + 3x60.000) untuk menukar 2 badge Tier Tertinggi lainnya
+    expect($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_EMERALD_SOVEREIGN, doCountOverride: 9600))->toBeTrue()
+        ->and($service->claimGiftBadge($andre->fresh(), User::DEVELOPER_BADGE_CRIMSON_ECLIPSE, doCountOverride: 9600))->toBeTrue();
 
     $andre->refresh();
     UserBadgeRenderer::flushCache();
-    expect($andre->mokondo_coins_spent)->toBe(92000)
+    expect($andre->mokondo_coins_spent)->toBe(240000)
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_PKT_COMBO))->toBeTrue()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_EMERALD_SOVEREIGN))->toBeTrue()
         ->and($andre->canUseBadgeStyle(User::DEVELOPER_BADGE_CRIMSON_ECLIPSE))->toBeTrue()
@@ -546,16 +546,17 @@ test('BadgeMilestoneService synchronizes mission progress with Total Aktivitas a
             ->and($metrics['breakdown_text'])->toBe('0 Penerimaan & GRS • 0 Gudang & MIR • 0 Invoice & Monitoring');
     }
 
-    // Uji tampilan saldo Mokondo Coin untuk target 1.000 Coin & 30.000 Coin
+    // Uji tampilan saldo Mokondo Coin untuk target 30.000 Coin & 60.000 Coin
     $progressZero = $service->getProgress($adminSpare, 0);
-    $progressMid = $service->getProgress($adminSpare, 20);
-    $progressAffordable = $service->getProgress($adminSpare, 80);
+    $progressMid = $service->getProgress($adminSpare, 600);
+    $progressAffordable = $service->getProgress($adminSpare, 2400);
 
-    expect($progressZero['milestones'][0]['progress_pill'])->toBe('0 / 1.000 Coin')
-        ->and($progressZero['milestones'][1]['progress_pill'])->toBe('0 / 30.000 Coin')
-        ->and($progressMid['milestones'][0]['progress_pill'])->toBe('500 / 1.000 Coin')
-        ->and($progressMid['milestones'][1]['progress_pill'])->toBe('500 / 30.000 Coin')
-        ->and($progressAffordable['milestones'][0]['progress_pill'])->toBe('Bisa Tukar 2 Badge');
+    expect($progressZero['milestones'][0]['progress_pill'])->toBe('0 / 30.000 Coin')
+        ->and($progressZero['milestones'][1]['progress_pill'])->toBe('0 / 60.000 Coin')
+        ->and($progressMid['milestones'][0]['progress_pill'])->toBe('15.000 / 30.000 Coin')
+        ->and($progressMid['milestones'][1]['progress_pill'])->toBe('15.000 / 60.000 Coin')
+        ->and($progressAffordable['milestones'][0]['progress_pill'])->toBe('Bisa Tukar 2 Badge')
+        ->and($progressAffordable['milestones'][1]['progress_pill'])->toBe('Bisa Tukar 1 Badge');
 
     Auth::login($adminSpare);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -563,7 +564,7 @@ test('BadgeMilestoneService synchronizes mission progress with Total Aktivitas a
     Livewire::test(EditProfile::class)
         ->assertSee('Saldo Mokondo Coin')
         ->assertSee('1 Aktivitas = 25 Mokondo Coin')
-        ->assertSee('0 / 1.000 Coin')
+        ->assertSee('0 / 30.000 Coin')
         ->assertActionExists('claimBadgeGift');
 });
 

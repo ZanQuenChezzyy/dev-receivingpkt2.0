@@ -267,15 +267,15 @@ test('viewing another user profile hides personal badge mission warnings and sho
         ->assertSee('Koleksi badge eksklusif milik User B Rekan')
         ->assertSee('User B Rekan belum membuka badge Eksklusif.')
         ->assertDontSee('Kumpulkan')
-        ->assertDontSee('Menuju 1.000 Mokondo Coin')
+        ->assertDontSee('Menuju 30.000 Mokondo Coin')
         ->assertDontSee('Kurang ');
 
-    // User B melihat profilnya sendiri: progres Mokondo Coin pribadi tetap tampil (1 aktivitas = 25 Coin -> kurang 975 Coin / 39 aktivitas)
+    // User B melihat profilnya sendiri: progres Mokondo Coin pribadi tetap tampil (1 aktivitas = 25 Coin -> kurang 29.975 Coin / 1.199 aktivitas)
     Auth::login($target);
     Livewire::test(MemberProfile::class, ['user' => $target->id])
         ->assertOk()
         ->assertSee('Etalase Koleksi Badge & Mokondo Coin')
         ->assertSee('Kumpulkan')
-        ->assertSee('Menuju 1.000 Mokondo Coin')
-        ->assertSee('Kurang 975 Coin (39 aktivitas)');
+        ->assertSee('Menuju 30.000 Mokondo Coin')
+        ->assertSee('Kurang 29.975 Coin (1.199 aktivitas)');
 });

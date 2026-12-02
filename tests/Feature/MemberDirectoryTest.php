@@ -176,7 +176,9 @@ test('regular non-admin user can browse all active members in MemberDirectory ca
         ->assertSee('Verifikator GRS')
         ->assertSee('250002')
         ->assertSee('Mokondo Coin')
+        ->assertSeeHtml('grid-cols-2 md:grid-cols-3 xl:grid-cols-4')
         ->assertSee(MemberProfile::getUrl(['user' => $invoice->id]))
+        ->assertDontSee('Top Kontributor')
         ->assertDontSee('Karyawan Nonaktif');
 });
 
@@ -281,22 +283,26 @@ test('MemberDirectory is wired into MegaMenuTopbar, User Menu, LeftRailMenuServi
     $panel = Filament::getPanel('admin');
     Filament::setCurrentPanel($panel);
 
-    // 1. User menu item terdaftar
-    expect($panel->getUserMenuItems())->toHaveKey('member_directory');
+    // 1. User menu item & grup Master & Sistem (Kelola Pengguna) terdaftar
+    expect($panel->getUserMenuItems())->toHaveKey('member_directory')
+        ->and(MemberDirectory::getNavigationGroup())->toBe(__('Kelola Pengguna'));
 
-    // 2. LeftRailMenuService mendaftarkan Daftar Anggota
+    // 2. LeftRailMenuService mendaftarkan Daftar Anggota di grup Data Master & Sistem
     $railService = app(LeftRailMenuService::class);
     $available = $railService->availableCustomizableItems();
     expect($available)->toHaveKey('member_directory')
+        ->and($available['member_directory']['group'])->toBe(__('Data Master & Sistem'))
         ->and($railService->defaultShortcutKeys())->toContain('member_directory')
         ->and($railService->shortLabelFor('member_directory', 'Daftar Anggota'))->toBe('Anggota');
 
-    // 3. MegaMenuTopbar merender tautan root tambahan (Daftar Anggota) bersama Dashboard
+    // 3. MegaMenuTopbar mengelompokkan Daftar Anggota ke dalam Master & Sistem -> Anggota & Pengguna
     $panel->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups([
         NavigationGroup::make()->items([
             NavigationItem::make('Dashboard')
                 ->url('/admin')
                 ->icon('heroicon-o-home'),
+        ]),
+        NavigationGroup::make('Kelola Pengguna')->items([
             NavigationItem::make('Daftar Anggota')
                 ->url('/admin/daftar-anggota')
                 ->icon('heroicon-o-user-group'),
@@ -305,7 +311,11 @@ test('MemberDirectory is wired into MegaMenuTopbar, User Menu, LeftRailMenuServi
 
     $topbar = Livewire::test(MegaMenuTopbar::class);
     $structure = $topbar->instance()->getMegaMenuStructure();
-    expect(array_column($structure, 'key'))->toBe(['dashboard', 'daftar_anggota']);
+    $master = collect($structure)->firstWhere('key', 'master');
+
+    expect(array_column($structure, 'key'))->toBe(['dashboard', 'master'])
+        ->and($master['columns'][0]['title'])->toBe(__('Anggota & Pengguna'))
+        ->and($master['columns'][0]['items'][0]['label'])->toBe('Daftar Anggota');
 
     // 4. Global Search dapat menemukan halaman Daftar Anggota dengan alias "daftar user"
     $searchResults = app(SystemGlobalSearchProvider::class)->getResults('daftar user');

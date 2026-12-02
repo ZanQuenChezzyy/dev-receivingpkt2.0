@@ -84,15 +84,6 @@ class LeftRailMenuService
                 'exact' => true,
                 'locked' => true,
             ],
-            [
-                'key' => 'member_directory',
-                'label' => __('Daftar Anggota'),
-                'group' => __('Utama'),
-                'class' => MemberDirectory::class,
-                'icon' => 'heroicon-o-user-group',
-                'exact' => true,
-                'locked' => false,
-            ],
             // Penerimaan & QC
             [
                 'key' => 'delivery_order_receipts',
@@ -339,6 +330,15 @@ class LeftRailMenuService
                 'class' => PicMaterialAssignmentResource::class,
                 'icon' => 'heroicon-o-identification',
                 'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'member_directory',
+                'label' => __('Daftar Anggota'),
+                'group' => __('Data Master & Sistem'),
+                'class' => MemberDirectory::class,
+                'icon' => 'heroicon-o-user-group',
+                'exact' => true,
                 'locked' => false,
             ],
             [

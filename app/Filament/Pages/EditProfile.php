@@ -385,7 +385,7 @@ class EditProfile extends BaseEditProfile
                                             return 'Anda memiliki hak eksklusif penuh untuk seluruh tema Classic Clean, 6 badge Eksklusif, dan 3 badge Tier Tertinggi tanpa memotong saldo '.BadgeMilestoneService::COIN_NAME.'. Perubahan langsung terlihat pada pratinjau di atas.';
                                         }
 
-                                        return 'Pilih tema warna Classic Clean kapan saja. Setiap 1 aktivitas menghasilkan '.BadgeMilestoneService::COINS_PER_ACTIVITY.' '.BadgeMilestoneService::COIN_NAME.'. Tukarkan 1.000 '.BadgeMilestoneService::COIN_NAME.' untuk setiap Badge Eksklusif atau 30.000 '.BadgeMilestoneService::COIN_NAME.' untuk setiap Badge Tier Tertinggi.';
+                                        return 'Pilih tema warna Classic Clean kapan saja. Setiap 1 aktivitas menghasilkan '.BadgeMilestoneService::COINS_PER_ACTIVITY.' '.BadgeMilestoneService::COIN_NAME.'. Tukarkan '.number_format(BadgeMilestoneService::EXCLUSIVE_BADGE_COST, 0, ',', '.').' '.BadgeMilestoneService::COIN_NAME.' untuk setiap Badge Eksklusif atau '.number_format(BadgeMilestoneService::MYTHIC_BADGE_COST, 0, ',', '.').' '.BadgeMilestoneService::COIN_NAME.' untuk setiap Badge Tier Tertinggi.';
                                     })
                                     ->default(function (): string {
                                         /** @var ?User $user */

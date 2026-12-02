@@ -334,7 +334,7 @@ class UserForm
                                             return 'Sebagai Developer, Anda dapat langsung memilih tema Classic Clean, 6 badge Eksklusif, atau 3 badge Tier Tertinggi untuk pengguna ini. Perubahan langsung terlihat pada pratinjau di atas.';
                                         }
 
-                                        return 'Pilih tema Classic Clean atau badge yang sudah dibuka menggunakan '.BadgeMilestoneService::COIN_NAME.' (1.000 Coin untuk Badge Eksklusif, 30.000 Coin untuk Badge Tier Tertinggi).';
+                                        return 'Pilih tema Classic Clean atau badge yang sudah dibuka menggunakan '.BadgeMilestoneService::COIN_NAME.' ('.number_format(BadgeMilestoneService::EXCLUSIVE_BADGE_COST, 0, ',', '.').' Coin untuk Badge Eksklusif, '.number_format(BadgeMilestoneService::MYTHIC_BADGE_COST, 0, ',', '.').' Coin untuk Badge Tier Tertinggi).';
                                     })
                                     ->default(fn (?User $record): string => $record?->resolvedDeveloperBadgeStyle() ?? User::DEVELOPER_BADGE_NONE)
                                     ->live()

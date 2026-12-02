@@ -19,9 +19,9 @@ class MemberDirectory extends Page
 {
     protected static ?string $slug = 'daftar-anggota';
 
-    protected static string|UnitEnum|null $navigationGroup = null;
+    protected static string|UnitEnum|null $navigationGroup = 'Kelola Pengguna';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 100;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
@@ -35,7 +35,7 @@ class MemberDirectory extends Page
 
     public string $roleFilter = 'all';
 
-    public string $sortBy = 'activity';
+    public string $sortBy = 'online';
 
     public bool $onlyOnline = false;
 
@@ -44,6 +44,11 @@ class MemberDirectory extends Page
     public static function canAccess(): bool
     {
         return filament()->auth()->check();
+    }
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('Kelola Pengguna');
     }
 
     public static function getNavigationLabel(): string
@@ -91,7 +96,7 @@ class MemberDirectory extends Page
     {
         $this->search = '';
         $this->roleFilter = 'all';
-        $this->sortBy = 'activity';
+        $this->sortBy = 'online';
         $this->onlyOnline = false;
         $this->limit = 16;
         unset($this->filteredMembers);
@@ -122,7 +127,6 @@ class MemberDirectory extends Page
      *     coin_balance: int,
      *     appreciation_count: int,
      *     is_online: bool,
-     *     is_top_contributor: bool,
      *     is_self: bool,
      *     avatar_url: string,
      *     cover_url: ?string,
@@ -138,8 +142,6 @@ class MemberDirectory extends Page
         $gamification = app(UserProfileGamificationService::class);
         $activityTotals = $gamification->getAllTimeActivityTotalsByUser();
         $appreciationTotals = $gamification->getAppreciationTotalsByUser();
-        $lastMonthWinner = $gamification->getLastMonthTopContributor();
-        $topContributorId = (int) ($lastMonthWinner['user_id'] ?? 0);
         $currentUserId = (int) (filament()->auth()->id() ?? 0);
         $totalBadgeCount = count(User::exclusiveAnimatedBadgeOptions());
 
@@ -182,7 +184,6 @@ class MemberDirectory extends Page
                 'coin_balance' => $coinBalance,
                 'appreciation_count' => (int) ($appreciationTotals[$uid] ?? 0),
                 'is_online' => $member->isOnline(),
-                'is_top_contributor' => $topContributorId > 0 && $topContributorId === $uid,
                 'is_self' => $currentUserId > 0 && $currentUserId === $uid,
                 'avatar_url' => $avatarUrl,
                 'cover_url' => $member->getCoverPhotoUrl(),
@@ -225,8 +226,7 @@ class MemberDirectory extends Page
     /**
      * @return array{
      *     total: int,
-     *     online: int,
-     *     last_month_top: ?array{user_id: int, name: string, count: int, month_label: string, short_month: string}
+     *     online: int
      * }
      */
     #[Computed]
@@ -242,7 +242,6 @@ class MemberDirectory extends Page
         return [
             'total' => count($this->allMembers),
             'online' => $online,
-            'last_month_top' => app(UserProfileGamificationService::class)->getLastMonthTopContributor(),
         ];
     }
 
