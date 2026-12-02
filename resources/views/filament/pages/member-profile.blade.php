@@ -647,6 +647,14 @@
                             'amber' => 'bg-amber-500/12 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300',
                             default => 'bg-violet-500/12 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300',
                         };
+                        $rawTimestamp = $item['timestamp'] ?? null;
+                        $itemTimestamp = match (true) {
+                            $rawTimestamp instanceof \Illuminate\Support\Carbon => $rawTimestamp,
+                            $rawTimestamp instanceof \DateTimeInterface => \Illuminate\Support\Carbon::instance($rawTimestamp),
+                            is_string($rawTimestamp) && $rawTimestamp !== '' => \Illuminate\Support\Carbon::parse($rawTimestamp),
+                            is_int($rawTimestamp) => \Illuminate\Support\Carbon::createFromTimestamp($rawTimestamp),
+                            default => now(),
+                        };
                     @endphp
                     <div wire:key="act-{{ $item['id'] }}" class="px-5 sm:px-6 py-4 flex items-start gap-3.5 hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors">
                         <span class="w-9 h-9 rounded-2xl inline-flex items-center justify-center shrink-0 mt-0.5 {{ $iconColorClass }}">
@@ -665,9 +673,9 @@
                                 </div>
 
                                 <div class="flex items-center gap-2 shrink-0 sm:text-right">
-                                    <div class="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap" title="{{ $item['timestamp']->format('d/m/Y H:i:s') }}">
-                                        <span class="font-medium text-slate-600 dark:text-slate-300">{{ $item['timestamp']->translatedFormat('d M Y, H:i') }}</span>
-                                        <span class="hidden sm:inline"> &bull; {{ $item['timestamp']->diffForHumans() }}</span>
+                                    <div class="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap" title="{{ $itemTimestamp->format('d/m/Y H:i:s') }}">
+                                        <span class="font-medium text-slate-600 dark:text-slate-300">{{ $itemTimestamp->translatedFormat('d M Y, H:i') }}</span>
+                                        <span class="hidden sm:inline"> &bull; {{ $itemTimestamp->diffForHumans() }}</span>
                                     </div>
                                 </div>
                             </div>

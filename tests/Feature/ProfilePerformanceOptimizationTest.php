@@ -3,9 +3,11 @@
 use App\Filament\Pages\MemberProfile;
 use App\Models\User;
 use App\Services\ProfileCoverOptimizer;
+use App\Services\UserActivityLogService;
 use App\Support\ProfileRewardCatalog;
 use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -119,4 +121,42 @@ test('MemberProfile with all 9 badges and poster cover renders scoped viewport F
         ->assertSeeHtml('pkt-defer-section')
         ->assertSeeHtml('heavy-banner.poster.webp')
         ->assertSeeHtml('data-pkt-animated-cover=');
+});
+
+test('UserActivityLogService cache dehydration stays compatible with Laravel serializable_classes=false', function (): void {
+    $service = app(UserActivityLogService::class);
+    $now = Carbon::parse('2026-12-02 15:30:00');
+
+    $rawFeed = [
+        'items' => [
+            [
+                'id' => 'do-101',
+                'category' => UserActivityLogService::CATEGORY_RECEIVING,
+                'category_label' => 'Penerimaan DO',
+                'accent' => 'orange',
+                'icon' => 'heroicon-o-truck',
+                'title' => 'Mencatat penerimaan DO-101',
+                'subtitle' => 'Dokumen penerimaan barang di Receiving.',
+                'meta' => ['Status: Diterima'],
+                'timestamp' => $now,
+                'url' => null,
+            ],
+        ],
+        'has_more' => false,
+        'total_fetched' => 1,
+    ];
+
+    $dehydrated = $service->dehydrateFeedForCache($rawFeed);
+
+    // Simulasi persis Laravel 13 cache store dengan allowed_classes => false
+    $serialized = serialize($dehydrated);
+    $unserialized = unserialize($serialized, ['allowed_classes' => false]);
+
+    expect($unserialized['items'][0]['timestamp'])->toBeString();
+
+    $rehydrated = $service->rehydrateFeedFromCache($unserialized);
+    $restoredTs = $rehydrated['items'][0]['timestamp'];
+
+    expect($restoredTs)->toBeInstanceOf(Carbon::class)
+        ->and($restoredTs->format('d/m/Y H:i:s'))->toBe('02/12/2026 15:30:00');
 });

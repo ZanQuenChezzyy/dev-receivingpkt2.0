@@ -204,12 +204,80 @@ class UserActivityLogService
 
         if (! app()->runningUnitTests() && $category === self::CATEGORY_ALL && $cleanSearch === '' && $limit === 25) {
             $viewerId = (int) (Auth::id() ?? 0);
-            $cacheKey = "pkt_user_activity_feed_v1_{$userId}_v{$viewerId}";
+            $cacheKey = "pkt_user_activity_feed_v2_{$userId}_v{$viewerId}";
 
-            return Cache::remember($cacheKey, 30, fn (): array => $this->buildActivities($userId, $category, '', $limit));
+            $cached = Cache::remember(
+                $cacheKey,
+                30,
+                fn (): array => $this->dehydrateFeedForCache($this->buildActivities($userId, $category, '', $limit)),
+            );
+
+            return $this->rehydrateFeedFromCache($cached);
         }
 
         return $this->buildActivities($userId, $category, $cleanSearch, $limit);
+    }
+
+    /**
+     * Mengonversi objek Carbon di feed aktivitas menjadi string ISO-8601 agar aman di-cache
+     * saat konfigurasi Laravel `cache.serializable_classes` bernilai false.
+     *
+     * @param  array{items: list<array<string, mixed>>, has_more: bool, total_fetched: int}  $feed
+     * @return array{items: list<array<string, mixed>>, has_more: bool, total_fetched: int}
+     */
+    public function dehydrateFeedForCache(array $feed): array
+    {
+        $feed['items'] = array_map(static function (array $item): array {
+            $ts = $item['timestamp'] ?? null;
+            if ($ts instanceof \DateTimeInterface) {
+                $item['timestamp'] = Carbon::instance($ts)->toIso8601String();
+            } elseif (! is_string($ts) && ! is_int($ts)) {
+                $item['timestamp'] = now()->toIso8601String();
+            }
+
+            if (isset($item['meta']) && is_array($item['meta'])) {
+                $item['meta'] = array_values(array_map(static fn (mixed $v): string => (string) $v, $item['meta']));
+            }
+
+            return $item;
+        }, $feed['items'] ?? []);
+
+        return $feed;
+    }
+
+    /**
+     * Mengembalikan string timestamp hasil cache menjadi objek Carbon siap pakai.
+     *
+     * @param  array{items: list<array<string, mixed>>, has_more: bool, total_fetched: int}  $feed
+     * @return array{items: list<array<string, mixed>>, has_more: bool, total_fetched: int}
+     */
+    public function rehydrateFeedFromCache(array $feed): array
+    {
+        $feed['items'] = array_map(static function (array $item): array {
+            $ts = $item['timestamp'] ?? null;
+
+            if ($ts instanceof Carbon) {
+                return $item;
+            }
+
+            if ($ts instanceof \DateTimeInterface) {
+                $item['timestamp'] = Carbon::instance($ts);
+            } elseif (is_string($ts) && $ts !== '') {
+                try {
+                    $item['timestamp'] = Carbon::parse($ts);
+                } catch (\Throwable) {
+                    $item['timestamp'] = now();
+                }
+            } elseif (is_int($ts)) {
+                $item['timestamp'] = Carbon::createFromTimestamp($ts);
+            } else {
+                $item['timestamp'] = now();
+            }
+
+            return $item;
+        }, $feed['items'] ?? []);
+
+        return $feed;
     }
 
     /**
