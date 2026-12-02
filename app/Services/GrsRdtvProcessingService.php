@@ -7,8 +7,10 @@ use App\Models\GrsRdtv;
 use App\Models\GrsRdtvItem;
 use App\Models\InvoicingReceipt;
 use App\Models\Vendor;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -722,7 +724,9 @@ class GrsRdtvProcessingService
     }
 
     /**
-     * Membuat catatan InvoicingReceipt otomatis dari GrsRdtvItem yang berhasil diproses.
+     * Membuat atau memperbarui catatan InvoicingReceipt otomatis dari GrsRdtvItem yang berhasil diproses.
+     * Jika sudah ada InvoicingReceipt eksisting (mis. hasil impor CSV Monitoring Barang) untuk No. GRS/RDTV
+     * atau DO yang sama tanpa berkas Slip fisik, berkas Slip langsung ditautkan tanpa membuat duplikat.
      */
     public function createInvoicingReceiptFor(
         GrsRdtvItem $grsRdtvItem,
@@ -731,6 +735,8 @@ class GrsRdtvProcessingService
         mixed $transactionDate,
         bool $attachSlipAsFallbackVerif = true,
         ?int $overridePicId = null,
+        ?string $overrideDocNo = null,
+        ?int $targetReceiptId = null,
     ): ?InvoicingReceipt {
         if (! $do) {
             return null;
@@ -794,9 +800,10 @@ class GrsRdtvProcessingService
         $subtotalInclude = round((float) $subtotalExclude + ((float) $subtotalExclude * 0.11), 2);
 
         $isRdtv = $category === 'RDTV';
+        $cleanOverrideDocNo = filled($overrideDocNo) ? trim((string) $overrideDocNo) : null;
 
-        $noGrs = $category === 'GRS' ? ($parsedPdf['no_grs'] ?? null) : null;
-        $noRdtv = $category === 'RDTV' ? ($parsedPdf['no_rdtv'] ?? null) : null;
+        $noGrs = $category === 'GRS' ? ($parsedPdf['no_grs'] ?? $cleanOverrideDocNo) : null;
+        $noRdtv = $category === 'RDTV' ? ($parsedPdf['no_rdtv'] ?? $cleanOverrideDocNo) : null;
 
         if ($category === 'GRS') {
             $tanggalTerimaGrs = ($parsedPdf && ! empty($parsedPdf['tanggal_release_gr']))
@@ -819,6 +826,99 @@ class GrsRdtvProcessingService
             }
         }
 
+        $meaningfulDetailDescriptions = $details
+            ->map(fn ($detail): ?string => InvoicingReceipt::isMeaningfulText($detail->description ?? null)
+                ? trim((string) $detail->description)
+                : (InvoicingReceipt::isMeaningfulText($detail->purchaseOrderIssued?->description ?? null)
+                    ? trim((string) $detail->purchaseOrderIssued->description)
+                    : null))
+            ->filter()
+            ->values();
+
+        if ($meaningfulDetailDescriptions->count() > 1) {
+            $numberedLines = [];
+            foreach ($meaningfulDetailDescriptions as $idx => $desc) {
+                $numberedLines[] = ($idx + 1).'. '.$desc;
+            }
+            $fallbackDeskripsi = implode("\n", $numberedLines);
+            $fallbackNamaBarang = $meaningfulDetailDescriptions->unique()->implode(', ');
+        } else {
+            $singleFallback = $meaningfulDetailDescriptions->first()
+                ?? ($po?->description ?: ($parsedPdf['nama_barang'] ?? null));
+            $fallbackDeskripsi = $singleFallback;
+            $fallbackNamaBarang = $singleFallback;
+        }
+
+        $vendorEmailString = is_array($vendor?->email) ? implode(', ', $vendor->email) : $vendor?->email;
+        $resolvedNoDo = $do->delivery_order_no ?: ($parsedPdf['no_do'] ?? null);
+
+        // Jika sudah ada InvoicingReceipt eksisting (mis. hasil impor CSV Monitoring Barang) yang belum memiliki
+        // berkas Slip GRS/RDTV fisik, tautkan langsung tanpa membuat duplikat.
+        $existingReceipt = $this->findExistingUnattachedReceipt(
+            do: $do,
+            category: $category,
+            noGrs: $noGrs,
+            noRdtv: $noRdtv,
+            targetReceiptId: $targetReceiptId,
+        );
+
+        if ($existingReceipt !== null) {
+            $existingMatTypeNormalized = InvoicingReceipt::normalizeMaterialType($existingReceipt->material_type);
+            $resolvedExistingMaterialType = (
+                $existingMatTypeNormalized !== InvoicingReceipt::DEFAULT_MATERIAL_TYPE
+                || $materialType === InvoicingReceipt::DEFAULT_MATERIAL_TYPE
+            )
+                ? $existingMatTypeNormalized
+                : $materialType;
+
+            $existingReceipt->update([
+                'grs_rdtv_item_id' => $grsRdtvItem->id,
+                'delivery_order_receipt_id' => $existingReceipt->delivery_order_receipt_id ?? $do->id,
+                'purchase_order_issued_id' => $existingReceipt->purchase_order_issued_id ?? $po?->id,
+                'vendor_id' => $existingReceipt->vendor_id ?? $vendor?->id,
+                'pic_id' => $overridePicId ?? $existingReceipt->pic_id ?? $picId,
+                'tanggal_terima_grs' => $existingReceipt->tanggal_terima_grs ?? $tanggalTerimaGrs,
+                'delivery_date' => $existingReceipt->delivery_date ?? $deliveryDate,
+                'tanggal_penerimaan' => $existingReceipt->tanggal_penerimaan ?? $tanggalPenerimaan,
+                'tanggal_po' => $existingReceipt->tanggal_po ?? $tanggalPo,
+                'no_grs' => $isRdtv ? $existingReceipt->no_grs : ($existingReceipt->no_grs ?: $noGrs),
+                'no_rdtv' => $isRdtv ? ($existingReceipt->no_rdtv ?: $noRdtv) : $existingReceipt->no_rdtv,
+                'no_po' => (filled($existingReceipt->no_po) && $existingReceipt->no_po !== '-')
+                    ? $existingReceipt->no_po
+                    : ($resolvedNoPo ?? '-'),
+                'no_do' => $existingReceipt->no_do ?: $resolvedNoDo,
+                'material_type' => $resolvedExistingMaterialType,
+                'vendor_name' => InvoicingReceipt::isMeaningfulText($existingReceipt->vendor_name)
+                    ? $existingReceipt->vendor_name
+                    : ($po?->vendor_name ?? ($vendor?->name ?? ($parsedPdf['vendor_name'] ?? null))),
+                'deskripsi' => InvoicingReceipt::isMeaningfulText($existingReceipt->deskripsi)
+                    ? $existingReceipt->deskripsi
+                    : $fallbackDeskripsi,
+                'nama_barang' => InvoicingReceipt::isMeaningfulText($existingReceipt->nama_barang)
+                    ? $existingReceipt->nama_barang
+                    : $fallbackNamaBarang,
+                'email_vendor' => $existingReceipt->email_vendor ?: $vendorEmailString,
+                'qty_penagihan' => ($existingReceipt->qty_penagihan !== null && (float) $existingReceipt->qty_penagihan > 0)
+                    ? $existingReceipt->qty_penagihan
+                    : ($qtyPenagihan > 0 ? $qtyPenagihan : ($parsedPdf['qty_penagihan'] ?? $existingReceipt->qty_penagihan)),
+                'qty_po' => ($existingReceipt->qty_po !== null && (float) $existingReceipt->qty_po > 0)
+                    ? $existingReceipt->qty_po
+                    : ($qtyPo > 0 ? $qtyPo : ($parsedPdf['qty_penagihan'] ?? $existingReceipt->qty_po)),
+                'uoi' => $existingReceipt->uoi ?: ($uoi ?: ($parsedPdf['uoi'] ?? 'PCS')),
+                'subtotal_exclude_ppn' => ($existingReceipt->subtotal_exclude_ppn !== null && (float) $existingReceipt->subtotal_exclude_ppn > 0)
+                    ? $existingReceipt->subtotal_exclude_ppn
+                    : ($subtotalExclude > 0 ? $subtotalExclude : $existingReceipt->subtotal_exclude_ppn),
+                'subtotal_include_ppn' => ($existingReceipt->subtotal_include_ppn !== null && (float) $existingReceipt->subtotal_include_ppn > 0)
+                    ? $existingReceipt->subtotal_include_ppn
+                    : ($subtotalExclude > 0 ? $subtotalInclude : $existingReceipt->subtotal_include_ppn),
+                'dokumen_verifikasi_grs' => filled($existingReceipt->dokumen_verifikasi_grs)
+                    ? $existingReceipt->dokumen_verifikasi_grs
+                    : ($attachSlipAsFallbackVerif ? $grsRdtvItem->file_path : null),
+            ]);
+
+            return $existingReceipt->fresh();
+        }
+
         return InvoicingReceipt::create([
             'grs_rdtv_item_id' => $grsRdtvItem->id,
             'delivery_order_receipt_id' => $do->id,
@@ -832,14 +932,14 @@ class GrsRdtvProcessingService
             'jenis' => $category,
             'no_grs' => $noGrs,
             'no_rdtv' => $noRdtv,
-            'no_po' => $po?->purchase_order_no ?? ($parsedPdf['no_po'] ?? '-'),
-            'no_do' => $do->delivery_order_no ?: ($parsedPdf['no_do'] ?? null),
+            'no_po' => $resolvedNoPo ?? '-',
+            'no_do' => $resolvedNoDo,
             'material_type' => $materialType,
             'vendor_name' => $po?->vendor_name ?? ($vendor?->name ?? ($parsedPdf['vendor_name'] ?? null)),
-            'deskripsi' => $firstDetail?->description ?? ($po?->description ?? ($parsedPdf['nama_barang'] ?? null)),
-            'email_vendor' => is_array($vendor?->email) ? implode(', ', $vendor->email) : $vendor?->email,
+            'deskripsi' => $fallbackDeskripsi,
+            'email_vendor' => $vendorEmailString,
             'tanggal_info_grs' => $isRdtv ? null : $tanggalTerimaGrs,
-            'nama_barang' => $firstDetail?->description ?? ($po?->description ?? ($parsedPdf['nama_barang'] ?? null)),
+            'nama_barang' => $fallbackNamaBarang,
             'qty_penagihan' => $qtyPenagihan > 0 ? $qtyPenagihan : ($parsedPdf['qty_penagihan'] ?? 0),
             'qty_po' => $qtyPo > 0 ? $qtyPo : ($parsedPdf['qty_penagihan'] ?? 0),
             'uoi' => $uoi ?: ($parsedPdf['uoi'] ?? 'PCS'),
@@ -852,6 +952,95 @@ class GrsRdtvProcessingService
                 : "Auto-generate dari {$category}: {$grsRdtvItem->document_code} (DO: {$do->delivery_order_no})",
             'status' => 'Menunggu Verifikasi',
         ]);
+    }
+
+    /**
+     * Mencari InvoicingReceipt eksisting yang belum tertaut ke berkas Slip GRS/RDTV fisik
+     * agar unggahan Slip GRS/RDTV (baik dari menu Penerimaan maupun Upload Gabungan) memperbarui
+     * baris hasil impor CSV/Monitoring Barang eksisting tanpa membuat record duplikat.
+     */
+    protected function findExistingUnattachedReceipt(
+        DeliveryOrderReceipt $do,
+        string $category,
+        ?string $noGrs,
+        ?string $noRdtv,
+        ?int $targetReceiptId = null,
+    ): ?InvoicingReceipt {
+        $isRdtv = strtoupper(trim($category)) === 'RDTV';
+        $docNo = trim((string) ($isRdtv ? $noRdtv : $noGrs));
+
+        if ($targetReceiptId !== null) {
+            $explicit = InvoicingReceipt::with('grsRdtvItem')->find($targetReceiptId);
+            if ($explicit && ! $this->hasActivePhysicalSlip($explicit)) {
+                return $explicit;
+            }
+        }
+
+        $applyJenisScope = static function (Builder $query) use ($isRdtv): Builder {
+            if ($isRdtv) {
+                return $query->where('jenis', 'RDTV');
+            }
+
+            return $query->where(function (Builder $q): void {
+                $q->whereNull('jenis')->orWhere('jenis', '!=', 'RDTV');
+            });
+        };
+
+        // 1. Kecocokan tepat berdasarkan No. GRS atau No. RDTV
+        if ($docNo !== '') {
+            $hasItemsTable = Schema::hasTable('invoicing_receipt_items');
+            $docQuery = $applyJenisScope(InvoicingReceipt::query()->with('grsRdtvItem'));
+
+            if ($isRdtv) {
+                $docQuery->where('no_rdtv', $docNo);
+            } else {
+                $docQuery->where(function (Builder $q) use ($docNo, $hasItemsTable): void {
+                    $q->where('no_grs', $docNo);
+                    if ($hasItemsTable) {
+                        $q->orWhereHas('items', fn (Builder $sub) => $sub->where('no_grs', $docNo));
+                    }
+                });
+            }
+
+            $unattached = $docQuery->orderByDesc('id')->get()
+                ->filter(fn (InvoicingReceipt $r): bool => ! $this->hasActivePhysicalSlip($r))
+                ->values();
+
+            if ($unattached->isNotEmpty()) {
+                return $unattached->first(fn (InvoicingReceipt $r): bool => $r->delivery_order_receipt_id === $do->id && $r->status === 'Menunggu Verifikasi')
+                    ?? $unattached->first(fn (InvoicingReceipt $r): bool => $r->status === 'Menunggu Verifikasi')
+                    ?? $unattached->first(fn (InvoicingReceipt $r): bool => $r->delivery_order_receipt_id === $do->id)
+                    ?? $unattached->first();
+            }
+        }
+
+        // 2. Fallback aman: tepat 1 InvoicingReceipt pada DO yang sama tanpa berkas Slip dan tanpa No. GRS/RDTV
+        $doCandidates = $applyJenisScope(InvoicingReceipt::query()->with('grsRdtvItem'))
+            ->where('delivery_order_receipt_id', $do->id)
+            ->where(function (Builder $q) use ($isRdtv): void {
+                $col = $isRdtv ? 'no_rdtv' : 'no_grs';
+                $q->whereNull($col)->orWhere($col, '');
+            })
+            ->get()
+            ->filter(fn (InvoicingReceipt $r): bool => ! $this->hasActivePhysicalSlip($r))
+            ->values();
+
+        if ($doCandidates->count() === 1) {
+            return $doCandidates->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Memeriksa apakah InvoicingReceipt sudah memiliki berkas Slip GRS/RDTV fisik yang valid di storage.
+     */
+    protected function hasActivePhysicalSlip(InvoicingReceipt $receipt): bool
+    {
+        $receipt->loadMissing('grsRdtvItem');
+
+        return filled($receipt->grsRdtvItem?->file_path)
+            && Storage::disk('public')->exists((string) $receipt->grsRdtvItem->file_path);
     }
 
     /**

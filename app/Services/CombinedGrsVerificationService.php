@@ -323,9 +323,10 @@ class CombinedGrsVerificationService
                 ? ($noRdtv !== '' ? $noRdtv : $verifNoRdtv)
                 : ($noGrs !== '' ? $noGrs : $verifNoGrs);
 
-            // Cegah duplikasi DO & Invoice Barang bila kode DO belum cocok (mis. nama file berubah),
-            // tetapi No. GRS / No. RDTV sudah terdaftar di Invoice Barang eksisting.
-            $existingByDocNo = ($do === null && $effectiveDocNo !== '')
+            // Deteksi Invoice Barang eksisting berdasarkan No. GRS / No. RDTV (baik saat DO belum ada
+            // maupun saat DO sudah terdaftar di Penerimaan Barang namun data Invoice Barang sudah lebih dulu
+            // masuk lewat impor CSV Monitoring Barang tanpa berkas Slip fisik).
+            $existingByDocNo = ($status !== 'blocked' && $effectiveDocNo !== '')
                 ? $this->findExistingReceiptByExactDocNumber($jenis, $effectiveDocNo)
                 : null;
 
@@ -333,21 +334,30 @@ class CombinedGrsVerificationService
                 $existingByDocNo->loadMissing(['grsRdtvItem', 'vendor', 'deliveryOrderReceipt']);
                 $targetReceiptId = $existingByDocNo->id;
                 $vendorName = $existingByDocNo->vendor_name ?: ($existingByDocNo->vendor?->name ?: ($vendorName !== '-' ? $vendorName : '-'));
-                $vendorEmails = $this->emailDispatcher->resolveVendorEmails($existingByDocNo);
+                if ($vendorEmails === []) {
+                    $vendorEmails = $this->emailDispatcher->resolveVendorEmails($existingByDocNo);
+                }
                 $hasPhysicalSlip = filled($existingByDocNo->grsRdtvItem?->file_path)
                     && Storage::disk('public')->exists((string) $existingByDocNo->grsRdtvItem->file_path);
                 $alreadyHasVerif = filled($existingByDocNo->dokumen_verifikasi_grs)
                     && ! str_starts_with((string) $existingByDocNo->dokumen_verifikasi_grs, 'grs-rdtv-docs/');
 
                 if ($mode === 'pair') {
-                    $status = 'warning';
-                    $reasonCode = $alreadyHasVerif ? 'already_verified' : 'reuse_existing_slip';
-
                     if ($alreadyHasVerif) {
+                        $status = 'warning';
+                        $reasonCode = 'already_verified';
                         $messages = ["No. {$jenis} {$effectiveDocNo} sudah ada pada Invoice Barang #{$existingByDocNo->id} dan sudah memiliki Surat Verifikasi (Status: {$existingByDocNo->status}). Tidak dicentang otomatis agar tidak menimpa berkas lama."];
                     } elseif ($hasPhysicalSlip) {
+                        $status = 'warning';
+                        $reasonCode = 'reuse_existing_slip';
                         $messages = ["No. {$jenis} {$effectiveDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id}. Berkas Slip lama tetap dipertahankan (tidak membuat DO/Invoice duplikat); hanya berkas Surat Verifikasi yang akan ditambahkan dan diverifikasi."];
+                    } elseif ($do !== null) {
+                        $status = $vendorEmails === [] ? 'warning' : 'ready';
+                        $reasonCode = 'attach_to_existing_receipt';
+                        $messages = ["No. {$jenis} {$effectiveDocNo} cocok dengan Invoice Barang #{$existingByDocNo->id} (belum ada berkas Slip & Verifikasi). Slip & Surat Verifikasi akan dilampirkan langsung ke Invoice #{$existingByDocNo->id} tanpa membuat duplikat."];
                     } else {
+                        $status = 'warning';
+                        $reasonCode = 'reuse_existing_slip';
                         $messages = ["No. {$jenis} {$effectiveDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id} (belum ada berkas Slip fisik). Slip & Surat Verifikasi akan dilampirkan ke Invoice #{$existingByDocNo->id} tanpa membuat duplikat."];
                     }
 
@@ -359,7 +369,7 @@ class CombinedGrsVerificationService
                     $reasonCode = 'already_processed';
                     $messages = ["No. {$jenis} {$effectiveDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id}. Berkas Slip lama tetap dipertahankan dan tidak ditimpa."];
                 } else {
-                    $status = 'warning';
+                    $status = $do !== null ? 'ready' : 'warning';
                     $reasonCode = 'attach_slip_to_existing';
                     $messages = ["No. {$jenis} {$effectiveDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id} (belum ada berkas Slip fisik). Berkas Slip akan dilampirkan tanpa membuat duplikat."];
                 }
@@ -453,7 +463,7 @@ class CombinedGrsVerificationService
                     $status = 'warning';
                     $messages[] = 'Email vendor belum terdaftar (dokumen tetap Terverifikasi, namun email otomatis ditahan).';
                 }
-            } elseif ($mode === 'slip_only' && $status === 'ready') {
+            } elseif ($mode === 'slip_only' && $status === 'ready' && $reasonCode !== 'attach_slip_to_existing') {
                 $messages = ['Siap diproses — akan membuat Invoice Barang berstatus Menunggu Verifikasi (tanpa kirim email dulu).'];
             } elseif ($mode === 'slip_only' && $willAutoCreateDo) {
                 $messages[] = 'Invoice Barang akan dibuat dengan status Menunggu Verifikasi (tanpa kirim email dulu).';
@@ -631,13 +641,15 @@ class CombinedGrsVerificationService
             }
         }
 
-        // Cegah duplikasi DO & Invoice Barang apabila DO belum ditemukan dari nama berkas,
-        // tetapi No. GRS / No. RDTV sudah terdaftar pada Invoice Barang eksisting.
+        // Cegah duplikasi DO & Invoice Barang apabila No. GRS / No. RDTV sudah terdaftar pada Invoice Barang eksisting
+        // (baik ketika DO belum ditemukan dari nama berkas maupun ketika DO sudah ada di Penerimaan Barang).
         $detectedDocNo = $jenis === 'RDTV'
             ? ($overrideNoRdtv !== '' ? $overrideNoRdtv : trim((string) ($parsedSlip['no_rdtv'] ?? ($parsedVerif['no_rdtv'] ?? ''))))
             : $detectedNoGrs;
 
-        if ($eligibility['do'] === null && $detectedDocNo !== '') {
+        $existingUnattachedReceiptId = $targetReceiptId;
+
+        if ($detectedDocNo !== '') {
             $existingByDocNo = ($targetReceiptId !== null ? InvoicingReceipt::find($targetReceiptId) : null)
                 ?? $this->findExistingReceiptByExactDocNumber($jenis, $detectedDocNo);
 
@@ -646,15 +658,46 @@ class CombinedGrsVerificationService
                 $hasPhysicalSlip = filled($existingByDocNo->grsRdtvItem?->file_path)
                     && Storage::disk('public')->exists((string) $existingByDocNo->grsRdtvItem->file_path);
 
-                if ($mode === 'slip_only' && $hasPhysicalSlip) {
-                    return [
-                        'success' => false,
-                        'message' => "No. {$jenis} {$detectedDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id}. Berkas Slip lama tetap dipertahankan dan tidak ditimpa.",
-                    ];
+                if ($hasPhysicalSlip) {
+                    if ($mode === 'slip_only') {
+                        return [
+                            'success' => false,
+                            'message' => "No. {$jenis} {$detectedDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id}. Berkas Slip lama tetap dipertahankan dan tidak ditimpa.",
+                        ];
+                    }
+
+                    if ($mode === 'pair') {
+                        if ($eligibility['do'] !== null && $existingByDocNo->delivery_order_receipt_id === null) {
+                            $existingByDocNo->update(['delivery_order_receipt_id' => $eligibility['do']->id]);
+                        }
+
+                        $reuseRes = $this->commitVerificationOnly(
+                            verifFile: $verifFile,
+                            jenis: $jenis,
+                            noGrs: $detectedNoGrs,
+                            noRdtv: $overrideNoRdtv,
+                            noPo: $detectedNoPo,
+                            noDo: $overrideNoDo,
+                            targetReceiptId: $existingByDocNo->id,
+                            sendEmail: $sendEmail,
+                            actorId: $actorId,
+                            overrideVendorEmail: $overrideVendorEmail,
+                        );
+
+                        if ($reuseRes['success'] ?? false) {
+                            $reuseRes['reused_existing_slip'] = true;
+                            $reuseRes['message'] = "Slip {$jenis} lama pada Invoice #{$existingByDocNo->id} dipertahankan (tidak membuat duplikat). ".$reuseRes['message'];
+                        }
+
+                        return $reuseRes;
+                    }
                 }
 
-                // Jika Invoice eksisting belum memiliki Slip fisik (mis. hasil impor Monitoring), simpan Slip & tautkan tanpa membuat duplikat Invoice
-                if (! $hasPhysicalSlip) {
+                // Invoice eksisting belum memiliki Slip fisik (mis. hasil impor CSV Monitoring Barang).
+                // Jika DO tidak ditemukan dari nama berkas, lampirkan langsung tanpa membuat DO baru;
+                // jika DO ditemukan, lanjutkan ke transaksi utama agar status DO diperbarui & GrsRdtvItem Matched
+                // langsung ditautkan ke Invoice eksisting ini (tanpa membuat record Invoice duplikat).
+                if ($eligibility['do'] === null) {
                     $batch = $this->processingService->findOrCreateBatch($transactionDate, $jenis, $actorId);
                     $attachedSlipPath = $this->processingService->storeDocumentFile($slipFile, $documentCode);
                     $attachedItem = $batch->grsRdtvItems()->create([
@@ -690,32 +733,31 @@ class CombinedGrsVerificationService
                             'message' => "Slip {$jenis} dilampirkan ke Invoice Barang #{$existingByDocNo->id} tanpa membuat duplikat.",
                         ];
                     }
-                }
 
-                if ($mode === 'pair') {
-                    $reuseRes = $this->commitVerificationOnly(
-                        verifFile: $verifFile,
-                        jenis: $jenis,
-                        noGrs: $detectedNoGrs,
-                        noRdtv: $overrideNoRdtv,
-                        noPo: $detectedNoPo,
-                        noDo: $overrideNoDo,
-                        targetReceiptId: $existingByDocNo->id,
-                        sendEmail: $sendEmail,
-                        actorId: $actorId,
-                        overrideVendorEmail: $overrideVendorEmail,
-                    );
+                    if ($mode === 'pair') {
+                        $reuseRes = $this->commitVerificationOnly(
+                            verifFile: $verifFile,
+                            jenis: $jenis,
+                            noGrs: $detectedNoGrs,
+                            noRdtv: $overrideNoRdtv,
+                            noPo: $detectedNoPo,
+                            noDo: $overrideNoDo,
+                            targetReceiptId: $existingByDocNo->id,
+                            sendEmail: $sendEmail,
+                            actorId: $actorId,
+                            overrideVendorEmail: $overrideVendorEmail,
+                        );
 
-                    if ($reuseRes['success'] ?? false) {
-                        $reuseRes['reused_existing_slip'] = $hasPhysicalSlip;
-                        $prefix = $hasPhysicalSlip
-                            ? "Slip {$jenis} lama pada Invoice #{$existingByDocNo->id} dipertahankan (tidak membuat duplikat). "
-                            : "Slip {$jenis} dilampirkan ke Invoice #{$existingByDocNo->id} tanpa membuat duplikat. ";
-                        $reuseRes['message'] = $prefix.$reuseRes['message'];
+                        if ($reuseRes['success'] ?? false) {
+                            $reuseRes['reused_existing_slip'] = false;
+                            $reuseRes['message'] = "Slip {$jenis} dilampirkan ke Invoice #{$existingByDocNo->id} tanpa membuat duplikat. ".$reuseRes['message'];
+                        }
+
+                        return $reuseRes;
                     }
-
-                    return $reuseRes;
                 }
+
+                $existingUnattachedReceiptId = $existingByDocNo->id;
             }
         }
 
@@ -743,6 +785,8 @@ class CombinedGrsVerificationService
                 $overrideMaterialCode,
                 $overrideNamaBarang,
                 $detectedNoPo,
+                $detectedDocNo,
+                $existingUnattachedReceiptId,
                 $parsedSlip,
                 $parsedVerif,
                 &$storedSlipPath,
@@ -814,6 +858,8 @@ class CombinedGrsVerificationService
                     transactionDate: $batch->transaction_date,
                     attachSlipAsFallbackVerif: false,
                     overridePicId: $actorId,
+                    overrideDocNo: $detectedDocNo !== '' ? $detectedDocNo : null,
+                    targetReceiptId: $existingUnattachedReceiptId,
                 );
 
                 if ($receipt) {
@@ -847,7 +893,9 @@ class CombinedGrsVerificationService
 
                         if ($storedVerifPath !== null) {
                             $receiptUpdates['dokumen_verifikasi_grs'] = $storedVerifPath;
-                            $receiptUpdates['status'] = 'Terverifikasi';
+                            if ($receipt->status === 'Menunggu Verifikasi') {
+                                $receiptUpdates['status'] = 'Terverifikasi';
+                            }
                         }
                     }
 
@@ -915,7 +963,8 @@ class CombinedGrsVerificationService
         }
 
         if ($mode === 'pair') {
-            $baseMsg = "Berhasil menyimpan {$jenis} & Verifikasi untuk PO ".($receipt?->no_po ?: '-')." (Status: Terverifikasi){$autoNote}.";
+            $statusLabel = $receipt?->status ?: 'Terverifikasi';
+            $baseMsg = "Berhasil menyimpan {$jenis} & Verifikasi untuk PO ".($receipt?->no_po ?: '-')." (Status: {$statusLabel}){$autoNote}.";
             $suffix = match ($emailStatus) {
                 'sent' => ' '.$emailMessage,
                 'skipped' => ' Email ditahan: '.$emailMessage,
@@ -1597,11 +1646,14 @@ class CombinedGrsVerificationService
         if ($jenis === 'RDTV') {
             $query->where('jenis', 'RDTV')->where('no_rdtv', $docNo);
         } else {
+            $hasItemsTable = Schema::hasTable('invoicing_receipt_items');
             $query->where(function (Builder $q): void {
                 $q->whereNull('jenis')->orWhere('jenis', '!=', 'RDTV');
-            })->where(function (Builder $q) use ($docNo): void {
-                $q->where('no_grs', $docNo)
-                    ->orWhereHas('items', fn (Builder $sub) => $sub->where('no_grs', $docNo));
+            })->where(function (Builder $q) use ($docNo, $hasItemsTable): void {
+                $q->where('no_grs', $docNo);
+                if ($hasItemsTable) {
+                    $q->orWhereHas('items', fn (Builder $sub) => $sub->where('no_grs', $docNo));
+                }
             });
         }
 

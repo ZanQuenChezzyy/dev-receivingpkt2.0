@@ -1668,3 +1668,172 @@ test('Combined upload assigns uploader as PIC and overwrites existing PIC from P
 
     expect((int) $newReceipt->fresh()->pic_id)->toBe($alex->id);
 });
+
+test('Combined upload attaches Slip GRS and Verifikasi to existing CSV-imported InvoicingReceipt without creating duplicate or shifting month', function (): void {
+    fakeCombinedZimbraSuccess();
+
+    $user = User::create([
+        'name' => 'Andereyan Muhammat',
+        'email' => 'andereyan@receiving.com',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('Staff Invoice');
+
+    // Simulasikan kondisi nyata PO 5300066344: DO sudah ada & eligible (Post 103 + QC Kembali),
+    // dan Invoice Barang sudah lebih dulu masuk dari impor CSV Monitoring Barang pada 2 Desember 2026
+    // tanpa berkas Slip GRS maupun Verifikasi GRS.
+    $fixture = createEligibleDoFixture(
+        docCode: '5300066344-05-66344-24112026',
+        poNo: '5300066344',
+        doNo: '66344',
+        vendorName: 'Kawan Lama Solusi',
+        vendorEmail: 'group.pupuk@kawanlama.com',
+    );
+
+    $csvReceipt = InvoicingReceipt::create([
+        'grs_rdtv_item_id' => null,
+        'delivery_order_receipt_id' => $fixture['do']->id,
+        'purchase_order_issued_id' => $fixture['po']->id,
+        'vendor_id' => $fixture['vendor']->id,
+        'pic_id' => $user->id,
+        'tanggal_terima_grs' => '2026-12-02',
+        'jenis' => 'GRS',
+        'kategori_barang' => 'Sparepart',
+        'no_grs' => '5007774520',
+        'no_po' => '5300066344',
+        'no_do' => '66344',
+        'material_type' => 'Non Stock',
+        'vendor_name' => 'Kawan Lama Solusi',
+        'deskripsi' => "1. AIR QUICK PLUG 1/4 INCH PH-20\n2. AIR QUICK PLUG 3/8 INCH PM-30",
+        'nama_barang' => 'AIR QUICK PLUG 1/4 INCH PH-20, AIR QUICK PLUG 3/8 INCH PM-30',
+        'email_vendor' => 'group.pupuk@kawanlama.com',
+        'qty_penagihan' => 600,
+        'qty_po' => 600,
+        'uoi' => 'EA',
+        'dokumen_verifikasi_grs' => null,
+        'status' => 'Menunggu Verifikasi',
+    ]);
+
+    // 1. Precheck harus mengenali Invoice Barang eksisting (#csvReceipt) dengan status ready
+    $precheckRes = $this->actingAs($user)->postJson(route('filament.admin.grs-rdtv.combined_upload.precheck'), [
+        'transaction_date' => '2026-12-02',
+        'rows' => [[
+            'row_id' => 'csv_pair_1',
+            'mode' => 'pair',
+            'jenis' => 'GRS',
+            'document_code' => '5300066344-05-66344-24112026',
+            'no_grs' => '5007774520',
+            'no_po' => '5300066344',
+            'verif_no_grs' => '5007774520',
+            'verif_no_po' => '5300066344',
+        ]],
+    ]);
+
+    $precheckRes->assertOk()
+        ->assertJsonPath('results.0.status', 'ready')
+        ->assertJsonPath('results.0.reason_code', 'attach_to_existing_receipt')
+        ->assertJsonPath('results.0.target_receipt_id', $csvReceipt->id);
+
+    // 2. Commit pasangan Slip (dengan Tanggal Release GR bulan sebelumnya: 30.11.2026) + Surat Verifikasi
+    $slip = makeTextPdfUpload(
+        '5300066344-05-66344-24112026.pdf',
+        'GOODS RECEIPT SLIP No Release GR : 5007774520 No PO : 5300066344 Tanggal Release GR : 30.11.2026 Delivery Date 18.12.2026'
+    );
+    $verif = makeTextPdfUpload(
+        'Verifikasi_5007774520.pdf',
+        'VERIFIKASI PENERIMAAN BARANG Nomor GRS (105) 5007774520 Nomor PO 5300066344'
+    );
+
+    $commitRes = $this->actingAs($user)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'pair',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-12-02',
+        'send_email' => '1',
+        'no_grs' => '5007774520',
+        'no_po' => '5300066344',
+        'target_receipt_id' => $csvReceipt->id,
+        'slip_file' => $slip,
+        'verif_file' => $verif,
+    ]);
+
+    $commitRes->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('receipt_id', $csvReceipt->id)
+        ->assertJsonPath('status', 'Terverifikasi')
+        ->assertJsonPath('email_status', 'sent');
+
+    // Tidak boleh ada duplikat InvoicingReceipt; berkas Slip & Verifikasi menempel langsung di $csvReceipt
+    // dan tanggal_terima_grs (Desember) serta deskripsi multi-item dari CSV tetap utuh.
+    expect(InvoicingReceipt::where('no_po', '5300066344')->count())->toBe(1)
+        ->and(GrsRdtvItem::count())->toBe(1)
+        ->and($fixture['do']->fresh()->status)->toBe('GRS');
+
+    $freshReceipt = $csvReceipt->fresh(['grsRdtvItem']);
+    expect($freshReceipt->grs_rdtv_item_id)->not->toBeNull()
+        ->and($freshReceipt->dokumen_grs)->toStartWith('grs-rdtv-docs/5300066344-05-66344-24112026__')
+        ->and($freshReceipt->dokumen_verifikasi_grs)->toStartWith('verifikasi-grs/')
+        ->and($freshReceipt->status)->toBe('Terverifikasi')
+        ->and($freshReceipt->tanggal_terima_grs->format('Y-m-d'))->toBe('2026-12-02')
+        ->and($freshReceipt->kategori_barang)->toBe('Sparepart')
+        ->and($freshReceipt->deskripsi)->toBe("1. AIR QUICK PLUG 1/4 INCH PH-20\n2. AIR QUICK PLUG 3/8 INCH PM-30")
+        ->and((float) $freshReceipt->subtotal_exclude_ppn)->toBe(750000.0);
+
+    Storage::disk('public')->assertExists($freshReceipt->dokumen_grs);
+    Storage::disk('public')->assertExists($freshReceipt->dokumen_verifikasi_grs);
+
+    expect(InvoicingEmailLog::where('invoicing_receipt_id', $csvReceipt->id)->where('status', 'sent')->exists())->toBeTrue();
+
+    // 3. Pastikan status 'Selesai' pada baris CSV eksisting tidak pernah diturunkan menjadi 'Terverifikasi'
+    $fixtureDone = createEligibleDoFixture(
+        docCode: '5300067288-05-RG26-02468-25112026',
+        poNo: '5300067288',
+        doNo: 'RG26-02468',
+        vendorName: 'RASI GEMILANG',
+        vendorEmail: 'marketing@rasigem.com',
+    );
+
+    $doneCsvReceipt = InvoicingReceipt::create([
+        'grs_rdtv_item_id' => null,
+        'delivery_order_receipt_id' => $fixtureDone['do']->id,
+        'purchase_order_issued_id' => $fixtureDone['po']->id,
+        'vendor_id' => $fixtureDone['vendor']->id,
+        'pic_id' => $user->id,
+        'tanggal_terima_grs' => '2026-12-02',
+        'jenis' => 'GRS',
+        'no_grs' => '5007774521',
+        'no_po' => '5300067288',
+        'no_do' => 'RG26-02468',
+        'no_invoice' => 'INV-RG-2026-01',
+        'status' => 'Selesai',
+    ]);
+
+    $slipDone = makeTextPdfUpload(
+        '5300067288-05-RG26-02468-25112026.pdf',
+        'GOODS RECEIPT SLIP No Release GR : 5007774521 No PO : 5300067288 Tanggal Release GR : 30.11.2026'
+    );
+    $verifDone = makeTextPdfUpload(
+        'Verifikasi_5007774521.pdf',
+        'VERIFIKASI PENERIMAAN BARANG Nomor GRS (105) 5007774521 Nomor PO 5300067288'
+    );
+
+    $commitDone = $this->actingAs($user)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'pair',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-12-02',
+        'send_email' => '0',
+        'no_grs' => '5007774521',
+        'no_po' => '5300067288',
+        'slip_file' => $slipDone,
+        'verif_file' => $verifDone,
+    ]);
+
+    $commitDone->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('receipt_id', $doneCsvReceipt->id)
+        ->assertJsonPath('status', 'Selesai');
+
+    expect(InvoicingReceipt::where('no_po', '5300067288')->count())->toBe(1)
+        ->and($doneCsvReceipt->fresh()->status)->toBe('Selesai')
+        ->and($doneCsvReceipt->fresh()->grs_rdtv_item_id)->not->toBeNull()
+        ->and($doneCsvReceipt->fresh()->dokumen_verifikasi_grs)->toStartWith('verifikasi-grs/');
+});
