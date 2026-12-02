@@ -105,6 +105,11 @@ class ListInvoicingReceipts extends ListRecords
                         if ($monitoringService->canHandleFile($filePath)) {
                             $summary = $monitoringService->importFromFile($filePath);
 
+                            $poFallbackCount = (int) ($summary['po_description_fallback_count'] ?? 0);
+                            $poFallbackNote = $poFallbackCount > 0
+                                ? ", {$poFallbackCount} deskripsi diambil dari PO Terbit"
+                                : '';
+
                             Notification::make()
                                 ->title('Impor Monitoring / Invoice Barang Selesai')
                                 ->body(
@@ -113,7 +118,8 @@ class ListInvoicingReceipts extends ListRecords
                                     ."{$summary['updated']} diperbarui, "
                                     ."{$summary['unchanged']} sama, "
                                     ."{$summary['linked_do']} tertaut DO, "
-                                    ."{$summary['fallback_kasir_count']} fallback tgl kasir."
+                                    ."{$summary['fallback_kasir_count']} fallback tgl kasir"
+                                    ."{$poFallbackNote}."
                                 )
                                 ->success()
                                 ->send();

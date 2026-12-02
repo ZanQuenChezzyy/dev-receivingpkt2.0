@@ -65,7 +65,21 @@ class InvoicingReceipt extends Model
     /**
      * @var list<string>
      */
-    private const EMPTY_PLACEHOLDERS = ['none', 'null', '-', 'kosong'];
+    private const EMPTY_PLACEHOLDERS = [
+        'none',
+        'null',
+        '-',
+        'kosong',
+        'n/a',
+        '#n/a',
+        '#ref!',
+        '#value!',
+        '#name?',
+        '#error!',
+        '#div/0!',
+        '#num!',
+        '#null!',
+    ];
 
     /**
      * Daftar pilihan Tipe Material standar pada modul Invoicing & PIC Material.

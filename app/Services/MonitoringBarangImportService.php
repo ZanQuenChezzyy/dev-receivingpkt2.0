@@ -88,6 +88,7 @@ class MonitoringBarangImportService
      *     skipped: int,
      *     linked_do: int,
      *     fallback_kasir_count: int,
+     *     po_description_fallback_count: int,
      *     total_rows: int,
      *     incomplete_invoiced_rows: array<int, array{row_number: int, no_po: string, no_invoice: string, no_grs: ?string, missing_fields: array<int, string>}>,
      *     unmatched_pics: array<int, string>
@@ -148,6 +149,7 @@ class MonitoringBarangImportService
      *     skipped: int,
      *     linked_do: int,
      *     fallback_kasir_count: int,
+     *     po_description_fallback_count: int,
      *     total_rows: int,
      *     incomplete_invoiced_rows: array<int, array{row_number: int, no_po: string, no_invoice: string, no_grs: ?string, missing_fields: array<int, string>}>,
      *     unmatched_pics: array<int, string>
@@ -185,6 +187,7 @@ class MonitoringBarangImportService
      *     skipped: int,
      *     linked_do: int,
      *     fallback_kasir_count: int,
+     *     po_description_fallback_count: int,
      *     total_rows: int,
      *     incomplete_invoiced_rows: array<int, array{row_number: int, no_po: string, no_invoice: string, no_grs: ?string, missing_fields: array<int, string>}>,
      *     unmatched_pics: array<int, string>
@@ -238,6 +241,7 @@ class MonitoringBarangImportService
      *     skipped: int,
      *     linked_do: int,
      *     fallback_kasir_count: int,
+     *     po_description_fallback_count: int,
      *     total_rows: int,
      *     incomplete_invoiced_rows: array<int, array{row_number: int, no_po: string, no_invoice: string, no_grs: ?string, missing_fields: array<int, string>}>,
      *     unmatched_pics: array<int, string>
@@ -260,6 +264,7 @@ class MonitoringBarangImportService
         $unchangedCount = 0;
         $linkedDoCount = 0;
         $fallbackKasirCount = 0;
+        $poDescriptionFallbackCount = 0;
         $incompleteInvoicedRows = [];
         $unmatchedPics = [];
         $claimedDoMap = [];
@@ -281,6 +286,7 @@ class MonitoringBarangImportService
                     &$unchangedCount,
                     &$linkedDoCount,
                     &$fallbackKasirCount,
+                    &$poDescriptionFallbackCount,
                     &$incompleteInvoicedRows,
                     &$unmatchedPics,
                     &$claimedDoMap
@@ -305,6 +311,10 @@ class MonitoringBarangImportService
 
                         if ($item['used_kasir_fallback']) {
                             $fallbackKasirCount++;
+                        }
+
+                        if ($result['used_po_description_fallback']) {
+                            $poDescriptionFallbackCount++;
                         }
 
                         if ($result['unmatched_pic'] !== null) {
@@ -373,6 +383,7 @@ class MonitoringBarangImportService
             'skipped' => $skippedCount,
             'linked_do' => $linkedDoCount,
             'fallback_kasir_count' => $fallbackKasirCount,
+            'po_description_fallback_count' => $poDescriptionFallbackCount,
             'total_rows' => $totalRows,
             'incomplete_invoiced_rows' => $incompleteInvoicedRows,
             'unmatched_pics' => array_values(array_unique($unmatchedPics)),
@@ -1641,6 +1652,7 @@ class MonitoringBarangImportService
      * @param  array{
      *     users_by_email: array<string, int>,
      *     pos_by_no: array<string, PurchaseOrderIssued>,
+     *     all_pos_by_no?: array<string, array<int, PurchaseOrderIssued>>,
      *     vendors_by_name: array<string, object>,
      *     vendors_by_number: array<string, object>,
      *     dos_by_po: array<string, Collection<int, DeliveryOrderReceipt>>,
@@ -1654,12 +1666,16 @@ class MonitoringBarangImportService
      *     status: 'created'|'updated'|'unchanged',
      *     linked_do: bool,
      *     unmatched_pic: ?string,
-     *     incomplete_info: ?array{row_number: int, no_po: string, no_invoice: string, no_grs: ?string, missing_fields: array<int, string>}
+     *     incomplete_info: ?array{row_number: int, no_po: string, no_invoice: string, no_grs: ?string, missing_fields: array<int, string>},
+     *     receipt_id: ?int,
+     *     resolved_pic_id: ?int,
+     *     used_po_description_fallback: bool
      * }
      */
     protected function upsertItem(array $item, array &$lookups, array &$claimedDoMap, array $reservedDoOwners = []): array
     {
         $poRecord = $lookups['pos_by_no'][$item['no_po']] ?? null;
+        $poList = collect($lookups['all_pos_by_no'][$item['no_po']] ?? []);
         $vendor = $this->resolveVendor($item['vendor_name'], $poRecord, $lookups['vendors_by_name'], $lookups['vendors_by_number']);
         $matchedDo = $this->matchDeliveryOrderReceipt(
             $item,
@@ -1688,6 +1704,39 @@ class MonitoringBarangImportService
 
         $doDetails = $matchedDo?->deliveryOrderReceiptDetails ?? collect();
         $firstDetail = $doDetails->first();
+        $materialFallback = $this->resolveFallbackMaterialDescriptions($doDetails, $poList);
+
+        $csvDeskripsi = $this->meaningfulText($item['deskripsi']);
+        $csvNamaBarang = $this->meaningfulText($item['nama_barang']);
+        $existingDeskripsi = $this->meaningfulText($receipt->deskripsi);
+        $existingNamaBarang = $this->meaningfulText($receipt->nama_barang);
+
+        $resolvedDeskripsi = $csvDeskripsi
+            ?? $csvNamaBarang
+            ?? $existingDeskripsi
+            ?? $existingNamaBarang
+            ?? $materialFallback['deskripsi'];
+
+        $resolvedNamaBarang = $csvNamaBarang
+            ?? $csvDeskripsi
+            ?? $existingNamaBarang
+            ?? $existingDeskripsi
+            ?? $materialFallback['nama_barang'];
+
+        $usedPoDescriptionFallback = $csvDeskripsi === null
+            && $csvNamaBarang === null
+            && $existingDeskripsi === null
+            && $existingNamaBarang === null
+            && $materialFallback['deskripsi'] !== null;
+
+        $fallbackQtyPo = null;
+        if ($poList->count() > 1) {
+            $summedQtyPo = (float) $poList->sum('qty_po');
+            $fallbackQtyPo = $summedQtyPo > 0 ? $summedQtyPo : null;
+        } elseif ($poRecord?->qty_po) {
+            $fallbackQtyPo = (float) $poRecord->qty_po;
+        }
+
         $existingMaterialType = ($receipt->material_type !== null && InvoicingReceipt::normalizeMaterialType($receipt->material_type) !== InvoicingReceipt::DEFAULT_MATERIAL_TYPE)
             ? $receipt->material_type
             : null;
@@ -1721,14 +1770,14 @@ class MonitoringBarangImportService
             'no_do' => $item['no_do'] ?? $matchedDo?->delivery_order_no ?? $receipt->no_do,
             'material_type' => $materialType,
             'vendor_name' => $item['vendor_name'] ?? $receipt->vendor_name ?? $poRecord?->vendor_name ?? $vendor?->name,
-            'deskripsi' => $item['deskripsi'] ?? $receipt->deskripsi ?? $firstDetail?->description ?? $poRecord?->description,
+            'deskripsi' => $resolvedDeskripsi,
             'email_vendor' => $item['email_vendor'] ?? $receipt->email_vendor ?? $vendor?->email_string,
             'tanggal_info_grs' => $item['tanggal_info_grs'] ?? $receipt->tanggal_info_grs,
             'no_invoice' => $item['no_invoice'] ?? $receipt->no_invoice,
             'faktur_pajak' => $item['faktur_pajak'] ?? $receipt->faktur_pajak,
-            'nama_barang' => $item['nama_barang'] ?? $receipt->nama_barang ?? $firstDetail?->description ?? $poRecord?->description,
+            'nama_barang' => $resolvedNamaBarang,
             'qty_penagihan' => $item['qty_penagihan'] ?? $receipt->qty_penagihan,
-            'qty_po' => $item['qty_po'] ?? $receipt->qty_po ?? ($poRecord?->qty_po ? (float) $poRecord->qty_po : null),
+            'qty_po' => $item['qty_po'] ?? $receipt->qty_po ?? $fallbackQtyPo,
             'uoi' => $item['uoi'] ?? $receipt->uoi ?? $firstDetail?->uoi ?? $poRecord?->uoi,
             'subtotal_exclude_ppn' => $item['subtotal_exclude_ppn'] ?? $receipt->subtotal_exclude_ppn,
             'subtotal_include_ppn' => $subtotalInclude,
@@ -1760,38 +1809,101 @@ class MonitoringBarangImportService
 
         // Sinkronisasi rincian item barang ke tabel invoicing_receipt_items
         $itemDetails = $item['item_details'] ?? [];
+        $fallbackSourceItems = $materialFallback['source_items'];
+
         if (empty($itemDetails)) {
-            $fallbackNama = $item['nama_barang'] ?? $firstDetail?->description ?? $poRecord?->description;
-            if (filled($fallbackNama) || filled($item['qty_penagihan']) || filled($item['subtotal_exclude_ppn'])) {
-                $itemDetails = [
-                    [
-                        'nama_barang' => $fallbackNama,
-                        'qty_penagihan' => $item['qty_penagihan'],
-                        'qty_po' => $item['qty_po'] ?? ($poRecord?->qty_po ? (float) $poRecord->qty_po : null),
-                        'uoi' => $item['uoi'] ?? $firstDetail?->uoi ?? $poRecord?->uoi,
+            if (! empty($fallbackSourceItems)) {
+                $isSingleFallback = count($fallbackSourceItems) === 1;
+                $itemDetails = array_map(
+                    fn (array $src): array => [
+                        'nama_barang' => $src['nama_barang'],
+                        'qty_penagihan' => $isSingleFallback ? $item['qty_penagihan'] : null,
+                        'qty_po' => $isSingleFallback ? ($item['qty_po'] ?? $src['qty_po']) : $src['qty_po'],
+                        'uoi' => $item['uoi'] ?? $src['uoi'],
+                        'purchase_order_issued_id' => $src['purchase_order_issued_id'],
+                        'delivery_order_receipt_detail_id' => $src['delivery_order_receipt_detail_id'],
+                        'item_no' => $src['item_no'],
                     ],
-                ];
+                    $fallbackSourceItems
+                );
+            } else {
+                $fallbackNama = $resolvedNamaBarang;
+                if (filled($fallbackNama) || filled($item['qty_penagihan']) || filled($item['subtotal_exclude_ppn'])) {
+                    $itemDetails = [
+                        [
+                            'nama_barang' => $fallbackNama,
+                            'qty_penagihan' => $item['qty_penagihan'],
+                            'qty_po' => $item['qty_po'] ?? $fallbackQtyPo,
+                            'uoi' => $item['uoi'] ?? $firstDetail?->uoi ?? $poRecord?->uoi,
+                        ],
+                    ];
+                }
+            }
+        } elseif (
+            count($itemDetails) === 1
+            && $this->meaningfulText($itemDetails[0]['nama_barang'] ?? null) === null
+            && ! empty($fallbackSourceItems)
+        ) {
+            $singleCsvItem = $itemDetails[0];
+            $hasExplicitCsvQty = ($singleCsvItem['qty_penagihan'] ?? null) !== null || ($singleCsvItem['qty_po'] ?? null) !== null;
+
+            if (! $hasExplicitCsvQty && count($fallbackSourceItems) > 1) {
+                $itemDetails = array_map(
+                    fn (array $src): array => [
+                        'nama_barang' => $src['nama_barang'],
+                        'qty_penagihan' => null,
+                        'qty_po' => $src['qty_po'],
+                        'uoi' => $singleCsvItem['uoi'] ?? $src['uoi'],
+                        'purchase_order_issued_id' => $src['purchase_order_issued_id'],
+                        'delivery_order_receipt_detail_id' => $src['delivery_order_receipt_detail_id'],
+                        'item_no' => $src['item_no'],
+                    ],
+                    $fallbackSourceItems
+                );
+            } else {
+                // Pertahankan qty eksplisit dari CSV (misal baris lump-sum) sambil mengisi nama barang dari PO Terbit
+                $singleSource = count($fallbackSourceItems) === 1 ? $fallbackSourceItems[0] : null;
+                $itemDetails[0]['nama_barang'] = $materialFallback['nama_barang'];
+                if ($singleSource !== null) {
+                    $itemDetails[0]['qty_po'] = $singleCsvItem['qty_po'] ?? $singleSource['qty_po'];
+                    $itemDetails[0]['uoi'] = $singleCsvItem['uoi'] ?? $singleSource['uoi'];
+                    $itemDetails[0]['purchase_order_issued_id'] = $singleSource['purchase_order_issued_id'];
+                    $itemDetails[0]['delivery_order_receipt_detail_id'] = $singleSource['delivery_order_receipt_detail_id'];
+                    $itemDetails[0]['item_no'] = $singleSource['item_no'];
+                }
             }
         }
 
         if (! empty($itemDetails)) {
             $existingItems = $receipt->items()->get();
 
-            // Jika sebelumnya hanya ada 1 item yang berisi multiline nama barang,
+            // Jika sebelumnya hanya ada 1 item yang berisi multiline nama barang atau placeholder kosong,
             // dan sekarang dipecah menjadi multiple items yang rapi, bersihkan item lama tersebut.
-            if ($existingItems->count() === 1 && count($itemDetails) > 1 && str_contains((string) $existingItems->first()->nama_barang, "\n")) {
+            if (
+                $existingItems->count() === 1
+                && count($itemDetails) > 1
+                && (
+                    str_contains((string) $existingItems->first()->nama_barang, "\n")
+                    || $this->meaningfulText($existingItems->first()->nama_barang) === null
+                )
+            ) {
                 $receipt->items()->delete();
                 $existingItems = collect();
             }
 
-            $poList = collect($lookups['all_pos_by_no'][$item['no_po']] ?? []);
-
             foreach ($itemDetails as $seq => $detail) {
-                $detailNama = $detail['nama_barang'] ?? $firstDetail?->description ?? $poRecord?->description;
+                $detailNama = $this->meaningfulText($detail['nama_barang'] ?? null)
+                    ?? $materialFallback['nama_barang']
+                    ?? $firstDetail?->description
+                    ?? $poRecord?->description;
 
                 // Cocokkan item barang secara akurat ke PO terbit berdasarkan deskripsi
                 $matchedItemPo = PurchaseOrderIssued::matchByDescription($detailNama, $poList)
                     ?? ($poList[$seq] ?? $poRecord);
+
+                $resolvedItemPoId = $detail['purchase_order_issued_id'] ?? $matchedItemPo?->id ?? $poRecord?->id;
+                $resolvedDetailDoId = $detail['delivery_order_receipt_detail_id'] ?? $firstDetail?->id;
+                $resolvedItemNo = $detail['item_no'] ?? $matchedItemPo?->item_no ?? ($seq + 1);
 
                 $resolvedQtyPo = $detail['qty_po']
                     ?? ($matchedItemPo?->qty_po ? (float) $matchedItemPo->qty_po : null);
@@ -1810,9 +1922,9 @@ class MonitoringBarangImportService
 
                 if ($existingItem) {
                     $existingItem->update([
-                        'purchase_order_issued_id' => $existingItem->purchase_order_issued_id ?? $matchedItemPo?->id ?? $poRecord?->id,
-                        'delivery_order_receipt_detail_id' => $existingItem->delivery_order_receipt_detail_id ?? $firstDetail?->id,
-                        'item_no' => $existingItem->item_no ?? $matchedItemPo?->item_no ?? ($seq + 1),
+                        'purchase_order_issued_id' => $existingItem->purchase_order_issued_id ?? $resolvedItemPoId,
+                        'delivery_order_receipt_detail_id' => $existingItem->delivery_order_receipt_detail_id ?? $resolvedDetailDoId,
+                        'item_no' => $existingItem->item_no ?? $resolvedItemNo,
                         'no_grs' => $item['no_grs'] ?? $existingItem->no_grs ?? $receipt->no_grs,
                         'no_do' => $item['no_do'] ?? $existingItem->no_do ?? $receipt->no_do,
                         'nama_barang' => $detailNama,
@@ -1822,9 +1934,9 @@ class MonitoringBarangImportService
                     ]);
                 } else {
                     $receipt->items()->create([
-                        'purchase_order_issued_id' => $matchedItemPo?->id ?? $poRecord?->id,
-                        'delivery_order_receipt_detail_id' => $firstDetail?->id,
-                        'item_no' => $matchedItemPo?->item_no ?? ($seq + 1),
+                        'purchase_order_issued_id' => $resolvedItemPoId,
+                        'delivery_order_receipt_detail_id' => $resolvedDetailDoId,
+                        'item_no' => $resolvedItemNo,
                         'no_grs' => $item['no_grs'] ?? $receipt->no_grs,
                         'no_do' => $item['no_do'] ?? $receipt->no_do,
                         'nama_barang' => $detailNama,
@@ -1866,6 +1978,103 @@ class MonitoringBarangImportService
             'incomplete_info' => $incompleteInfo,
             'receipt_id' => $receipt->id,
             'resolved_pic_id' => $picId,
+            'used_po_description_fallback' => $usedPoDescriptionFallback,
+        ];
+    }
+
+    /**
+     * Menyusun fallback deskripsi & daftar item material dari rincian DO terkait atau seluruh item PO Terbit
+     * ketika kolom Deskripsi / Nama Barang pada berkas impor kosong atau berupa placeholder.
+     *
+     * @param  Collection<int, mixed>  $doDetails
+     * @param  Collection<int, PurchaseOrderIssued>  $poList
+     * @return array{
+     *     deskripsi: ?string,
+     *     nama_barang: ?string,
+     *     source_items: array<int, array{
+     *         nama_barang: string,
+     *         qty_po: ?float,
+     *         uoi: ?string,
+     *         purchase_order_issued_id: ?int,
+     *         delivery_order_receipt_detail_id: ?int,
+     *         item_no: ?int
+     *     }>
+     * }
+     */
+    protected function resolveFallbackMaterialDescriptions(Collection $doDetails, Collection $poList): array
+    {
+        $poById = $poList->keyBy('id');
+        $sourceItems = [];
+
+        foreach ($doDetails as $detail) {
+            $linkedPo = $detail->purchase_order_issued_id !== null
+                ? $poById->get($detail->purchase_order_issued_id)
+                : null;
+
+            $desc = $this->meaningfulText($detail->description ?? null)
+                ?? $this->meaningfulText($linkedPo?->description ?? null);
+
+            if ($desc === null) {
+                continue;
+            }
+
+            $sourceItems[] = [
+                'nama_barang' => $desc,
+                'qty_po' => $linkedPo?->qty_po ? (float) $linkedPo->qty_po : null,
+                'uoi' => $this->nullIfEmpty($detail->uoi ?? null) ?? $this->nullIfEmpty($linkedPo?->uoi ?? null),
+                'purchase_order_issued_id' => $linkedPo?->id ?? ($detail->purchase_order_issued_id !== null ? (int) $detail->purchase_order_issued_id : null),
+                'delivery_order_receipt_detail_id' => $detail->id !== null ? (int) $detail->id : null,
+                'item_no' => $linkedPo?->item_no !== null ? (int) $linkedPo->item_no : null,
+            ];
+        }
+
+        if (empty($sourceItems)) {
+            foreach ($poList as $po) {
+                $desc = $this->meaningfulText($po->description);
+                if ($desc === null) {
+                    continue;
+                }
+
+                $sourceItems[] = [
+                    'nama_barang' => $desc,
+                    'qty_po' => $po->qty_po ? (float) $po->qty_po : null,
+                    'uoi' => $this->nullIfEmpty($po->uoi),
+                    'purchase_order_issued_id' => (int) $po->id,
+                    'delivery_order_receipt_detail_id' => null,
+                    'item_no' => $po->item_no !== null ? (int) $po->item_no : null,
+                ];
+            }
+        }
+
+        if (empty($sourceItems)) {
+            return [
+                'deskripsi' => null,
+                'nama_barang' => null,
+                'source_items' => [],
+            ];
+        }
+
+        if (count($sourceItems) === 1) {
+            $singleDesc = $sourceItems[0]['nama_barang'];
+
+            return [
+                'deskripsi' => $singleDesc,
+                'nama_barang' => $singleDesc,
+                'source_items' => $sourceItems,
+            ];
+        }
+
+        $numberedLines = [];
+        foreach ($sourceItems as $index => $src) {
+            $numberedLines[] = ($index + 1).'. '.$src['nama_barang'];
+        }
+
+        $distinctNames = array_values(array_unique(array_column($sourceItems, 'nama_barang')));
+
+        return [
+            'deskripsi' => implode("\n", $numberedLines),
+            'nama_barang' => implode(', ', $distinctNames),
+            'source_items' => $sourceItems,
         ];
     }
 
@@ -2799,6 +3008,25 @@ class MonitoringBarangImportService
     {
         $clean = trim($this->normalizeLineEndings((string) $value));
 
-        return ($clean === '' || $clean === '-') ? null : $clean;
+        if ($clean === '' || $clean === '-') {
+            return null;
+        }
+
+        if (in_array(strtoupper($clean), ['#N/A', '#REF!', '#VALUE!', '#NAME?', '#ERROR!', '#DIV/0!', '#NUM!', '#NULL!', 'N/A'], true)) {
+            return null;
+        }
+
+        return $clean;
+    }
+
+    protected function meaningfulText(?string $value): ?string
+    {
+        $clean = $this->nullIfEmpty($value);
+
+        if ($clean === null || ! InvoicingReceipt::isMeaningfulText($clean)) {
+            return null;
+        }
+
+        return $clean;
     }
 }

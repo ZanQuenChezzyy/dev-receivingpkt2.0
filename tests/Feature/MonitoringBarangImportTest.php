@@ -1777,3 +1777,169 @@ it('handles RFC 4180 trailing backslashes, CRLF multiline GRS matching, and Indo
         ->and((float) $existingMultiline->subtotal_exclude_ppn)->toBe(570000.0)
         ->and((float) $existingMultiline->subtotal_include_ppn)->toBe(632700.0);
 });
+
+it('falls back to PurchaseOrderIssued material descriptions when BARANG_ CSV descriptions are empty, dash, or spreadsheet errors', function () {
+    seedMonitoringPicUsers();
+
+    // 1. PO 1 item: 5300066268 (Deskripsi & Nama Barang benar-benar kosong di CSV)
+    $poSingle = PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300066268',
+        'item_no' => 10,
+        'material_type' => 'ZSP',
+        'description' => 'MECHANICAL SEAL PUMP P-101A',
+        'qty_po' => 4,
+        'uoi' => 'SET',
+        'vendor_name' => 'PT SINGLE PO',
+    ]);
+
+    // 2. PO multi-item (3 item): 5300067443 (Deskripsi "-" dan Nama Barang "#N/A" di CSV, tanpa qty)
+    $poMulti1 = PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300067443',
+        'item_no' => 10,
+        'material_type' => 'ZSP',
+        'description' => 'BEARING BALL 6308-2Z SKF',
+        'qty_po' => 10,
+        'uoi' => 'EA',
+        'vendor_name' => 'PT MULTI PO',
+    ]);
+    $poMulti2 = PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300067443',
+        'item_no' => 20,
+        'material_type' => 'ZSP',
+        'description' => 'OIL SEAL VITON 45X65X10',
+        'qty_po' => 5,
+        'uoi' => 'EA',
+        'vendor_name' => 'PT MULTI PO',
+    ]);
+    $poMulti3 = PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300067443',
+        'item_no' => 30,
+        'material_type' => 'ZSP',
+        'description' => 'GASKET SPIRAL WOUND 4 INCH',
+        'qty_po' => 2,
+        'uoi' => 'EA',
+        'vendor_name' => 'PT MULTI PO',
+    ]);
+
+    // 3. PO multi-item dengan baris CSV lump-sum (punya No. Invoice & Qty Penagihan = 2, tapi deskripsi kosong)
+    PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300066606',
+        'item_no' => 10,
+        'material_type' => 'ZSP',
+        'description' => 'VALVE GLOBE 2 INCH ANSI 300',
+        'qty_po' => 1,
+        'uoi' => 'EA',
+        'vendor_name' => 'PT LUMP SUM',
+    ]);
+    PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300066606',
+        'item_no' => 20,
+        'material_type' => 'ZSP',
+        'description' => 'STUD BOLT B7 3/4 X 120MM',
+        'qty_po' => 1,
+        'uoi' => 'SET',
+        'vendor_name' => 'PT LUMP SUM',
+    ]);
+
+    // 4. PO yang deskripsi CSV-nya SUDAH terisi -> deskripsi CSV harus dipertahankan
+    PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300066999',
+        'item_no' => 10,
+        'material_type' => 'ZSP',
+        'description' => 'DESKRIPSI MASTER PO TERBIT',
+        'qty_po' => 1,
+        'uoi' => 'EA',
+        'vendor_name' => 'PT EXPLICIT CSV',
+    ]);
+
+    // 5. Record eksisting yang sebelumnya sempat tersimpan dengan deskripsi "-" (sebelum PO Terbit diunggah)
+    $existingPlaceholder = InvoicingReceipt::create([
+        'jenis' => 'GRS',
+        'no_grs' => '5007769599',
+        'no_po' => '5000009408',
+        'vendor_name' => 'PT KARUNG EKSISTING',
+        'deskripsi' => '-',
+        'nama_barang' => '-',
+        'status' => 'Menunggu Verifikasi',
+    ]);
+    PurchaseOrderIssued::create([
+        'purchase_order_no' => '5000009408',
+        'item_no' => 10,
+        'material_type' => 'ZPM',
+        'description' => 'KARUNG UREA 50KG LAMINASI',
+        'qty_po' => 5000,
+        'uoi' => 'PCS',
+        'vendor_name' => 'PT KARUNG EKSISTING',
+    ]);
+
+    $csv = <<<'CSV'
+ ,Tanggal Terima GRS,Jenis,No. GRS,No. RDTV,No. PO,PIC,Vendor,Deskripsi,Email,Tanggal Info GRS,,Vendor,PO,No. Invoice,No. DO,Faktur Pajak,Nama Barang,Quantity Penagihan,Quantity di PO,UOI,Sub Total (Exclude PPN),Sub Total (Include PPN),Tanggal terima & koreksi Invoice,Tanggal Kirim Kasir,Lama Pekerjaan,Keterangan
+1,29 November 2026,Sparepart,5007769501,,5300066268,ALEX,PT SINGLE PO,,vendor1@test.com,30 November 2026,,PT SINGLE PO,5300066268,,,,,,,,,,,,,
+2,29 November 2026,Sparepart,5007769502,,5300067443,EVA,PT MULTI PO,-,vendor2@test.com,30 November 2026,,PT MULTI PO,5300067443,,,,#N/A,,,,,,,,,
+3,29 November 2026,Sparepart,5007769563,,5300066606,NAFISA,PT LUMP SUM,,vendor3@test.com,30 November 2026,,PT LUMP SUM,5300066606,SN26110338,3337,03002600111111111,,2,,EA,5000000,5550000,30 November 2026,30 November 2026,0,
+4,29 November 2026,Sparepart,5007769504,,5300066999,RIZKI,PT EXPLICIT CSV,DESKRIPSI KHUSUS DARI CSV,vendor4@test.com,30 November 2026,,PT EXPLICIT CSV,5300066999,,,,DESKRIPSI KHUSUS DARI CSV,,,,,,,,,
+5,29 November 2026,Karung,5007769599,,5000009408,CAMEL,PT KARUNG EKSISTING,-,vendor5@test.com,30 November 2026,,PT KARUNG EKSISTING,5000009408,,,,-,,,,,,,,,
+CSV;
+
+    $service = app(MonitoringBarangImportService::class);
+    $summary = $service->importFromString($csv);
+
+    expect($summary['created'])->toBe(4)
+        ->and($summary['updated'])->toBe(1)
+        ->and($summary['po_description_fallback_count'])->toBe(4);
+
+    // 1. Single-item PO fallback
+    $single = InvoicingReceipt::with('items')->where('no_grs', '5007769501')->firstOrFail();
+    expect($single->deskripsi)->toBe('MECHANICAL SEAL PUMP P-101A')
+        ->and($single->nama_barang)->toBe('MECHANICAL SEAL PUMP P-101A')
+        ->and($single->purchase_order_issued_id)->toBe($poSingle->id)
+        ->and($single->uoi)->toBe('SET')
+        ->and($single->items)->toHaveCount(1)
+        ->and($single->items->first()->nama_barang)->toBe('MECHANICAL SEAL PUMP P-101A')
+        ->and($single->items->first()->purchase_order_issued_id)->toBe($poSingle->id);
+
+    // 2. Multi-item PO fallback (semua 3 item terisi + format bernomor)
+    $multi = InvoicingReceipt::with('items')->where('no_grs', '5007769502')->firstOrFail();
+    expect($multi->deskripsi)->toBe("1. BEARING BALL 6308-2Z SKF\n2. OIL SEAL VITON 45X65X10\n3. GASKET SPIRAL WOUND 4 INCH")
+        ->and($multi->nama_barang)->toBe('BEARING BALL 6308-2Z SKF, OIL SEAL VITON 45X65X10, GASKET SPIRAL WOUND 4 INCH')
+        ->and($multi->items)->toHaveCount(3);
+
+    $multiItems = $multi->items->sortBy('item_no')->values();
+    expect($multiItems[0]->purchase_order_issued_id)->toBe($poMulti1->id)
+        ->and($multiItems[0]->nama_barang)->toBe('BEARING BALL 6308-2Z SKF')
+        ->and((float) $multiItems[0]->qty_po)->toBe(10.0)
+        ->and($multiItems[1]->purchase_order_issued_id)->toBe($poMulti2->id)
+        ->and($multiItems[1]->nama_barang)->toBe('OIL SEAL VITON 45X65X10')
+        ->and((float) $multiItems[1]->qty_po)->toBe(5.0)
+        ->and($multiItems[2]->purchase_order_issued_id)->toBe($poMulti3->id)
+        ->and($multiItems[2]->nama_barang)->toBe('GASKET SPIRAL WOUND 4 INCH')
+        ->and((float) $multiItems[2]->qty_po)->toBe(2.0);
+
+    // 3. Baris lump-sum dengan qty_penagihan = 2 tetap menjaga qty_penagihan = 2 sambil mengambil deskripsi dari PO Terbit
+    $lumpSum = InvoicingReceipt::with('items')->where('no_grs', '5007769563')->firstOrFail();
+    expect($lumpSum->deskripsi)->toBe("1. VALVE GLOBE 2 INCH ANSI 300\n2. STUD BOLT B7 3/4 X 120MM")
+        ->and($lumpSum->nama_barang)->toBe('VALVE GLOBE 2 INCH ANSI 300, STUD BOLT B7 3/4 X 120MM')
+        ->and((float) $lumpSum->qty_penagihan)->toBe(2.0)
+        ->and($lumpSum->no_invoice)->toBe('SN26110338')
+        ->and($lumpSum->items)->toHaveCount(1)
+        ->and((float) $lumpSum->items->first()->qty_penagihan)->toBe(2.0)
+        ->and($lumpSum->items->first()->nama_barang)->toBe('VALVE GLOBE 2 INCH ANSI 300, STUD BOLT B7 3/4 X 120MM');
+
+    // 4. Baris dengan deskripsi eksplisit dari CSV tidak ditimpa oleh PO Terbit
+    $explicit = InvoicingReceipt::where('no_grs', '5007769504')->firstOrFail();
+    expect($explicit->deskripsi)->toBe('DESKRIPSI KHUSUS DARI CSV')
+        ->and($explicit->nama_barang)->toBe('DESKRIPSI KHUSUS DARI CSV');
+
+    // 5. Record eksisting dengan placeholder "-" ter-backfill dari PO Terbit
+    $existingPlaceholder->refresh();
+    expect($existingPlaceholder->deskripsi)->toBe('KARUNG UREA 50KG LAMINASI')
+        ->and($existingPlaceholder->nama_barang)->toBe('KARUNG UREA 50KG LAMINASI');
+
+    // 6. Re-import ulang CSV yang sama harus idempoten (unchanged, tanpa duplikasi item)
+    $summary2 = $service->importFromString($csv);
+    expect($summary2['created'])->toBe(0)
+        ->and($summary2['updated'])->toBe(0)
+        ->and($summary2['unchanged'])->toBe(5)
+        ->and($summary2['po_description_fallback_count'])->toBe(0)
+        ->and($multi->items()->count())->toBe(3);
+});

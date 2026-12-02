@@ -716,6 +716,9 @@ class InvoicingCsvImportService
 
         // 6. Resolusi Data Master PO Terbit (PurchaseOrderIssued)
         $poRecord = null;
+        $poRecords = $noPo !== '-'
+            ? PurchaseOrderIssued::where('purchase_order_no', $noPo)->orderBy('item_no')->get()
+            : collect();
         $doDetails = collect();
 
         if ($matchedDo) {
@@ -724,8 +727,8 @@ class InvoicingCsvImportService
             $poRecord = $doDetails->first()?->purchaseOrderIssued;
         }
 
-        if (! $poRecord && $noPo !== '-') {
-            $poRecord = PurchaseOrderIssued::where('purchase_order_no', $noPo)->first();
+        if (! $poRecord && $poRecords->isNotEmpty()) {
+            $poRecord = $poRecords->first();
         }
 
         // 7. Resolusi Data Master Vendor
@@ -768,8 +771,14 @@ class InvoicingCsvImportService
         }
 
         $uoi = $receipt->uoi ?? $firstDetail?->uoi ?? $poRecord?->uoi ?? 'PCS';
-        $namaBarang = $receipt->nama_barang ?? $firstDetail?->description ?? $poRecord?->description ?? $csvDescription;
-        $deskripsi = $csvDescription ?? $receipt->deskripsi ?? $firstDetail?->description ?? $poRecord?->description;
+        [$fallbackDeskripsi, $fallbackNamaBarang] = $this->resolveFallbackMaterialDescriptions($doDetails, $poRecords);
+
+        $cleanCsvDescription = InvoicingReceipt::isMeaningfulText($csvDescription) ? trim((string) $csvDescription) : null;
+        $cleanExistingNama = InvoicingReceipt::isMeaningfulText($receipt->nama_barang) ? trim((string) $receipt->nama_barang) : null;
+        $cleanExistingDeskripsi = InvoicingReceipt::isMeaningfulText($receipt->deskripsi) ? trim((string) $receipt->deskripsi) : null;
+
+        $namaBarang = $cleanExistingNama ?? $fallbackNamaBarang ?? $cleanCsvDescription;
+        $deskripsi = $cleanCsvDescription ?? $cleanExistingDeskripsi ?? $fallbackDeskripsi;
 
         // Nilai tagihan (Exclude PPN & Include PPN 11%)
         if ($subtotalExclude === null && $receipt->subtotal_exclude_ppn !== null) {
@@ -1146,10 +1155,66 @@ class InvoicingCsvImportService
         return (float) $normalized;
     }
 
+    /**
+     * Menyusun fallback deskripsi & nama barang dari rincian DO terkait atau seluruh item PO Terbit.
+     *
+     * @param  Collection<int, mixed>  $doDetails
+     * @param  Collection<int, PurchaseOrderIssued>  $poRecords
+     * @return array{0: ?string, 1: ?string}
+     */
+    protected function resolveFallbackMaterialDescriptions(Collection $doDetails, Collection $poRecords): array
+    {
+        $descriptions = [];
+
+        foreach ($doDetails as $detail) {
+            $candidate = $this->nullIfEmpty($detail->description ?? null)
+                ?? $this->nullIfEmpty($detail->purchaseOrderIssued?->description ?? null);
+
+            if ($candidate !== null && InvoicingReceipt::isMeaningfulText($candidate)) {
+                $descriptions[] = $candidate;
+            }
+        }
+
+        if (empty($descriptions)) {
+            foreach ($poRecords as $po) {
+                $candidate = $this->nullIfEmpty($po->description);
+                if ($candidate !== null && InvoicingReceipt::isMeaningfulText($candidate)) {
+                    $descriptions[] = $candidate;
+                }
+            }
+        }
+
+        if (empty($descriptions)) {
+            return [null, null];
+        }
+
+        if (count($descriptions) === 1) {
+            return [$descriptions[0], $descriptions[0]];
+        }
+
+        $numberedLines = [];
+        foreach ($descriptions as $index => $desc) {
+            $numberedLines[] = ($index + 1).'. '.$desc;
+        }
+
+        return [
+            implode("\n", $numberedLines),
+            implode(', ', array_values(array_unique($descriptions))),
+        ];
+    }
+
     protected function nullIfEmpty(?string $value): ?string
     {
         $clean = trim((string) $value);
 
-        return ($clean === '' || $clean === '-') ? null : $clean;
+        if ($clean === '' || $clean === '-') {
+            return null;
+        }
+
+        if (in_array(strtoupper($clean), ['#N/A', '#REF!', '#VALUE!', '#NAME?', '#ERROR!', '#DIV/0!', '#NUM!', '#NULL!', 'N/A'], true)) {
+            return null;
+        }
+
+        return $clean;
     }
 }
