@@ -3,7 +3,6 @@
 namespace App\Filament\Pages;
 
 use App\Models\User;
-use App\Services\BadgeMilestoneService;
 use App\Services\UserProfileGamificationService;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -39,7 +38,9 @@ class MemberDirectory extends Page
 
     public bool $onlyOnline = false;
 
-    public int $limit = 16;
+    public int $page = 1;
+
+    public int $perPage = 12;
 
     public static function canAccess(): bool
     {
@@ -53,12 +54,12 @@ class MemberDirectory extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Daftar Anggota');
+        return __('Daftar Pengguna');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('Daftar Anggota');
+        return __('Daftar Pengguna');
     }
 
     public function getHeading(): string|Htmlable
@@ -69,26 +70,26 @@ class MemberDirectory extends Page
     public function setRoleFilter(string $role): void
     {
         $this->roleFilter = $role;
-        $this->limit = 16;
+        $this->page = 1;
         unset($this->filteredMembers);
     }
 
     public function updatedSearch(): void
     {
-        $this->limit = 16;
+        $this->page = 1;
         unset($this->filteredMembers);
     }
 
     public function updatedSortBy(): void
     {
-        $this->limit = 16;
+        $this->page = 1;
         unset($this->filteredMembers);
     }
 
     public function toggleOnlyOnline(): void
     {
         $this->onlyOnline = ! $this->onlyOnline;
-        $this->limit = 16;
+        $this->page = 1;
         unset($this->filteredMembers);
     }
 
@@ -98,18 +99,29 @@ class MemberDirectory extends Page
         $this->roleFilter = 'all';
         $this->sortBy = 'online';
         $this->onlyOnline = false;
-        $this->limit = 16;
+        $this->page = 1;
         unset($this->filteredMembers);
     }
 
-    public function loadMore(): void
+    public function previousPage(): void
     {
-        $this->limit += 16;
-        unset($this->filteredMembers);
+        if ($this->page > 1) {
+            $this->page--;
+            unset($this->filteredMembers);
+        }
+    }
+
+    public function nextPage(): void
+    {
+        $lastPage = (int) ($this->filteredMembers['last_page'] ?? 1);
+        if ($this->page < $lastPage) {
+            $this->page++;
+            unset($this->filteredMembers);
+        }
     }
 
     /**
-     * Seluruh anggota aktif beserta metrik ringkas (batch query tanpa N+1).
+     * Seluruh pengguna aktif beserta metrik ringkas (batch query tanpa N+1).
      *
      * @return list<array{
      *     user: User,
@@ -123,8 +135,8 @@ class MemberDirectory extends Page
      *     badge_style: string,
      *     unlocked_badge_count: int,
      *     total_badge_count: int,
+     *     today_activity_count: int,
      *     activity_count: int,
-     *     coin_balance: int,
      *     appreciation_count: int,
      *     is_online: bool,
      *     is_self: bool,
@@ -140,6 +152,7 @@ class MemberDirectory extends Page
     public function allMembers(): array
     {
         $gamification = app(UserProfileGamificationService::class);
+        $todayTotals = $gamification->getTodayActivityTotalsByUser();
         $activityTotals = $gamification->getAllTimeActivityTotalsByUser();
         $appreciationTotals = $gamification->getAppreciationTotalsByUser();
         $currentUserId = (int) (filament()->auth()->id() ?? 0);
@@ -157,12 +170,8 @@ class MemberDirectory extends Page
             $uid = (int) $member->getKey();
             $roleNames = $member->roles->pluck('name')->filter()->map(static fn ($r): string => (string) $r)->values()->all();
             $primaryRole = $roleNames[0] ?? 'Pengguna';
+            $todayActivityCount = (int) ($todayTotals[$uid] ?? 0);
             $activityCount = (int) ($activityTotals[$uid] ?? 0);
-            $earnedCoins = BadgeMilestoneService::coinsFromActivities($activityCount);
-            $spentCoins = max(0, (int) ($member->mokondo_coins_spent ?? 0));
-            $coinBalance = $member->hasFullExclusiveBadgeAccess()
-                ? $earnedCoins
-                : max(0, $earnedCoins - $spentCoins);
 
             $profileTitle = filled($member->profile_title) ? trim((string) $member->profile_title) : null;
             $avatarUrl = $member->getFilamentAvatarUrl()
@@ -180,8 +189,8 @@ class MemberDirectory extends Page
                 'badge_style' => $member->resolvedDeveloperBadgeStyle(),
                 'unlocked_badge_count' => count($member->unlockedExclusiveBadges()),
                 'total_badge_count' => $totalBadgeCount,
+                'today_activity_count' => $todayActivityCount,
                 'activity_count' => $activityCount,
-                'coin_balance' => $coinBalance,
                 'appreciation_count' => (int) ($appreciationTotals[$uid] ?? 0),
                 'is_online' => $member->isOnline(),
                 'is_self' => $currentUserId > 0 && $currentUserId === $uid,
@@ -204,7 +213,7 @@ class MemberDirectory extends Page
     }
 
     /**
-     * Daftar opsi role beserta jumlah anggota aktifnya.
+     * Daftar opsi role beserta jumlah pengguna aktifnya.
      *
      * @return array<string, int>
      */
@@ -249,7 +258,12 @@ class MemberDirectory extends Page
      * @return array{
      *     items: list<array<string, mixed>>,
      *     total_matched: int,
-     *     has_more: bool
+     *     current_page: int,
+     *     last_page: int,
+     *     from: int,
+     *     to: int,
+     *     has_prev: bool,
+     *     has_next: bool
      * }
      */
     #[Computed]
@@ -286,28 +300,39 @@ class MemberDirectory extends Page
         $sortBy = $this->sortBy;
         usort($list, static function (array $a, array $b) use ($sortBy): int {
             return match ($sortBy) {
-                'online' => ($b['is_online'] <=> $a['is_online'])
+                'today' => ($b['today_activity_count'] <=> $a['today_activity_count'])
                     ?: ($b['activity_count'] <=> $a['activity_count'])
-                    ?: strcmp($a['name'], $b['name']),
-                'coins' => ($b['coin_balance'] <=> $a['coin_balance'])
-                    ?: ($b['activity_count'] <=> $a['activity_count'])
-                    ?: strcmp($a['name'], $b['name']),
+                    ?: strcasecmp($a['name'], $b['name']),
+                'activity' => ($b['activity_count'] <=> $a['activity_count'])
+                    ?: ($b['today_activity_count'] <=> $a['today_activity_count'])
+                    ?: strcasecmp($a['name'], $b['name']),
                 'badges' => ($b['unlocked_badge_count'] <=> $a['unlocked_badge_count'])
                     ?: ($b['activity_count'] <=> $a['activity_count'])
-                    ?: strcmp($a['name'], $b['name']),
+                    ?: strcasecmp($a['name'], $b['name']),
                 'name' => strcasecmp($a['name'], $b['name']),
-                default => ($b['activity_count'] <=> $a['activity_count'])
-                    ?: ($b['is_online'] <=> $a['is_online'])
-                    ?: strcmp($a['name'], $b['name']),
+                default => ($b['is_online'] <=> $a['is_online'])
+                    ?: ($b['today_activity_count'] <=> $a['today_activity_count'])
+                    ?: ($b['activity_count'] <=> $a['activity_count'])
+                    ?: strcasecmp($a['name'], $b['name']),
             };
         });
 
         $totalMatched = count($list);
+        $perPage = max(1, $this->perPage);
+        $lastPage = max(1, (int) ceil($totalMatched / $perPage));
+        $currentPage = min(max(1, $this->page), $lastPage);
+        $offset = ($currentPage - 1) * $perPage;
+        $pageItems = array_slice($list, $offset, $perPage);
 
         return [
-            'items' => array_slice($list, 0, $this->limit),
+            'items' => $pageItems,
             'total_matched' => $totalMatched,
-            'has_more' => $totalMatched > $this->limit,
+            'current_page' => $currentPage,
+            'last_page' => $lastPage,
+            'from' => $totalMatched > 0 ? $offset + 1 : 0,
+            'to' => $totalMatched > 0 ? $offset + count($pageItems) : 0,
+            'has_prev' => $currentPage > 1,
+            'has_next' => $currentPage < $lastPage,
         ];
     }
 }

@@ -91,7 +91,7 @@ class AdminPanelProvider extends PanelProvider
                     ->alpineClickHandler("document.getElementById('pkt-leave-impersonation-form')?.submit()")
                     ->sort(-10),
                 'member_directory' => Action::make('member_directory')
-                    ->label(__('Daftar Anggota'))
+                    ->label(__('Daftar Pengguna'))
                     ->url(fn (): string => MemberDirectory::getUrl())
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->sort(5),

@@ -202,4 +202,18 @@ class DeveloperBadgeRenderer
 
         return new HtmlString('<div class="inline-flex flex-wrap items-center gap-1.5">'.implode('', $chips).'</div>');
     }
+
+    /**
+     * Merender tepat satu role utama (role pertama yang dimiliki User) dengan gaya badge aktifnya.
+     */
+    public static function renderPrimaryUserRole(User $user, string $size = 'sm'): HtmlString
+    {
+        $primaryRole = $user->roles->pluck('name')->filter()->first();
+
+        if (! is_string($primaryRole) || trim($primaryRole) === '') {
+            return new HtmlString('<span class="text-xs text-slate-400">-</span>');
+        }
+
+        return new HtmlString(static::render($user->resolvedDeveloperBadgeStyle(), $primaryRole, $size));
+    }
 }

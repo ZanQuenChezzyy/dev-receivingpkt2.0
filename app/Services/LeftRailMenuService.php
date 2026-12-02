@@ -334,7 +334,7 @@ class LeftRailMenuService
             ],
             [
                 'key' => 'member_directory',
-                'label' => __('Daftar Anggota'),
+                'label' => __('Daftar Pengguna'),
                 'group' => __('Data Master & Sistem'),
                 'class' => MemberDirectory::class,
                 'icon' => 'heroicon-o-user-group',
@@ -516,7 +516,7 @@ class LeftRailMenuService
     {
         return match ($key) {
             self::DASHBOARD_KEY => __('Dashboard'),
-            'member_directory' => __('Anggota'),
+            'member_directory' => __('Pengguna'),
             'delivery_order_receipts' => __('DO'),
             'delivery_order_receipt_details' => __('Detail DO'),
             'monitoring_material' => __('Material'),

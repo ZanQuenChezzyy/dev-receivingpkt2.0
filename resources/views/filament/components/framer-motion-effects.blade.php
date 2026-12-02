@@ -1079,19 +1079,24 @@
         });
 
         let morphDebounceTimer = null;
-        document.addEventListener('livewire:init', () => {
-            if (window.Livewire && window.Livewire.hook) {
-                window.Livewire.hook('morph.updated', () => {
-                    if (morphDebounceTimer) {
-                        clearTimeout(morphDebounceTimer);
-                    }
-                    morphDebounceTimer = setTimeout(() => {
-                        morphDebounceTimer = null;
-                        runAll();
-                    }, 60);
-                });
-            }
-        });
+        function registerLivewireMorphObserver() {
+            if (window.__pktMorphObserverRegistered) return;
+            if (!window.Livewire || !window.Livewire.hook) return;
+            window.__pktMorphObserverRegistered = true;
+
+            window.Livewire.hook('morph.updated', () => {
+                if (morphDebounceTimer) {
+                    clearTimeout(morphDebounceTimer);
+                }
+                morphDebounceTimer = setTimeout(() => {
+                    morphDebounceTimer = null;
+                    runAll();
+                }, 60);
+            });
+        }
+
+        registerLivewireMorphObserver();
+        document.addEventListener('livewire:init', registerLivewireMorphObserver);
 
         // Periodic check for stats cards rendered dynamically (only when stats exist)
         let checkCount = 0;

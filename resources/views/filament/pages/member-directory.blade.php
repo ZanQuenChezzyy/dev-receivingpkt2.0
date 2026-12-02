@@ -3,7 +3,6 @@
         $stats = $this->directoryStats;
         $filtered = $this->filteredMembers;
         $roleCounts = $this->roleCounts;
-        $coinName = \App\Services\BadgeMilestoneService::COIN_NAME;
         $hasActiveFilters = trim($search) !== '' || $roleFilter !== 'all' || $onlyOnline || $sortBy !== 'online';
     @endphp
 
@@ -21,10 +20,10 @@
                         </span>
                         <div class="min-w-0">
                             <h1 class="text-base sm:text-xl font-extrabold text-[#10141A] dark:text-white tracking-tight leading-tight">
-                                Daftar Anggota
+                                Daftar Pengguna
                             </h1>
                             <p class="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                                Lihat profil, peran, koleksi badge, dan saldo {{ $coinName }} rekan kerja di sistem Receiving PKT.
+                                Lihat profil, peran, koleksi badge, dan aktivitas rekan kerja di sistem Receiving PKT.
                             </p>
                         </div>
                     </div>
@@ -32,7 +31,7 @@
                     {{-- Live Directory Counters --}}
                     <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
                         <div class="flex items-center justify-between sm:justify-start gap-2.5 px-3.5 py-2 rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.07]">
-                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Anggota Aktif</span>
+                            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Pengguna Aktif</span>
                             <span class="text-sm font-extrabold text-[#10141A] dark:text-white tabular-nums">
                                 {{ number_format($stats['total'], 0, ',', '.') }}
                             </span>
@@ -64,7 +63,7 @@
                             <input
                                 type="search"
                                 wire:model.live.debounce.250ms="search"
-                                placeholder="Cari nama anggota, NPK, email, atau role..."
+                                placeholder="Cari nama pengguna, NPK, email, atau role..."
                                 class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-[13px] rounded-xl sm:rounded-2xl bg-slate-50 dark:bg-[#0F141C] border border-black/[0.08] dark:border-white/[0.1] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-[#F47920] focus:ring-2 focus:ring-[#F47920]/20 focus:outline-none transition-colors"
                             />
                         </div>
@@ -91,14 +90,14 @@
                             {{-- Sort Selector --}}
                             <select
                                 wire:model.live="sortBy"
-                                aria-label="Urutkan anggota"
+                                aria-label="Urutkan pengguna"
                                 class="px-3 sm:px-3.5 py-2.5 rounded-xl sm:rounded-2xl text-xs font-semibold bg-slate-50 dark:bg-[#0F141C] border border-black/[0.08] dark:border-white/[0.1] text-slate-700 dark:text-slate-200 focus:border-[#F47920] focus:ring-2 focus:ring-[#F47920]/20 focus:outline-none cursor-pointer"
                             >
                                 <option value="online">Urutkan: Online Dahulu</option>
-                                <option value="name">Urutkan: Nama (A–Z)</option>
-                                <option value="activity">Urutkan: Aktivitas</option>
-                                <option value="coins">Urutkan: {{ $coinName }}</option>
+                                <option value="today">Urutkan: Aktivitas Hari Ini</option>
+                                <option value="activity">Urutkan: Total Aktivitas</option>
                                 <option value="badges">Urutkan: Koleksi Badge</option>
+                                <option value="name">Urutkan: Nama (A–Z)</option>
                             </select>
 
                             @if ($hasActiveFilters)
@@ -152,13 +151,13 @@
             </div>
         </div>
 
-        {{-- 2. Member Directory Card Grid (2 Columns on Mobile, 3 on Tablet, 4 on Desktop) --}}
+        {{-- 2. User Directory Card Grid (2 Columns on Mobile, 3 on Tablet, 4 on Desktop) --}}
         @if ($filtered['items'] === [])
             <div class="rounded-2xl sm:rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-10 sm:p-12 text-center">
                 <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-white/[0.06] text-slate-400 inline-flex items-center justify-center mb-3">
                     <x-heroicon-o-users class="w-6 h-6" />
                 </div>
-                <h2 class="text-sm font-bold text-[#10141A] dark:text-white">Tidak ada anggota yang sesuai</h2>
+                <h2 class="text-sm font-bold text-[#10141A] dark:text-white">Tidak ada pengguna yang sesuai</h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Ubah kata kunci pencarian atau pilih filter role lainnya.
                 </p>
@@ -168,15 +167,15 @@
                         wire:click="resetFilters"
                         class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#F47920] hover:bg-[#e06512] text-white transition-colors cursor-pointer"
                     >
-                        Tampilkan Semua Anggota
+                        Tampilkan Semua Pengguna
                     </button>
                 @endif
             </div>
         @else
             <div class="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 px-1">
                 <span>
-                    Menampilkan <strong class="font-bold text-slate-700 dark:text-slate-200 tabular-nums">{{ count($filtered['items']) }}</strong>
-                    dari <strong class="font-bold text-slate-700 dark:text-slate-200 tabular-nums">{{ $filtered['total_matched'] }}</strong> anggota
+                    Menampilkan <strong class="font-bold text-slate-700 dark:text-slate-200 tabular-nums">{{ $filtered['from'] }}–{{ $filtered['to'] }}</strong>
+                    dari <strong class="font-bold text-slate-700 dark:text-slate-200 tabular-nums">{{ $filtered['total_matched'] }}</strong> pengguna
                 </span>
                 <span class="hidden sm:inline">Pilih kartu untuk melihat profil lengkap</span>
             </div>
@@ -189,7 +188,7 @@
                         wire:navigate
                         class="pkt-fx-scope pkt-defer-section group flex flex-col rounded-2xl sm:rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_14px_30px_-10px_rgba(0,84,166,0.18)] dark:hover:shadow-[0_14px_30px_-10px_rgba(0,0,0,0.55)] hover:border-[#F47920]/45 dark:hover:border-[#F47920]/50 hover:-translate-y-1 transition-all duration-200 overflow-hidden"
                     >
-                        {{-- Cover Strip (Static Poster for Animated Covers -> Zero Lag Grid) --}}
+                        {{-- Cover Strip (Progressive Animated WebP/GIF: Poster Instan + Auto-Pause Off-Screen via IntersectionObserver) --}}
                         <div class="relative h-[74px] sm:h-28 w-full overflow-hidden bg-slate-900 shrink-0">
                             {!! \App\Support\ProfileRewardCatalog::renderCoverHtml(
                                 coverUrl: $entry['cover_url'],
@@ -197,7 +196,7 @@
                                 alt: 'Sampul '.$entry['name'],
                                 posterUrl: $entry['cover_poster_url'],
                                 deferUntilVisible: true,
-                                staticPosterOnly: true,
+                                staticPosterOnly: false,
                             ) !!}
 
                             <div class="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-transparent pointer-events-none"></div>
@@ -262,25 +261,29 @@
                                 </p>
                             </div>
 
-                            {{-- Centered Role Badges --}}
-                            <div class="mt-2 sm:mt-2.5 flex flex-wrap items-center justify-center gap-1 min-h-[24px] scale-[0.92] sm:scale-100 origin-top">
-                                {!! \App\Support\DeveloperBadgeRenderer::renderUserRoles($entry['user'], 'sm') !!}
+                            {{-- Primary Role Badge Only (Role Pertama) --}}
+                            <div class="mt-2 sm:mt-2.5 flex items-center justify-center min-h-[24px] scale-[0.92] sm:scale-100 origin-top">
+                                {!! \App\Support\DeveloperBadgeRenderer::renderPrimaryUserRole($entry['user'], 'sm') !!}
                             </div>
 
-                            {{-- Metrics Bar (2-col Mobile, 3-col Desktop) --}}
+                            {{-- Metrics Bar: Aktivitas Hari Ini & Total Aktivitas (Coin Disembunyikan) --}}
                             <div class="mt-auto pt-2.5 sm:pt-3.5">
                                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-1 sm:gap-1.5 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.04] dark:border-white/[0.06] text-center">
                                     <div class="min-w-0 px-0.5">
-                                        <div class="text-[9.5px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 truncate">Aktivitas</div>
-                                        <div class="text-[11px] sm:text-xs font-extrabold text-[#10141A] dark:text-white tabular-nums truncate">
-                                            {{ number_format($entry['activity_count'], 0, ',', '.') }}
+                                        <div class="text-[9.5px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 truncate">Hari Ini</div>
+                                        <div @class([
+                                            'text-[11px] sm:text-xs font-extrabold tabular-nums truncate',
+                                            'text-[#F47920] dark:text-orange-300' => $entry['today_activity_count'] > 0,
+                                            'text-slate-500 dark:text-slate-400' => $entry['today_activity_count'] === 0,
+                                        ])>
+                                            {{ number_format($entry['today_activity_count'], 0, ',', '.') }}
                                         </div>
                                     </div>
 
                                     <div class="min-w-0 border-l sm:border-x border-black/[0.05] dark:border-white/[0.06] px-1">
-                                        <div class="text-[9.5px] sm:text-[10px] font-semibold text-amber-600 dark:text-amber-400 truncate">Coin</div>
-                                        <div class="text-[11px] sm:text-xs font-extrabold text-amber-700 dark:text-amber-300 tabular-nums truncate" title="{{ number_format($entry['coin_balance'], 0, ',', '.') }} {{ $coinName }}">
-                                            {{ number_format($entry['coin_balance'], 0, ',', '.') }}
+                                        <div class="text-[9.5px] sm:text-[10px] font-semibold text-slate-400 dark:text-slate-500 truncate">Total</div>
+                                        <div class="text-[11px] sm:text-xs font-extrabold text-[#10141A] dark:text-white tabular-nums truncate">
+                                            {{ number_format($entry['activity_count'], 0, ',', '.') }}
                                         </div>
                                     </div>
 
@@ -311,17 +314,33 @@
                 @endforeach
             </div>
 
-            {{-- Load More Button --}}
-            @if ($filtered['has_more'])
-                <div class="flex justify-center pt-2">
+            {{-- Pagination Controls (Tombol Kiri & Kanan) --}}
+            @if ($filtered['last_page'] > 1)
+                <div class="flex items-center justify-center gap-3 pt-2">
                     <button
                         type="button"
-                        wire:click="loadMore"
-                        wire:loading.attr="disabled"
-                        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold bg-white dark:bg-[#151B24] hover:bg-slate-50 dark:hover:bg-white/[0.06] text-[#10141A] dark:text-white border border-black/[0.08] dark:border-white/[0.1] shadow-xs transition-colors cursor-pointer"
+                        wire:click="previousPage"
+                        x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })"
+                        @disabled(! $filtered['has_prev'])
+                        aria-label="Halaman sebelumnya"
+                        class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] text-[#10141A] dark:text-white shadow-xs transition-all hover:border-[#F47920] hover:text-[#F47920] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
                     >
-                        <x-heroicon-m-chevron-down class="w-4 h-4 text-[#F47920]" />
-                        Muat Anggota Lainnya
+                        <x-heroicon-m-chevron-left class="w-5 h-5" />
+                    </button>
+
+                    <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-slate-700 dark:text-slate-200 tabular-nums">
+                        {{ $filtered['current_page'] }} / {{ $filtered['last_page'] }}
+                    </span>
+
+                    <button
+                        type="button"
+                        wire:click="nextPage"
+                        x-on:click="window.scrollTo({ top: 0, behavior: 'smooth' })"
+                        @disabled(! $filtered['has_next'])
+                        aria-label="Halaman berikutnya"
+                        class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] text-[#10141A] dark:text-white shadow-xs transition-all hover:border-[#F47920] hover:text-[#F47920] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+                    >
+                        <x-heroicon-m-chevron-right class="w-5 h-5" />
                     </button>
                 </div>
             @endif

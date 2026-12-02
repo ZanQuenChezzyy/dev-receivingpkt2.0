@@ -140,6 +140,32 @@ class UserProfileGamificationService
     }
 
     /**
+     * Mengambil total aktivitas hari ini (WITA / timezone aplikasi) untuk seluruh pengguna sekaligus
+     * dalam batch query ter-cache 1 menit agar halaman Daftar Pengguna tetap cepat tanpa N+1 query.
+     *
+     * @return array<int, int>
+     */
+    public function getTodayActivityTotalsByUser(int $cacheSeconds = 60): array
+    {
+        $tz = config('app.timezone', 'Asia/Makassar');
+        $today = now()->timezone($tz);
+        $cacheKey = 'pkt_today_activity_totals_v1_'.$today->toDateString();
+
+        $builder = function () use ($today): array {
+            $start = (clone $today)->startOfDay();
+            $end = (clone $today)->endOfDay();
+
+            return $this->aggregateMonthlyCountsByUser($start, $end);
+        };
+
+        if ($cacheSeconds <= 0 || app()->runningUnitTests()) {
+            return $builder();
+        }
+
+        return Cache::remember($cacheKey, $cacheSeconds, $builder);
+    }
+
+    /**
      * Mengambil total apresiasi yang diterima setiap pengguna dalam satu query agregat.
      *
      * @return array<int, int>

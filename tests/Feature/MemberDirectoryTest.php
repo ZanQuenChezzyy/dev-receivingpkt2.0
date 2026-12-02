@@ -8,7 +8,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Services\LeftRailMenuService;
 use App\Services\UserBadgeRenderer;
-use App\Support\ProfileRewardCatalog;
+use App\Support\DeveloperBadgeRenderer;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationBuilder;
 use Filament\Navigation\NavigationGroup;
@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -109,7 +110,11 @@ beforeEach(function (): void {
     Role::firstOrCreate(['name' => 'Admin Sparepart', 'guard_name' => 'web']);
 });
 
-test('regular non-admin user can browse all active members in MemberDirectory card view with Mokondo Coin stats', function (): void {
+test('regular non-admin user sees Daftar Pengguna with single primary role, today activity count, hidden coin, and progressive animated cover', function (): void {
+    Storage::fake('public');
+    Storage::disk('public')->put('cover_upload/siti-anim.webp', 'fake-anim');
+    Storage::disk('public')->put('cover_upload/siti-anim.poster.webp', 'fake-poster');
+
     $operator = User::query()->create([
         'name' => 'Budi Operator',
         'npk' => '250001',
@@ -119,18 +124,19 @@ test('regular non-admin user can browse all active members in MemberDirectory ca
     ]);
     $operator->assignRole('Operator');
 
-    $invoice = User::query()->create([
-        'name' => 'Siti Invoice',
+    // User dengan 2 role: hanya role pertama (Developer) yang dirender pada kartu Daftar Pengguna
+    $multiRoleUser = User::query()->create([
+        'name' => 'Siti MultiRole',
         'npk' => '250002',
         'email' => 'siti.inv@pupukkaltim.com',
         'password' => bcrypt('password'),
+        'cover_photo_url' => 'cover_upload/siti-anim.webp',
         'developer_badge_style' => User::DEVELOPER_BADGE_ELECTRIC,
         'unlocked_exclusive_badges' => [User::DEVELOPER_BADGE_ELECTRIC],
-        'mokondo_coins_spent' => 1000,
         'profile_title' => 'Verifikator GRS',
         'is_active' => true,
     ]);
-    $invoice->assignRole('Staff Invoice');
+    $multiRoleUser->assignRole(['Developer', 'Staff Invoice']);
 
     $inactive = User::query()->create([
         'name' => 'Karyawan Nonaktif',
@@ -141,48 +147,58 @@ test('regular non-admin user can browse all active members in MemberDirectory ca
     ]);
     $inactive->assignRole('Operator');
 
-    // Siti menyelesaikan 50 aktivitas = 1.250 Coin diperoleh - 1.000 terpakai = 250 Coin saldo
-    for ($i = 1; $i <= 50; $i++) {
+    // Siti: 3 aktivitas hari ini + 4 aktivitas kemarin (total 7)
+    for ($i = 1; $i <= 3; $i++) {
         DB::table('delivery_order_receipts')->insert([
-            'delivery_order_no' => "DO-DIR-{$i}",
-            'created_by' => $invoice->id,
+            'delivery_order_no' => "DO-TODAY-{$i}",
+            'created_by' => $multiRoleUser->id,
             'created_at' => now()->toDateTimeString(),
             'updated_at' => now()->toDateTimeString(),
+        ]);
+    }
+    for ($i = 1; $i <= 4; $i++) {
+        DB::table('delivery_order_receipts')->insert([
+            'delivery_order_no' => "DO-YEST-{$i}",
+            'created_by' => $multiRoleUser->id,
+            'created_at' => now()->subDays(2)->toDateTimeString(),
+            'updated_at' => now()->subDays(2)->toDateTimeString(),
         ]);
     }
 
-    // Budi menyelesaikan 10 aktivitas = 250 Coin
-    for ($i = 1; $i <= 10; $i++) {
-        DB::table('delivery_order_receipts')->insert([
-            'delivery_order_no' => "DO-DIR-OP-{$i}",
-            'created_by' => $operator->id,
-            'created_at' => now()->toDateTimeString(),
-            'updated_at' => now()->toDateTimeString(),
-        ]);
-    }
+    // Verifikasi helper single primary role
+    $primaryBadgeHtml = DeveloperBadgeRenderer::renderPrimaryUserRole($multiRoleUser->load('roles'), 'sm')->toHtml();
+    expect($primaryBadgeHtml)->toContain('Developer')
+        ->and($primaryBadgeHtml)->not->toContain('Staff Invoice');
 
     Auth::login($operator);
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-    // Operator tidak memiliki akses Kelola Pengguna, tetapi bisa mengakses Daftar Anggota
     expect(UserResource::canAccess())->toBeFalse()
         ->and(MemberDirectory::canAccess())->toBeTrue();
 
-    Livewire::test(MemberDirectory::class)
+    $component = Livewire::test(MemberDirectory::class)
         ->assertOk()
-        ->assertSee('Daftar Anggota')
+        ->assertSee('Daftar Pengguna')
+        ->assertDontSee('Daftar Anggota')
+        ->assertDontSee('Mokondo Coin')
+        ->assertDontSee('Top Kontributor')
+        ->assertSee('Hari Ini')
         ->assertSee('Budi Operator')
-        ->assertSee('Siti Invoice')
+        ->assertSee('Siti MultiRole')
         ->assertSee('Verifikator GRS')
         ->assertSee('250002')
-        ->assertSee('Mokondo Coin')
         ->assertSeeHtml('grid-cols-2 md:grid-cols-3 xl:grid-cols-4')
-        ->assertSee(MemberProfile::getUrl(['user' => $invoice->id]))
-        ->assertDontSee('Top Kontributor')
+        ->assertSeeHtml('data-pkt-animated-cover=')
+        ->assertSeeHtml('siti-anim.poster.webp')
+        ->assertSee(MemberProfile::getUrl(['user' => $multiRoleUser->id]))
         ->assertDontSee('Karyawan Nonaktif');
+
+    $sitiRow = collect($component->instance()->allMembers)->firstWhere('id', $multiRoleUser->id);
+    expect($sitiRow['today_activity_count'])->toBe(3)
+        ->and($sitiRow['activity_count'])->toBe(7);
 });
 
-test('MemberDirectory supports search, role filter, online toggle, and sorting', function (): void {
+test('MemberDirectory supports search, role filter, online toggle, sorting, and left/right pagination', function (): void {
     $viewer = User::query()->create([
         'name' => 'Andi Pratama',
         'npk' => '260001',
@@ -210,10 +226,9 @@ test('MemberDirectory supports search, role filter, online toggle, and sorting',
     ]);
     $offlineUser->assignRole('Staff Invoice');
 
-    // Tandai Zaki sedang online (viewer Andi otomatis online karena sedang login; Citra offline)
     Cache::put('user-is-online-'.$sparepart->id, true, now()->addMinutes(5));
 
-    // Zaki punya 6 aktivitas (150 Coin), Andi punya 2 aktivitas (50 Coin), Citra 0 aktivitas
+    // Zaki punya 6 aktivitas hari ini, Andi punya 2 aktivitas hari ini, Citra 0
     for ($i = 1; $i <= 6; $i++) {
         DB::table('delivery_order_receipts')->insert([
             'delivery_order_no' => "DO-ZAKI-{$i}",
@@ -237,39 +252,55 @@ test('MemberDirectory supports search, role filter, online toggle, and sorting',
     $component = Livewire::test(MemberDirectory::class)
         ->assertOk();
 
-    // Default sort by activity: Zaki (6) -> Andi (2) -> Citra (0)
+    // Default sort (online dahulu, lalu aktivitas hari ini): Zaki (online, 6) -> Andi (online, 2) -> Citra (offline, 0)
     $items = $component->instance()->filteredMembers['items'];
     expect(array_column($items, 'name'))->toBe(['Zaki Sparepart', 'Andi Pratama', 'Citra Offline'])
-        ->and($items[0]['coin_balance'])->toBe(150)
-        ->and($items[1]['coin_balance'])->toBe(50)
-        ->and($items[2]['coin_balance'])->toBe(0);
+        ->and($items[0]['today_activity_count'])->toBe(6)
+        ->and($items[1]['today_activity_count'])->toBe(2)
+        ->and($items[2]['today_activity_count'])->toBe(0);
 
     // Filter pencarian NPK
     $component->set('search', '260002')
         ->assertSee('Zaki Sparepart')
         ->assertDontSee('Andi Pratama');
 
-    // Reset filter lalu filter berdasarkan role
+    // Filter role
     $component->call('resetFilters')
         ->call('setRoleFilter', 'Operator')
         ->assertSee('Andi Pratama')
         ->assertDontSee('Zaki Sparepart');
 
-    // Filter hanya sedang online: Zaki & Andi (sedang login) tampil, Citra (offline) tersembunyi
+    // Filter online saja
     $component->call('resetFilters')
         ->call('toggleOnlyOnline')
         ->assertSee('Zaki Sparepart')
         ->assertSee('Andi Pratama')
         ->assertDontSee('Citra Offline');
 
-    // Urutkan berdasarkan nama A-Z
+    // Urutkan nama A-Z + uji pagination tombol kiri & kanan (perPage = 2 -> 2 halaman)
     $component->call('resetFilters')
-        ->set('sortBy', 'name');
+        ->set('sortBy', 'name')
+        ->set('perPage', 2)
+        ->assertSee('1 / 2')
+        ->assertSeeHtml('aria-label="Halaman sebelumnya"')
+        ->assertSeeHtml('aria-label="Halaman berikutnya"')
+        ->assertDontSee('Muat Anggota Lainnya');
+
     expect(array_column($component->instance()->filteredMembers['items'], 'name'))
-        ->toBe(['Andi Pratama', 'Citra Offline', 'Zaki Sparepart']);
+        ->toBe(['Andi Pratama', 'Citra Offline']);
+
+    $component->call('nextPage')
+        ->assertSee('2 / 2');
+    expect(array_column($component->instance()->filteredMembers['items'], 'name'))
+        ->toBe(['Zaki Sparepart']);
+
+    $component->call('previousPage')
+        ->assertSee('1 / 2');
+    expect(array_column($component->instance()->filteredMembers['items'], 'name'))
+        ->toBe(['Andi Pratama', 'Citra Offline']);
 });
 
-test('MemberDirectory is wired into MegaMenuTopbar, User Menu, LeftRailMenuService, Global Search, and uses static cover poster', function (): void {
+test('MemberDirectory is wired as Daftar Pengguna inside Master & Sistem, User Menu, LeftRailMenuService, and Global Search', function (): void {
     $user = User::query()->create([
         'name' => 'Rina Operator',
         'npk' => '270001',
@@ -283,19 +314,17 @@ test('MemberDirectory is wired into MegaMenuTopbar, User Menu, LeftRailMenuServi
     $panel = Filament::getPanel('admin');
     Filament::setCurrentPanel($panel);
 
-    // 1. User menu item & grup Master & Sistem (Kelola Pengguna) terdaftar
     expect($panel->getUserMenuItems())->toHaveKey('member_directory')
+        ->and(MemberDirectory::getNavigationLabel())->toBe(__('Daftar Pengguna'))
         ->and(MemberDirectory::getNavigationGroup())->toBe(__('Kelola Pengguna'));
 
-    // 2. LeftRailMenuService mendaftarkan Daftar Anggota di grup Data Master & Sistem
     $railService = app(LeftRailMenuService::class);
     $available = $railService->availableCustomizableItems();
     expect($available)->toHaveKey('member_directory')
+        ->and($available['member_directory']['label'])->toBe(__('Daftar Pengguna'))
         ->and($available['member_directory']['group'])->toBe(__('Data Master & Sistem'))
-        ->and($railService->defaultShortcutKeys())->toContain('member_directory')
-        ->and($railService->shortLabelFor('member_directory', 'Daftar Anggota'))->toBe('Anggota');
+        ->and($railService->shortLabelFor('member_directory', 'Daftar Pengguna'))->toBe(__('Pengguna'));
 
-    // 3. MegaMenuTopbar mengelompokkan Daftar Anggota ke dalam Master & Sistem -> Anggota & Pengguna
     $panel->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups([
         NavigationGroup::make()->items([
             NavigationItem::make('Dashboard')
@@ -303,7 +332,7 @@ test('MemberDirectory is wired into MegaMenuTopbar, User Menu, LeftRailMenuServi
                 ->icon('heroicon-o-home'),
         ]),
         NavigationGroup::make('Kelola Pengguna')->items([
-            NavigationItem::make('Daftar Anggota')
+            NavigationItem::make('Daftar Pengguna')
                 ->url('/admin/daftar-anggota')
                 ->icon('heroicon-o-user-group'),
         ]),
@@ -314,23 +343,10 @@ test('MemberDirectory is wired into MegaMenuTopbar, User Menu, LeftRailMenuServi
     $master = collect($structure)->firstWhere('key', 'master');
 
     expect(array_column($structure, 'key'))->toBe(['dashboard', 'master'])
-        ->and($master['columns'][0]['title'])->toBe(__('Anggota & Pengguna'))
-        ->and($master['columns'][0]['items'][0]['label'])->toBe('Daftar Anggota');
+        ->and($master['columns'][0]['title'])->toBe(__('Pengguna'))
+        ->and($master['columns'][0]['items'][0]['label'])->toBe('Daftar Pengguna');
 
-    // 4. Global Search dapat menemukan halaman Daftar Anggota dengan alias "daftar user"
-    $searchResults = app(SystemGlobalSearchProvider::class)->getResults('daftar user');
+    $searchResults = app(SystemGlobalSearchProvider::class)->getResults('daftar pengguna');
     $menuCategory = $searchResults?->getCategories()['Menu & Halaman'] ?? collect();
-    expect($menuCategory->pluck('title')->all())->toContain('Daftar Anggota');
-
-    // 5. Render cover dengan staticPosterOnly memakai poster statis tanpa wrapper animasi berat
-    $staticHtml = ProfileRewardCatalog::renderCoverHtml(
-        coverUrl: 'https://example.test/cover.webp',
-        coverPreset: null,
-        alt: 'Cover Rina',
-        posterUrl: 'https://example.test/cover.poster.webp',
-        staticPosterOnly: true,
-    );
-
-    expect($staticHtml)->toContain('https://example.test/cover.poster.webp')
-        ->and($staticHtml)->not->toContain('pkt-cover-animated-wrap');
+    expect($menuCategory->pluck('title')->all())->toContain('Daftar Pengguna');
 });

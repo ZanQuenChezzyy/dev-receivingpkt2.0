@@ -89,7 +89,7 @@ class SystemGlobalSearchProvider implements GlobalSearchProvider
      */
     private const MENU_KEYWORD_ALIASES = [
         'dashboard' => ['beranda admin', 'ringkasan', 'utama', 'overview', 'home', 'statistik'],
-        'daftar-anggota' => ['daftar user', 'daftar anggota', 'anggota', 'direktori', 'semua user', 'rekan kerja', 'tim receiving', 'profil rekan'],
+        'daftar-anggota' => ['daftar pengguna', 'daftar user', 'daftar anggota', 'anggota', 'direktori', 'semua user', 'rekan kerja', 'tim receiving', 'profil rekan'],
         'delivery-order-receipts' => ['do', 'delivery order', 'penerimaan barang', 'receiving', '103', 'dof'],
         'delivery-order-receipt-details' => ['detail do', 'item do', 'material do', 'rincian barang'],
         'grs-rdtvs' => ['grs', 'rdtv', 'slip', 'qc', 'dokumen grs'],

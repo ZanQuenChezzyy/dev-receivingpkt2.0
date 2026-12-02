@@ -86,7 +86,7 @@
                             class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-black/35 hover:bg-black/55 text-white backdrop-blur-md border border-white/15 transition-colors"
                         >
                             <x-heroicon-m-user-group class="w-3.5 h-3.5" />
-                            Daftar Anggota
+                            Daftar Pengguna
                         </a>
                     </div>
 
