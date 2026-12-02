@@ -258,10 +258,13 @@ test('viewing another user profile hides personal badge mission warnings and sho
 
     Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-    // User A melihat profil User B: tidak boleh ada ajakan/peringatan misi pribadi
+    // User A melihat profil User B: tidak boleh ada ajakan/peringatan misi pribadi, dan foto profil bisa diklik untuk pratinjau gambar
     Auth::login($viewer);
     Livewire::test(MemberProfile::class, ['user' => $target->id])
         ->assertOk()
+        ->assertSeeHtml('openAvatarPreview()')
+        ->assertSeeHtml('Pratinjau foto profil User B Rekan')
+        ->assertSee('Buka Asli')
         ->assertSee('Etalase Koleksi Badge')
         ->assertDontSee('Etalase Koleksi Badge & Mokondo Coin')
         ->assertSee('Koleksi badge eksklusif milik User B Rekan')

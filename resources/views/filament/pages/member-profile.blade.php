@@ -47,7 +47,22 @@
             : 100.0;
     @endphp
 
-    <div class="space-y-5">
+    <div
+        class="space-y-5"
+        x-data="{
+            avatarPreviewOpen: false,
+            openAvatarPreview() {
+                this.avatarPreviewOpen = true;
+                document.documentElement.classList.add('overflow-hidden');
+            },
+            closeAvatarPreview() {
+                this.avatarPreviewOpen = false;
+                document.documentElement.classList.remove('overflow-hidden');
+            },
+        }"
+        x-on:keydown.escape.window="if (avatarPreviewOpen) closeAvatarPreview()"
+        x-on:livewire:navigating.window="closeAvatarPreview()"
+    >
         {{-- 1. Hero Profile Banner Card (Cover Photo / Preset Cover + Title + Top Kontributor + Tombol Apresiasi) --}}
         <div class="pkt-fx-scope rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-sm overflow-hidden">
             {{-- Cover Photo / Corporate Preset Cover --}}
@@ -91,18 +106,32 @@
             {{-- Identity Strip --}}
             <div class="px-5 sm:px-7 pt-4 pb-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
                 <div class="flex flex-col sm:flex-row items-center sm:items-center gap-4 sm:gap-5 min-w-0">
-                    {{-- Avatar + Online Dot --}}
+                    {{-- Avatar + Online Dot (Klik untuk pratinjau foto profil) --}}
                     <div class="relative shrink-0 -mt-14 sm:-mt-16 z-10">
-                        {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
-                            avatarUrl: $avatarUrl,
-                            alt: $member->name,
-                            style: $badgeStyle,
-                            imgClasses: 'w-24 h-24',
-                            size: 'lg',
-                            fallbackRingClasses: 'ring-4 ring-white dark:ring-[#151B24] rounded-full shadow-xl',
-                        ) !!}
+                        <button
+                            type="button"
+                            x-on:click="openAvatarPreview()"
+                            aria-label="Lihat pratinjau foto profil {{ $member->name }}"
+                            title="Klik untuk memperbesar foto profil"
+                            class="group/avatar relative block rounded-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F47920] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#151B24] transition-transform duration-200 hover:scale-[1.03] active:scale-95"
+                        >
+                            {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
+                                avatarUrl: $avatarUrl,
+                                alt: $member->name,
+                                style: $badgeStyle,
+                                imgClasses: 'w-24 h-24',
+                                size: 'lg',
+                                fallbackRingClasses: 'ring-4 ring-white dark:ring-[#151B24] rounded-full shadow-xl',
+                            ) !!}
+                            <span
+                                aria-hidden="true"
+                                class="pointer-events-none absolute inset-0 z-10 rounded-full bg-black/35 opacity-0 group-hover/avatar:opacity-100 transition-opacity duration-200 flex items-center justify-center"
+                            >
+                                <x-heroicon-o-magnifying-glass-plus class="w-6 h-6 text-white drop-shadow" />
+                            </span>
+                        </button>
                         @if ($isOnline)
-                            <span class="absolute bottom-2 right-2 z-20 flex h-3.5 w-3.5 items-center justify-center" title="Sedang Online">
+                            <span class="pointer-events-none absolute bottom-2 right-2 z-20 flex h-3.5 w-3.5 items-center justify-center" title="Sedang Online">
                                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                 <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]"></span>
                             </span>
@@ -732,5 +761,73 @@
                 </div>
             @endif
         </div>
+
+        {{-- Pratinjau Foto Profil (Lightbox Modal) --}}
+        <template x-teleport="body">
+            <div
+                x-show="avatarPreviewOpen"
+                x-cloak
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0"
+                x-transition:enter-end="opacity-100"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
+                x-on:click.self="closeAvatarPreview()"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Pratinjau foto profil {{ $member->name }}"
+                class="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md"
+            >
+                <div
+                    x-show="avatarPreviewOpen"
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 scale-90 translate-y-2"
+                    x-transition:enter-end="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 scale-100 translate-y-0"
+                    x-transition:leave-end="opacity-0 scale-95 translate-y-1"
+                    class="relative w-full max-w-md flex flex-col items-center gap-3.5"
+                >
+                    <button
+                        type="button"
+                        x-on:click="closeAvatarPreview()"
+                        aria-label="Tutup pratinjau foto"
+                        class="self-end inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/12 hover:bg-white/25 text-white border border-white/15 backdrop-blur-md transition-colors cursor-pointer"
+                    >
+                        <x-heroicon-m-x-mark class="w-5 h-5" />
+                    </button>
+
+                    <div class="w-full overflow-hidden rounded-[28px] bg-[#0F141C] border border-white/15 shadow-2xl">
+                        <img
+                            src="{{ $avatarUrl }}"
+                            alt="Foto profil {{ $member->name }}"
+                            class="w-full max-h-[68dvh] object-contain bg-[#0B1017] mx-auto select-none"
+                        />
+
+                        <div class="px-4 py-3 bg-[#151B24]/95 border-t border-white/10 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">
+                                    {{ $member->name }}
+                                </div>
+                                <div class="text-[11px] text-slate-400 truncate">
+                                    {{ $roleLabel }}@if (filled($member->npk)) &bull; NPK {{ $member->npk }}@endif
+                                </div>
+                            </div>
+
+                            <a
+                                href="{{ $avatarUrl }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/10 hover:bg-[#F47920] text-white transition-colors shrink-0"
+                            >
+                                <span>Buka Asli</span>
+                                <x-heroicon-m-arrow-top-right-on-square class="w-3.5 h-3.5" />
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </template>
     </div>
 </x-filament-panels::page>
