@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\Login;
+use App\Filament\Pages\MemberProfile;
 use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\SetLocale;
@@ -114,6 +115,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/PlanningNonSp/Widgets'), for: 'App\\Filament\\PlanningNonSp\\Widgets')
             ->pages([
                 PlanningDashboard::class,
+                MemberProfile::class,
             ])
             ->navigationGroups([
                 NavigationGroup::make(fn (): string => __('Ringkasan')),

@@ -198,7 +198,10 @@
         @php
             $userCoverUrl = method_exists($user, 'getCoverPhotoUrl') ? $user->getCoverPhotoUrl() : null;
             $userCoverPosterUrl = method_exists($user, 'getCoverPosterUrl') ? $user->getCoverPosterUrl() : null;
-            $memberProfileUrl = \App\Filament\Pages\MemberProfile::getUrl(['user' => $user->getKey()]);
+            $panelId = filament()->getId();
+            $memberProfileUrl = \Illuminate\Support\Facades\Route::has("filament.{$panelId}.pages.member-profile")
+                ? \App\Filament\Pages\MemberProfile::getUrl(['user' => $user->getKey()])
+                : (filament()->getProfileUrl() ?? '#');
         @endphp
         <a
             href="{{ $memberProfileUrl }}"
