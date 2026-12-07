@@ -8,14 +8,17 @@ use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
+use UnitEnum;
 
 class PlanningDashboard extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
+    protected static string|UnitEnum|null $navigationGroup = 'Ringkasan';
+
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $slug = '';
+    protected static ?string $slug = '/';
 
     protected string $view = 'filament.planning-non-sp.pages.dashboard';
 

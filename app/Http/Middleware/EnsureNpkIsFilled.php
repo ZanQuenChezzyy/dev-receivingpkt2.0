@@ -26,8 +26,8 @@ class EnsureNpkIsFilled
 
         // Cek apakah user sudah login dan NPK-nya kosong
         if ($user && empty($user->npk)) {
-            // Jangan redirect jika sedang berada di halaman profil atau proses logout
-            if (! $request->routeIs('filament.admin.auth.profile') && ! $request->routeIs('filament.admin.auth.logout')) {
+            // Jangan redirect jika sedang berada di halaman profil atau proses logout pada portal mana pun
+            if (! $request->routeIs('filament.*.auth.profile') && ! $request->routeIs('filament.*.auth.logout')) {
                 // Kecualikan request Livewire agar profil bisa disimpan
                 if (! $request->is('livewire/*')) {
                     Notification::make()
