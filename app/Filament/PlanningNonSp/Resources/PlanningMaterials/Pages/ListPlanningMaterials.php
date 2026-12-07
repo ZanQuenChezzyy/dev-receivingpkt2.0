@@ -4,7 +4,7 @@ namespace App\Filament\PlanningNonSp\Resources\PlanningMaterials\Pages;
 
 use App\Enums\PlanningCommodityGroup;
 use App\Filament\PlanningNonSp\Resources\PlanningMaterials\PlanningMaterialResource;
-use App\Services\PlanningStockSyncService;
+use App\Services\PlanningDownstreamSyncService;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Notifications\Notification;
@@ -20,15 +20,15 @@ class ListPlanningMaterials extends ListRecords
     {
         return [
             Action::make('syncAllQc')
-                ->label('Sinkronkan Qty QC dari Receiving')
+                ->label('Sinkronkan BOO & Qty QC Receiving')
                 ->icon('heroicon-o-arrow-path')
                 ->color('info')
                 ->visible(fn (): bool => (bool) auth()->user()?->can('Update Planning Material'))
                 ->action(function (): void {
-                    $count = app(PlanningStockSyncService::class)->syncAllQcQuantities();
+                    $count = app(PlanningDownstreamSyncService::class)->recalculateAllMaterialsBooAndQc();
                     Notification::make()
-                        ->title('Sinkronisasi QC Selesai')
-                        ->body("{$count} material berhasil disinkronkan dengan data DO QC Receiving.")
+                        ->title('Sinkronisasi BOO & QC Selesai')
+                        ->body("{$count} material berhasil disinkronkan dengan PR aktif, PO, GRS, dan QC Receiving.")
                         ->success()
                         ->send();
                 }),
