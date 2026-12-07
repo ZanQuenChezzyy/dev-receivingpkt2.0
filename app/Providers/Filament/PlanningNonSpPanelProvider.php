@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Livewire\LeftIconRail;
+use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\Login;
 use App\Filament\Pages\MemberProfile;
@@ -14,6 +16,7 @@ use App\Services\UserImpersonationService;
 use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use Caresome\FilamentAuthDesigner\View\AuthDesignerRenderHook;
+use Caresome\FilamentNeobrutalism\NeobrutalismeTheme;
 use Devonab\FilamentEasyFooter\EasyFooterPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
@@ -41,6 +44,8 @@ class PlanningNonSpPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
+        $themePlugin = $this->themePlugin();
+
         return $panel
             ->id(PortalAccessService::PANEL_PLANNING_NON_SP)
             ->path('perencanaan-non-sp')
@@ -53,7 +58,11 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ])
             ->font('Plus Jakarta Sans')
             ->brandName('Perencanaan Non-SP & Jasa • PP&P')
+            ->brandLogo('/images/logo/receiving_dark.png')
+            ->darkModeBrandLogo('/images/logo/receiving_white.png')
+            ->brandLogoHeight('2.25rem')
             ->topNavigation()
+            ->topbarLivewireComponent(MegaMenuTopbar::class)
             ->globalSearchDebounce('350ms')
             ->globalSearchKeyBindings(['mod+k'])
             ->globalSearchFieldKeyBindingSuffix()
@@ -63,10 +72,10 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->profile(EditProfile::class, isSimple: false)
             ->defaultThemeMode(ThemeMode::System)
             ->colors([
-                'danger' => Color::hex('#B42318'),
+                'danger' => Color::hex('#CE6969'),
                 'gray' => Color::Slate,
                 'info' => Color::hex('#0054A6'),
-                'primary' => Color::hex('#0054A6'),
+                'primary' => Color::hex('#F47920'),
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
             ])
@@ -86,14 +95,27 @@ class PlanningNonSpPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedInboxArrowDown)
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_RECEIVING))
-                    ->sort(5),
+                    ->sort(2),
+                'customize_left_rail' => Action::make('customize_left_rail')
+                    ->label(__('Atur Navigasi Kiri'))
+                    ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
+                    ->alpineClickHandler('$dispatch(\'open-left-rail-settings\')')
+                    ->sort(10),
                 'home_frontend' => Action::make('home_frontend')
-                    ->label(__('Halaman Depan (Beranda PP&P)'))
+                    ->label(__('Halaman Depan (Beranda)'))
                     ->url(fn (): string => route('home'))
                     ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
                     ->openUrlInNewTab()
                     ->sort(20),
             ])
+            ->renderHook(
+                PanelsRenderHook::BODY_START,
+                fn (): string => view('filament.components.login-curtain')->render()
+            )
+            ->renderHook(
+                PanelsRenderHook::LAYOUT_START,
+                fn (): string => Blade::render('@livewire($component)', ['component' => LeftIconRail::class])
+            )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_LOGO_AFTER,
                 fn (): string => view('filament.components.portal-switcher')->render()
@@ -103,12 +125,21 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 fn (): string => view('filament.components.topbar-actions')->render()
             )
             ->renderHook(
+                'panels::sidebar.footer',
+                fn (): string => Blade::render('@include(\'filament.components.sidebar-pattern\')')
+            )
+            ->renderHook(
+                'panels::simple-page.start',
+                fn (): string => Blade::render('@include(\'filament.components.login-pattern\')')
+            )
+            ->renderHook(
                 'panels::auth.login.form.after',
-                fn (): string => Blade::render('<div class="mt-2"><x-filament::button tag="a" :href="route(\'home\')" color="gray" outlined icon="heroicon-o-home-modern" class="w-full">{{ __(\'Kembali ke Beranda PP&P\') }}</x-filament::button></div>')
+                fn (): string => Blade::render('<div class="mt-2"><x-filament::button tag="a" :href="route(\'home\')" color="gray" outlined icon="heroicon-o-home-modern" class="w-full">{{ __(\'Kembali ke Beranda\') }}</x-filament::button></div>')
             )
             ->renderHook(
                 'panels::body.end',
                 fn (): string => view('filament.components.impersonation-banner')->render()
+                    .view('filament.components.framer-motion-effects')->render()
             )
             ->discoverResources(in: app_path('Filament/PlanningNonSp/Resources'), for: 'App\\Filament\\PlanningNonSp\\Resources')
             ->discoverPages(in: app_path('Filament/PlanningNonSp/Pages'), for: 'App\\Filament\\PlanningNonSp\\Pages')
@@ -122,6 +153,10 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('Operasional')),
                 NavigationGroup::make(fn (): string => __('Dokumen & Kontrol')),
             ])
+            ->when(
+                $themePlugin,
+                fn (Panel $panel): Panel => $panel->plugins([$themePlugin])
+            )
             ->plugins([
                 EasyFooterPlugin::make()
                     ->withBorder()
@@ -155,5 +190,19 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 Authenticate::class,
                 EnsureNpkIsFilled::class,
             ]);
+    }
+
+    private function themePlugin(): ?object
+    {
+        return match (config('chezzy.active_theme')) {
+            'neobrutalism' => NeobrutalismeTheme::make()
+                ->customize([
+                    'border-width' => '2px',
+                    'shadow-offset-md' => '3px',
+                    'radius-md' => '0.5rem',
+                ]),
+
+            default => null,
+        };
     }
 }

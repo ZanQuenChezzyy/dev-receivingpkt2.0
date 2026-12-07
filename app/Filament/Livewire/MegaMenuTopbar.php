@@ -6,6 +6,7 @@ use App\Filament\Pages\AntreanPengirimanGudang;
 use App\Filament\Pages\ScanWarehouseTransmittal;
 use App\Filament\Resources\WarehouseDeliveryBatches\WarehouseDeliveryBatchResource;
 use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
+use App\Services\PortalAccessService;
 use Filament\Facades\Filament;
 use Filament\Livewire\Topbar;
 use Filament\Navigation\NavigationGroup;
@@ -51,6 +52,10 @@ class MegaMenuTopbar extends Topbar
      */
     public function getMegaMenuStructure(): array
     {
+        if (Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_NON_SP) {
+            return $this->getPlanningNonSpMegaMenuStructure();
+        }
+
         $navigation = Filament::getNavigation();
 
         /** @var array<string, NavigationGroup> $groupsByNormalized */
@@ -348,6 +353,144 @@ class MegaMenuTopbar extends Topbar
                 'icon' => 'heroicon-o-ellipsis-horizontal-circle',
                 'columns' => $remainingColumns,
             ];
+        }
+
+        return $menu;
+    }
+
+    /**
+     * Struktur Pill Navigation & Mega Menu khusus Portal Perencanaan Non-Sparepart & Jasa
+     * agar konsisten 100% dengan gaya Topbar Receiving PKT.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function getPlanningNonSpMegaMenuStructure(): array
+    {
+        $navigation = Filament::getNavigation();
+        $groupsByNormalized = [];
+        $allDirectItems = [];
+
+        foreach ($navigation as $group) {
+            $label = trim((string) $group->getLabel());
+            if ($label === '') {
+                foreach ($group->getItems() as $item) {
+                    $allDirectItems[] = $item;
+                }
+
+                continue;
+            }
+
+            $groupsByNormalized[strtolower($label)] = $group;
+        }
+
+        $serializeItem = static function (NavigationItem $item): array {
+            $isActive = $item->isActive();
+            $badge = $item->getBadge();
+
+            return [
+                'label' => (string) $item->getLabel(),
+                'url' => (string) $item->getUrl(),
+                'icon' => $isActive ? ($item->getActiveIcon() ?? $item->getIcon()) : $item->getIcon(),
+                'badge' => $badge,
+                'badge_color' => $item->getBadgeColor($badge),
+                'is_active' => $isActive,
+                'open_in_new_tab' => $item->shouldOpenUrlInNewTab(),
+            ];
+        };
+
+        $menu = [];
+
+        // 1. Item utama langsung di Topbar (Dashboard & Pusat PR dari grup Ringkasan atau root)
+        $ringkasanGroup = $groupsByNormalized['ringkasan'] ?? null;
+        $primaryItems = [
+            ...$allDirectItems,
+            ...($ringkasanGroup ? $ringkasanGroup->getItems() : []),
+        ];
+
+        foreach ($primaryItems as $item) {
+            $label = (string) $item->getLabel();
+            $menu[] = [
+                'key' => Str::slug($label, '_') ?: 'item_'.count($menu),
+                'label' => $label,
+                'type' => 'link',
+                'url' => (string) $item->getUrl(),
+                'open_in_new_tab' => $item->shouldOpenUrlInNewTab(),
+                'is_active' => $item->isActive(),
+                'icon' => $item->isActive()
+                    ? ($item->getActiveIcon() ?? $item->getIcon())
+                    : $item->getIcon(),
+            ];
+        }
+
+        // 2. Domain Mega Menu Operasional (Stok 6 Komoditas & ROP, MR / SR & PR ke PI)
+        if (isset($groupsByNormalized['operasional'])) {
+            $opItems = [];
+            $opActive = false;
+            foreach ($groupsByNormalized['operasional']->getItems() as $item) {
+                $serialized = $serializeItem($item);
+                if ($serialized['is_active']) {
+                    $opActive = true;
+                }
+                $opItems[] = $serialized;
+            }
+
+            if ($opItems !== []) {
+                $menu[] = [
+                    'key' => 'operasional',
+                    'label' => __('Operasional'),
+                    'type' => 'mega',
+                    'is_active' => $opActive,
+                    'icon' => 'heroicon-o-beaker',
+                    'columns' => [
+                        [
+                            'title' => __('Evaluasi Stok & Permohonan'),
+                            'accent' => 'orange',
+                            'items' => $opItems,
+                        ],
+                    ],
+                ];
+            }
+        }
+
+        // 3. Domain Mega Menu Dokumen & Kontrol (Klarifikasi User)
+        if (isset($groupsByNormalized['dokumen & kontrol'])) {
+            $docItems = [];
+            $docActive = false;
+            foreach ($groupsByNormalized['dokumen & kontrol']->getItems() as $item) {
+                $serialized = $serializeItem($item);
+                if ($serialized['is_active']) {
+                    $docActive = true;
+                }
+                $docItems[] = $serialized;
+            }
+
+            if (count($docItems) === 1) {
+                $single = $docItems[0];
+                $menu[] = [
+                    'key' => 'klarifikasi',
+                    'label' => $single['label'],
+                    'type' => 'link',
+                    'url' => $single['url'],
+                    'open_in_new_tab' => $single['open_in_new_tab'],
+                    'is_active' => $single['is_active'],
+                    'icon' => $single['icon'],
+                ];
+            } elseif ($docItems !== []) {
+                $menu[] = [
+                    'key' => 'dokumen_kontrol',
+                    'label' => __('Dokumen & Kontrol'),
+                    'type' => 'mega',
+                    'is_active' => $docActive,
+                    'icon' => 'heroicon-o-envelope-open',
+                    'columns' => [
+                        [
+                            'title' => __('Dokumen & Kontrol'),
+                            'accent' => 'blue',
+                            'items' => $docItems,
+                        ],
+                    ],
+                ];
+            }
         }
 
         return $menu;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PlanningCommodityGroup;
+use App\Filament\Livewire\MegaMenuTopbar;
 use App\Models\PlanningMaterial;
 use App\Models\PlanningPurchaseRequisition;
 use App\Models\RequestingUnit;
@@ -8,6 +9,7 @@ use App\Models\User;
 use App\Services\PlanningDashboardService;
 use App\Services\PlanningMrSrService;
 use Database\Seeders\PlanningRolePermissionSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -188,5 +190,14 @@ test('PlanningDashboardService populates role-specific Tugas Saya, 5 KPI drilldo
         ->get('/perencanaan-non-sp')
         ->assertOk()
         ->assertSee('2400088123')
-        ->assertSee('Pewarna Urea');
+        ->assertSee('Pewarna Urea')
+        ->assertSee('pkt-topbar-ctn', false)
+        ->assertSee('pkt-left-rail', false)
+        ->assertSee('pkt-bento-card', false)
+        ->assertSee('receiving_dark.png', false);
+
+    $planningPanel = Filament::getPanel('planning_non_sp');
+    expect($planningPanel->getTopbarLivewireComponent())->toBe(MegaMenuTopbar::class)
+        ->and($planningPanel->getFontFamily())->toBe('Plus Jakarta Sans')
+        ->and($planningPanel->getBrandLogo())->toBe('/images/logo/receiving_dark.png');
 });

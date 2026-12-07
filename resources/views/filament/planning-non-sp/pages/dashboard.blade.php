@@ -1,105 +1,246 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        {{-- 1. Kotak Tugas Saya (Dinamis sesuai Role & PIC) --}}
-        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 border-l-4 border-l-[#0054A6] p-5 shadow-xs">
-            <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                <h2 class="text-base font-bold text-slate-900 dark:text-white">
-                    Tugas Saya &middot; {{ $currentUser?->name ?? 'Pengguna' }}
-                </h2>
-                <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {{ $roleSummary }} &middot; {{ count($myTasks) }} menunggu tindakan
-                </span>
+    <div class="space-y-5">
+        {{-- 1. PKT Bento Welcome Card + Tugas Saya (Konsisten dengan DashboardWelcomeBentoWidget Receiving) --}}
+        <div class="pkt-bento-card pkt-bento-welcome relative rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs overflow-hidden p-5 sm:p-6 flex flex-col gap-5">
+            {{-- Subtle PKT Corporate Ambient Glow & Pattern Watermark --}}
+            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.08),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.09),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.20),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.16),transparent_50%)]"></div>
+            <div class="pointer-events-none absolute -top-10 -right-10 w-48 h-48 select-none overflow-hidden">
+                <img src="{{ asset('images/pattern/pkt-pattern-dark.png') }}" alt="" class="w-full h-full object-contain dark:hidden opacity-[0.065]" />
+                <img src="{{ asset('images/pattern/pkt-pattern-white.png') }}" alt="" class="w-full h-full object-contain hidden dark:block opacity-[0.055]" />
             </div>
 
-            @if (empty($myTasks))
-                <p class="text-sm text-slate-500 dark:text-slate-400">
-                    Tidak ada item yang sedang menunggu tindakan langsung Anda saat ini.
-                </p>
-            @else
-                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                    @foreach ($myTasks as $task)
-                        <a href="{{ $task['url'] ?? '#' }}" class="block p-3.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-[#0054A6] dark:hover:border-sky-400 transition-colors">
-                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#0054A6] dark:text-sky-400 block">
-                                {{ $task['tag'] }}
-                            </span>
-                            <strong class="text-sm font-bold text-slate-900 dark:text-white block mt-0.5">
-                                {{ $task['title'] }}
-                            </strong>
-                            <span class="text-xs text-slate-500 dark:text-slate-400 block mt-1">
-                                {{ $task['subtitle'] }}
-                            </span>
-                        </a>
-                    @endforeach
-                </div>
-            @endif
-        </div>
+            {{-- Row 1: Sapaan PKT + Cuaca Bontang --}}
+            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-col min-w-0 gap-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                            Perencanaan Non-SP &amp; Jasa &bull; PP&amp;P PKT
+                        </span>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/12 text-[#F47920] dark:text-orange-300 border border-[#F47920]/25">
+                            {{ $roleSummary }}
+                        </span>
+                    </div>
 
-        {{-- 2. Filter Komoditas --}}
-        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 shadow-xs">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
-                <div>
-                    <h3 class="text-base font-bold text-slate-900 dark:text-white">Ringkasan Komoditas &amp; Pusat PR</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Pantauan PR berjalan, evaluasi stok terhadap ROP (BOH &amp; BOO), beban kerja PIC, serta surat klarifikasi.
+                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white leading-snug">
+                        {{ $greeting ?? 'Selamat Datang' }}, {{ $currentUser?->name ?? 'Pengguna' }}
+                    </h2>
+
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Pantau antrean tugas PR, evaluasi stok 6 komoditas terhadap ROP, MR/SR, serta klarifikasi user hari ini.
                     </p>
                 </div>
+
+                {{-- Prakiraan Cuaca Area PKT Bontang (Identik dengan Receiving) --}}
+                <div
+                    x-data="{
+                        temp: null,
+                        humidity: null,
+                        wind: null,
+                        label: 'Bontang, Kaltim',
+                        icon: 'partly-cloudy',
+                        loaded: false,
+                        init() {
+                            const cacheKey = 'pkt_weather_bontang_v1';
+                            try {
+                                const raw = localStorage.getItem(cacheKey);
+                                if (raw) {
+                                    const parsed = JSON.parse(raw);
+                                    if (parsed && parsed.ts && (Date.now() - parsed.ts) < 1800000) {
+                                        this.apply(parsed.data);
+                                        return;
+                                    }
+                                }
+                            } catch (e) {}
+
+                            fetch('https://api.open-meteo.com/v1/forecast?latitude=0.1333&longitude=117.5000&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FMakassar')
+                                .then((res) => res.ok ? res.json() : null)
+                                .then((json) => {
+                                    if (!json || !json.current) return;
+                                    const data = {
+                                        temp: Math.round(json.current.temperature_2m),
+                                        humidity: Math.round(json.current.relative_humidity_2m),
+                                        wind: Math.round(json.current.wind_speed_10m),
+                                        code: Number(json.current.weather_code),
+                                    };
+                                    this.apply(data);
+                                    try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
+                                })
+                                .catch(() => {});
+                        },
+                        apply(data) {
+                            this.temp = data.temp;
+                            this.humidity = data.humidity;
+                            this.wind = data.wind;
+                            this.loaded = true;
+                            const code = data.code;
+                            if (code === 0) { this.label = 'Cerah'; this.icon = 'sun'; }
+                            else if (code >= 1 && code <= 2) { this.label = 'Cerah Berawan'; this.icon = 'partly-cloudy'; }
+                            else if (code === 3 || (code >= 45 && code <= 48)) { this.label = 'Berawan'; this.icon = 'cloud'; }
+                            else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) { this.label = code >= 63 ? 'Hujan' : 'Hujan Ringan'; this.icon = 'rain'; }
+                            else if (code >= 95) { this.label = 'Hujan Petir'; this.icon = 'storm'; }
+                            else { this.label = 'Berawan'; this.icon = 'partly-cloudy'; }
+                        }
+                    }"
+                    class="w-full md:w-auto md:min-w-[230px] shrink-0 rounded-2xl px-3.5 py-2.5 bg-slate-50/95 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-3"
+                >
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0054A6]/12 to-[#F47920]/14 dark:from-[#0054A6]/25 dark:to-[#F47920]/20 flex items-center justify-center shrink-0 text-[#F47920]">
+                        <x-heroicon-o-sun class="w-6 h-6" />
+                    </div>
+                    <div class="flex flex-col min-w-0 leading-tight">
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-lg font-extrabold tracking-tight text-[#10141A] dark:text-white tabular-nums" x-text="loaded ? (temp + '°C') : 'Bontang'">Bontang</span>
+                            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate" x-text="loaded ? label : 'WITA (UTC+8)'">WITA (UTC+8)</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" x-show="loaded" x-cloak>
+                            Bontang &bull; Lembap <span class="font-semibold tabular-nums" x-text="humidity + '%'"></span> &bull; <span class="tabular-nums" x-text="wind + ' km/j'"></span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" x-show="!loaded">
+                            Prakiraan Cuaca Area PKT
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="flex flex-wrap gap-2">
-                @foreach ($commodities as $key => $label)
-                    <button
-                        type="button"
-                        wire:click="selectCommodity('{{ $key }}')"
-                        class="px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer {{ $selectedCommodity === $key ? 'bg-[#0054A6] text-white border-[#0054A6]' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-white/10 hover:border-[#0054A6]' }}"
-                    >
-                        {{ $label }}
-                    </button>
-                @endforeach
+            {{-- Row 2: Tugas Saya (Sesuai Role & PIC) --}}
+            <div class="relative z-10 flex flex-col gap-2.5 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                        Tugas Saya
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] tabular-nums">
+                        {{ count($myTasks) }} menunggu tindakan
+                    </span>
+                </div>
+
+                @if (empty($myTasks))
+                    <div class="rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07] px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                        Tidak ada item yang sedang menunggu tindakan langsung Anda saat ini.
+                    </div>
+                @else
+                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                        @foreach ($myTasks as $task)
+                            <a
+                                href="{{ $task['url'] ?? '#' }}"
+                                wire:navigate
+                                class="group flex flex-col justify-between p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.035] border border-black/[0.06] dark:border-white/[0.08] hover:border-[#F47920]/60 dark:hover:border-[#F47920]/50 hover:bg-white dark:hover:bg-white/[0.06] hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200"
+                            >
+                                <div>
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#F47920] dark:text-orange-400 truncate">
+                                            {{ $task['tag'] }}
+                                        </span>
+                                        <x-heroicon-m-arrow-right class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#F47920] group-hover:translate-x-0.5 transition-all shrink-0" />
+                                    </div>
+                                    <strong class="text-sm font-bold text-[#10141A] dark:text-white block mt-1 leading-snug line-clamp-2">
+                                        {{ $task['title'] }}
+                                    </strong>
+                                </div>
+                                <span class="text-[11.5px] text-slate-500 dark:text-slate-400 block mt-2 truncate">
+                                    {{ $task['subtitle'] }}
+                                </span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         </div>
 
-        {{-- 3. 5 Kartu KPI Interaktif (Drill-down) --}}
+        {{-- 2. Filter 6 Komoditas (Apple Segmented Pill Bar dengan Warna Primary Oranye PKT) --}}
+        <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-xs">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">
+                        Filter Komoditas Aktif
+                    </span>
+                    <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white mt-0.5">
+                        Ringkasan Komoditas &amp; Pusat PR
+                    </h3>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach ($commodities as $key => $label)
+                        <button
+                            type="button"
+                            wire:click="selectCommodity('{{ $key }}')"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97] {{ $selectedCommodity === $key ? 'bg-[#F47920] text-white border-[#F47920] shadow-xs shadow-[#F47920]/30' : 'bg-slate-50/90 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 border-black/[0.07] dark:border-white/[0.09] hover:border-[#F47920]/50 hover:text-[#F47920]' }}"
+                        >
+                            {{ $label }}
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        {{-- 3. 5 Kartu KPI Interaktif (Bento Metric Cards + Drill-down) --}}
         @if (! empty($kpis))
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                 @foreach ($kpis as $kpi)
+                    @php
+                        $isActiveKpi = $activeKpiDrilldown === $kpi['key'];
+                        $toneDot = match ($kpi['tone']) {
+                            'danger' => 'bg-[#CE6969]',
+                            'warning' => 'bg-amber-500',
+                            default => 'bg-[#0054A6]',
+                        };
+                        $toneValue = match ($kpi['tone']) {
+                            'danger' => 'text-[#CE6969] dark:text-rose-400',
+                            'warning' => 'text-amber-600 dark:text-amber-400',
+                            default => 'text-[#10141A] dark:text-white',
+                        };
+                    @endphp
                     <button
                         type="button"
                         wire:click="toggleKpiDrilldown('{{ $kpi['key'] }}')"
-                        class="text-left rounded-2xl p-4 border transition-all cursor-pointer bg-white dark:bg-slate-900 {{ $activeKpiDrilldown === $kpi['key'] ? 'border-[#0054A6] ring-2 ring-[#0054A6]/20' : 'border-slate-200 dark:border-white/10 hover:border-slate-300' }}"
+                        class="pkt-bento-card group text-left rounded-[22px] p-4 sm:p-5 border transition-all duration-200 cursor-pointer bg-white dark:bg-[#151B24] hover:-translate-y-0.5 hover:shadow-md {{ $isActiveKpi ? 'border-[#F47920] ring-2 ring-[#F47920]/20' : 'border-black/[0.06] dark:border-white/[0.08] hover:border-[#F47920]/40' }}"
                     >
-                        <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 block">{{ $kpi['label'] }}</span>
-                        <span class="text-2xl font-extrabold block mt-1 {{ $kpi['tone'] === 'danger' ? 'text-red-600 dark:text-red-400' : ($kpi['tone'] === 'warning' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-white') }}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                                {{ $kpi['label'] }}
+                            </span>
+                            <span class="w-2 h-2 rounded-full {{ $toneDot }} shrink-0"></span>
+                        </div>
+                        <span class="text-2xl sm:text-3xl font-extrabold tracking-tight block mt-2 tabular-nums {{ $toneValue }}">
                             {{ number_format((int) $kpi['value'], 0, ',', '.') }}
                         </span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-1">{{ $kpi['subtitle'] }}</span>
-                        <span class="text-[11px] font-bold text-[#0054A6] dark:text-sky-400 block mt-2">
-                            {{ $activeKpiDrilldown === $kpi['key'] ? 'Tutup rincian ↑' : 'Lihat daftar →' }}
+                        <span class="text-[11.5px] text-slate-500 dark:text-slate-400 block mt-1 truncate">
+                            {{ $kpi['subtitle'] }}
+                        </span>
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#F47920] dark:text-orange-400 mt-3">
+                            {{ $isActiveKpi ? 'Tutup rincian ↑' : 'Lihat daftar →' }}
                         </span>
                     </button>
                 @endforeach
             </div>
         @endif
 
-        {{-- Drilldown Panel --}}
+        {{-- Panel Rincian KPI (Drilldown) --}}
         @if (! empty($drilldown))
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 border-t-4 border-t-[#0054A6] p-5 shadow-xs">
-                <div class="flex items-center justify-between gap-3 mb-3">
-                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">{{ $drilldown['title'] }}</h3>
-                    <button type="button" wire:click="toggleKpiDrilldown('{{ $activeKpiDrilldown }}')" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300">
+            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-[#F47920]/35 dark:border-[#F47920]/35 p-5 sm:p-6 shadow-sm">
+                <div class="flex items-center justify-between gap-3 mb-3.5 pb-3 border-b border-black/[0.05] dark:border-white/[0.07]">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
+                        <h3 class="text-sm font-bold text-[#10141A] dark:text-white">{{ $drilldown['title'] }}</h3>
+                    </div>
+                    <button
+                        type="button"
+                        wire:click="toggleKpiDrilldown('{{ $activeKpiDrilldown }}')"
+                        class="text-xs font-semibold px-3 py-1.5 rounded-full border border-black/[0.08] dark:border-white/[0.12] text-slate-600 dark:text-slate-300 hover:border-[#F47920] hover:text-[#F47920] transition-colors cursor-pointer"
+                    >
                         Tutup
                     </button>
                 </div>
-                <div class="divide-y divide-slate-100 dark:divide-white/5 max-h-80 overflow-y-auto">
+                <div class="divide-y divide-black/[0.05] dark:divide-white/[0.06] max-h-80 overflow-y-auto">
                     @forelse ($drilldown['rows'] as $row)
                         <div class="py-2.5 flex items-center justify-between gap-3">
                             <div class="min-w-0">
-                                <div class="text-sm font-semibold text-slate-900 dark:text-white">
-                                    <span class="font-mono text-xs text-[#0054A6] dark:text-sky-400">{{ $row['code'] }}</span>
+                                <div class="text-sm font-semibold text-[#10141A] dark:text-white truncate">
+                                    <span class="font-mono text-xs font-bold text-[#0054A6] dark:text-[#83A2DB] mr-1">{{ $row['code'] }}</span>
                                     {{ $row['title'] }}
                                 </div>
-                                <div class="text-xs text-slate-500 dark:text-slate-400">{{ $row['meta'] }}</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ $row['meta'] }}</div>
                             </div>
-                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 shrink-0">
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] shrink-0">
                                 {{ $row['badge'] }}
                             </span>
                         </div>
@@ -110,18 +251,23 @@
             </div>
         @endif
 
-        {{-- 4. Grid 2 Kolom: PR per Tahap (1-8) & Material Paling Dekat Habis --}}
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">PR per Tahap (Tahap 1–8 Pusat PR)</h3>
+        {{-- 4. Grid 2 Kolom Bento: PR per Tahap (1-8) & Material Paling Dekat Habis --}}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                        <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Alur Pusat PR</span>
+                        <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">Sebaran PR per Tahap (Tahap 1–8)</h3>
+                    </div>
+                </div>
                 <div class="space-y-3">
                     @forelse ($stages as $stage)
-                        <div class="grid grid-cols-12 items-center gap-2 text-xs">
+                        <div class="grid grid-cols-12 items-center gap-2.5 text-xs">
                             <span class="col-span-5 text-slate-700 dark:text-slate-300 font-medium truncate">{{ $stage['label'] }}</span>
-                            <div class="col-span-6 h-2.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
-                                <div class="h-full rounded-full bg-[#0054A6]" style="width: {{ $stage['width_percent'] }}%"></div>
+                            <div class="col-span-6 h-2.5 rounded-full bg-slate-100 dark:bg-white/[0.08] overflow-hidden">
+                                <div class="h-full rounded-full bg-gradient-to-r from-[#0054A6] to-[#F47920] transition-all duration-300" style="width: {{ $stage['width_percent'] }}%"></div>
                             </div>
-                            <span class="col-span-1 text-right font-bold text-slate-900 dark:text-white">{{ $stage['count'] }}</span>
+                            <span class="col-span-1 text-right font-bold text-[#10141A] dark:text-white tabular-nums">{{ $stage['count'] }}</span>
                         </div>
                     @empty
                         <p class="text-xs text-slate-500">Belum ada PR terdaftar.</p>
@@ -129,57 +275,65 @@
                 </div>
             </div>
 
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-4">Material Paling Dekat Habis (BOH vs ROP)</h3>
-                <div class="divide-y divide-slate-100 dark:divide-white/5">
+            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+                <div class="flex items-center justify-between gap-2 mb-4">
+                    <div>
+                        <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F47920] block">Evaluasi Stok</span>
+                        <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">Material Paling Dekat Habis (BOH vs ROP)</h3>
+                    </div>
+                </div>
+                <div class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                     @forelse ($nearestDepletedMaterials as $mat)
-                        <div class="py-2.5 space-y-1.5">
+                        <div class="py-3 space-y-1.5">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                    <span class="font-mono text-xs text-slate-500">{{ $mat['material_code'] }}</span> &middot; {{ $mat['name'] }}
+                                <span class="text-sm font-semibold text-[#10141A] dark:text-white truncate">
+                                    <span class="font-mono text-xs text-[#0054A6] dark:text-[#83A2DB]">{{ $mat['material_code'] }}</span> &middot; {{ $mat['name'] }}
                                 </span>
-                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $mat['level'] === 'red' ? 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }}">
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 {{ $mat['level'] === 'red' ? 'bg-[#CE6969]/15 text-[#B42318] dark:text-rose-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300' }}">
                                     {{ $mat['status_label'] }}
                                 </span>
                             </div>
                             <div class="flex items-center gap-3">
-                                <div class="w-32 h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden shrink-0">
-                                    <div class="h-full rounded-full {{ $mat['level'] === 'red' ? 'bg-red-600' : 'bg-amber-500' }}" style="width: {{ $mat['ratio_percent'] }}%"></div>
+                                <div class="w-32 h-2 rounded-full bg-slate-100 dark:bg-white/[0.08] overflow-hidden shrink-0">
+                                    <div class="h-full rounded-full {{ $mat['level'] === 'red' ? 'bg-[#CE6969]' : 'bg-amber-500' }}" style="width: {{ $mat['ratio_percent'] }}%"></div>
                                 </div>
-                                <span class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ $mat['summary'] }}</span>
+                                <span class="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">{{ $mat['summary'] }}</span>
                             </div>
                         </div>
                     @empty
-                        <p class="text-xs text-slate-500">Belum ada material di bawah ROP pada komoditas ini.</p>
+                        <p class="py-2 text-xs text-slate-500">Belum ada material di bawah ROP pada komoditas ini.</p>
                     @endforelse
                 </div>
             </div>
         </div>
 
-        {{-- 5. Grid 2 Kolom: Beban Kerja PIC (+ Giliran SR Jasa Rutin) & Surat Klarifikasi Terbaru --}}
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3">Beban Kerja per PIC Drafter</h3>
+        {{-- 5. Grid 2 Kolom Bento: Beban Kerja PIC & Surat Klarifikasi Terbaru --}}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+                <div class="mb-3">
+                    <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Distribusi Tugas</span>
+                    <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">Beban Kerja per PIC Drafter</h3>
+                </div>
                 <div class="overflow-x-auto">
                     <table class="w-full text-xs text-left">
-                        <thead class="text-slate-500 border-b border-slate-200 dark:border-white/10">
+                        <thead class="text-slate-500 dark:text-slate-400 border-b border-black/[0.06] dark:border-white/[0.08]">
                             <tr>
                                 <th class="py-2 font-semibold">PIC</th>
                                 <th class="py-2 text-right font-semibold">Draft</th>
-                                <th class="py-2 text-right font-semibold">Di Review</th>
+                                <th class="py-2 text-right font-semibold">Review/Appr</th>
                                 <th class="py-2 text-right font-semibold">Klarifikasi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-100 dark:divide-white/5">
+                        <tbody class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                             @forelse ($picWorkloads as $pic)
                                 <tr>
                                     <td class="py-2.5">
-                                        <span class="font-bold text-slate-900 dark:text-white block">{{ $pic['name'] }}</span>
-                                        <span class="text-[11px] text-slate-500">{{ $pic['commodities'] }}</span>
+                                        <span class="font-bold text-[#10141A] dark:text-white block">{{ $pic['name'] }}</span>
+                                        <span class="text-[11px] text-slate-500 dark:text-slate-400">{{ $pic['commodities'] }}</span>
                                     </td>
-                                    <td class="py-2.5 text-right font-semibold">{{ $pic['draft_count'] }}</td>
-                                    <td class="py-2.5 text-right font-semibold">{{ $pic['review_count'] }}</td>
-                                    <td class="py-2.5 text-right font-semibold">{{ $pic['clarification_count'] }}</td>
+                                    <td class="py-2.5 text-right font-bold tabular-nums text-[#10141A] dark:text-white">{{ $pic['draft_count'] }}</td>
+                                    <td class="py-2.5 text-right font-bold tabular-nums text-[#0054A6] dark:text-[#83A2DB]">{{ $pic['review_count'] }}</td>
+                                    <td class="py-2.5 text-right font-bold tabular-nums text-[#F47920]">{{ $pic['clarification_count'] }}</td>
                                 </tr>
                             @empty
                                 <tr>
@@ -191,24 +345,30 @@
                 </div>
 
                 @if (! empty($nextRoutineSrPic))
-                    <div class="mt-3 px-3.5 py-2.5 rounded-xl bg-[#0054A6]/10 dark:bg-[#0054A6]/20 text-xs text-[#0054A6] dark:text-sky-300">
-                        Giliran SR jasa rutin berikutnya: <strong>{{ $nextRoutineSrPic }}</strong>
+                    <div class="mt-4 px-4 py-2.5 rounded-2xl bg-[#F47920]/10 dark:bg-[#F47920]/15 border border-[#F47920]/25 text-xs text-[#10141A] dark:text-orange-200 flex items-center justify-between gap-2">
+                        <span>Giliran SR jasa rutin berikutnya:</span>
+                        <strong class="text-[#F47920] dark:text-orange-300">{{ $nextRoutineSrPic }}</strong>
                     </div>
                 @endif
             </div>
 
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-5 shadow-xs">
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white mb-3">Surat Klarifikasi Terbaru</h3>
-                <div class="divide-y divide-slate-100 dark:divide-white/5">
+            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+                <div class="mb-3">
+                    <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F47920] block">Korespondensi Lintas Unit</span>
+                    <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">Surat Klarifikasi Terbaru</h3>
+                </div>
+                <div class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                     @forelse ($recentClarificationLetters as $letter)
-                        <div class="py-2.5 text-xs leading-relaxed">
-                            <strong class="text-slate-900 dark:text-white">{{ $letter['sender'] }}</strong>
-                            ke <span class="font-medium text-slate-700 dark:text-slate-200">{{ $letter['recipient'] }}</span>:
-                            {{ $letter['subject'] }}
-                            <span class="text-slate-500">&middot; {{ $letter['letter_date'] }} &middot; PR {{ $letter['pr_number'] }}</span>
+                        <div class="py-3 text-xs leading-relaxed">
+                            <div class="flex items-center justify-between gap-2 mb-0.5">
+                                <span class="font-bold text-[#10141A] dark:text-white">{{ $letter['sender'] }} &rarr; {{ $letter['recipient'] }}</span>
+                                <span class="font-mono text-[11px] font-semibold text-[#0054A6] dark:text-[#83A2DB]">PR {{ $letter['pr_number'] }}</span>
+                            </div>
+                            <p class="text-slate-600 dark:text-slate-300">{{ $letter['subject'] }}</p>
+                            <span class="text-[11px] text-slate-400 mt-0.5 block">{{ $letter['letter_date'] }}</span>
                         </div>
                     @empty
-                        <p class="text-xs text-slate-500">Belum ada riwayat surat klarifikasi tercatat.</p>
+                        <p class="py-2 text-xs text-slate-500">Belum ada riwayat surat klarifikasi tercatat.</p>
                     @endforelse
                 </div>
             </div>

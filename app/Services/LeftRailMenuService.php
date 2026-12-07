@@ -11,6 +11,11 @@ use App\Filament\Pages\LaporanMaterialDiambil;
 use App\Filament\Pages\MonitoringMaterial;
 use App\Filament\Pages\NonStockAgingMonitoring;
 use App\Filament\Pages\ScanWarehouseTransmittal;
+use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
+use App\Filament\PlanningNonSp\Resources\PlanningClarifications\PlanningClarificationResource;
+use App\Filament\PlanningNonSp\Resources\PlanningMaterials\PlanningMaterialResource;
+use App\Filament\PlanningNonSp\Resources\PlanningMrSrRequests\PlanningMrSrRequestResource;
+use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\PlanningPurchaseRequisitionResource;
 use App\Filament\Resources\CalendarNotes\CalendarNoteResource;
 use App\Filament\Resources\CashierTransmittals\CashierTransmittalResource;
 use App\Filament\Resources\DeliveryOrderReceiptDetails\DeliveryOrderReceiptDetailResource;
@@ -47,6 +52,15 @@ class LeftRailMenuService
      */
     public function defaultShortcutKeys(): array
     {
+        if ($this->isPlanningNonSpPanel()) {
+            return [
+                'planning_prs',
+                'planning_materials',
+                'planning_mr_srs',
+                'planning_clarifications',
+            ];
+        }
+
         return [
             'delivery_order_receipts',
             'grs_rdtvs',
@@ -73,6 +87,10 @@ class LeftRailMenuService
      */
     public function catalog(): array
     {
+        if ($this->isPlanningNonSpPanel()) {
+            return $this->planningNonSpCatalog();
+        }
+
         $items = [
             [
                 'key' => self::DASHBOARD_KEY,
@@ -401,7 +419,10 @@ class LeftRailMenuService
         $saved = $user?->left_rail_shortcuts;
 
         if (is_array($saved)) {
-            return $this->sanitizeShortcutKeys($saved, array_keys($available));
+            $sanitizedSaved = $this->sanitizeShortcutKeys($saved, array_keys($available));
+            if ($sanitizedSaved !== [] || ! $this->isPlanningNonSpPanel()) {
+                return $sanitizedSaved;
+            }
         }
 
         return $this->sanitizeShortcutKeys($this->defaultShortcutKeys(), array_keys($available));
@@ -534,6 +555,10 @@ class LeftRailMenuService
             'calendar_notes' => __('Kalender'),
             'pic_material_assignments' => __('PIC'),
             'users' => __('Pengguna'),
+            'planning_prs' => __('Pusat PR'),
+            'planning_materials' => __('Stok ROP'),
+            'planning_mr_srs' => __('MR / SR'),
+            'planning_clarifications' => __('Klarifikasi'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
     }
@@ -543,6 +568,24 @@ class LeftRailMenuService
      */
     public function resolveDashboardItem(): array
     {
+        if ($this->isPlanningNonSpPanel()) {
+            $url = (string) (Filament::getHomeUrl() ?: url('/perencanaan-non-sp'));
+            try {
+                if (class_exists(PlanningDashboard::class)) {
+                    $url = (string) PlanningDashboard::getUrl();
+                }
+            } catch (\Throwable) {
+                // Fallback ke Filament::getHomeUrl()
+            }
+
+            return [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'url' => $url,
+                'icon' => 'heroicon-o-squares-2x2',
+            ];
+        }
+
         $url = (string) (Filament::getHomeUrl() ?: url('/receiving'));
         try {
             if (class_exists(Dashboard::class)) {
@@ -558,6 +601,82 @@ class LeftRailMenuService
             'url' => $url,
             'icon' => 'heroicon-o-squares-2x2',
         ];
+    }
+
+    protected function isPlanningNonSpPanel(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_NON_SP;
+    }
+
+    /**
+     * Katalog pintasan Navigasi Kiri khusus Portal Perencanaan Non-Sparepart & Jasa.
+     *
+     * @return array<string, array{
+     *     key: string,
+     *     label: string,
+     *     group: string,
+     *     class: class-string,
+     *     icon: string,
+     *     exact: bool,
+     *     locked: bool
+     * }>
+     */
+    protected function planningNonSpCatalog(): array
+    {
+        $items = [
+            [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'group' => __('Ringkasan'),
+                'class' => PlanningDashboard::class,
+                'icon' => 'heroicon-o-squares-2x2',
+                'exact' => true,
+                'locked' => true,
+            ],
+            [
+                'key' => 'planning_prs',
+                'label' => __('Pusat PR'),
+                'group' => __('Ringkasan'),
+                'class' => PlanningPurchaseRequisitionResource::class,
+                'icon' => 'heroicon-o-clipboard-document-list',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'planning_materials',
+                'label' => __('Stok 6 Komoditas & ROP'),
+                'group' => __('Operasional'),
+                'class' => PlanningMaterialResource::class,
+                'icon' => 'heroicon-o-beaker',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'planning_mr_srs',
+                'label' => __('MR / SR & PR ke PI'),
+                'group' => __('Operasional'),
+                'class' => PlanningMrSrRequestResource::class,
+                'icon' => 'heroicon-o-inbox-stack',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'planning_clarifications',
+                'label' => __('Klarifikasi User'),
+                'group' => __('Dokumen & Kontrol'),
+                'class' => PlanningClarificationResource::class,
+                'icon' => 'heroicon-o-envelope-open',
+                'exact' => false,
+                'locked' => false,
+            ],
+        ];
+
+        $indexed = [];
+        foreach ($items as $item) {
+            $indexed[$item['key']] = $item;
+        }
+
+        return $indexed;
     }
 
     /**

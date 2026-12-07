@@ -28,12 +28,12 @@ class PlanningDashboard extends Page
 
     public static function getNavigationLabel(): string
     {
-        return 'Dashboard';
+        return __('Halaman Utama');
     }
 
     public function getTitle(): string
     {
-        return 'Dashboard Perencanaan Non-Sparepart & Jasa';
+        return __('Halaman Utama');
     }
 
     public function selectCommodity(string $commodity): void
@@ -46,6 +46,18 @@ class PlanningDashboard extends Page
         $this->activeKpiDrilldown = $this->activeKpiDrilldown === $kpiKey ? null : $kpiKey;
     }
 
+    protected function resolveGreeting(): string
+    {
+        $hour = now()->timezone('Asia/Makassar')->hour;
+
+        return match (true) {
+            $hour >= 4 && $hour < 11 => 'Selamat Pagi',
+            $hour >= 11 && $hour < 15 => 'Selamat Siang',
+            $hour >= 15 && $hour < 18 => 'Selamat Sore',
+            default => 'Selamat Malam',
+        };
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -55,14 +67,18 @@ class PlanningDashboard extends Page
         $currentUser = $user instanceof User ? $user : null;
 
         if (class_exists(PlanningDashboardService::class)) {
-            return app(PlanningDashboardService::class)->buildDashboardData(
-                user: $currentUser,
-                commodity: $this->selectedCommodity,
-                drilldownKey: $this->activeKpiDrilldown,
-            );
+            return [
+                'greeting' => $this->resolveGreeting(),
+                ...app(PlanningDashboardService::class)->buildDashboardData(
+                    user: $currentUser,
+                    commodity: $this->selectedCommodity,
+                    drilldownKey: $this->activeKpiDrilldown,
+                ),
+            ];
         }
 
         return [
+            'greeting' => $this->resolveGreeting(),
             'currentUser' => $currentUser,
             'roleSummary' => $currentUser?->getRoleNames()->implode(', ') ?: '-',
             'myTasks' => [],
