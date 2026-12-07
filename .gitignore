@@ -19,6 +19,7 @@
 /public/storage
 /storage/*.key
 /storage/backups
+/storage/framework/lsp-*.php
 /storage/pail
 /vendor
 graphify-out/
