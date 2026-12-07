@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\PortalAccessService;
 use App\Services\ProfileCoverOptimizer;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -21,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'avatar_url', 'cover_photo_url', 'cover_preset', 'profile_title', 'npk', 'is_active', 'left_rail_shortcuts', 'developer_badge_style', 'has_exclusive_badge', 'unlocked_exclusive_badges', 'badge_milestone_notified', 'mokondo_coins_spent'])]
+#[Fillable(['name', 'email', 'password', 'avatar_url', 'cover_photo_url', 'cover_preset', 'profile_title', 'npk', 'requesting_unit_id', 'is_active', 'left_rail_shortcuts', 'developer_badge_style', 'has_exclusive_badge', 'unlocked_exclusive_badges', 'badge_milestone_notified', 'mokondo_coins_spent'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
@@ -373,7 +375,12 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return (bool) ($this->is_active ?? true) && $this->roles()->exists();
+        return app(PortalAccessService::class)->canAccessPanel($this, $panel->getId());
+    }
+
+    public function requestingUnit(): BelongsTo
+    {
+        return $this->belongsTo(RequestingUnit::class);
     }
 
     public function scopeActive(Builder $query): Builder

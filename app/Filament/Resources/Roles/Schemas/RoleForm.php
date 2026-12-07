@@ -147,15 +147,38 @@ class RoleForm
     }
 
     /**
-     * Query untuk mengelompokkan permission berdasarkan Model.
+     * Query untuk mengelompokkan permission berdasarkan Domain Portal & Modul.
      */
-    // 4. Tambahkan return type : Collection
     private static function getGroupedPermissions(): Collection
     {
         return Permission::query()
             ->get()
-            ->groupBy(function (Permission $permission) {
-                $parts = explode(' ', $permission->name);
+            ->groupBy(function (Permission $permission): string {
+                $name = $permission->name;
+
+                if (str_starts_with($name, 'Access Portal')) {
+                    return 'Akses Portal PP&P';
+                }
+
+                if (
+                    str_contains($name, 'Planning Material')
+                    || str_contains($name, 'Planning Pr')
+                    || str_contains($name, 'Planning Mr Sr')
+                    || str_contains($name, 'Planning Clarification')
+                    || str_contains($name, 'Clarification')
+                ) {
+                    return 'Perencanaan Non-SP & Jasa';
+                }
+
+                if (
+                    str_ends_with($name, ' User')
+                    || str_ends_with($name, ' Role')
+                    || str_ends_with($name, ' Permission')
+                ) {
+                    return 'Kelola Pengguna & Sistem';
+                }
+
+                $parts = explode(' ', $name);
 
                 if (count($parts) > 2) {
                     if ($parts[0] === 'View' && $parts[1] === 'Any') {

@@ -89,7 +89,7 @@ test('Developer can impersonate an active user via route and Users table, sees b
             'return_url' => UserResource::getUrl('index'),
         ]);
 
-    $response->assertRedirect('/admin');
+    $response->assertRedirect(url('/receiving'));
     expect(Auth::id())->toBe($target->id)
         ->and(UserImpersonationService::isImpersonating())->toBeTrue()
         ->and(UserImpersonationService::impersonatorId())->toBe($developer->id)
@@ -213,13 +213,13 @@ test('leaving impersonation logs out if original Developer lost role or was deac
 
     $this->actingAs($developer)
         ->post(route('filament.admin.impersonate.start', $operator))
-        ->assertRedirect('/admin');
+        ->assertRedirect(url('/receiving'));
 
     // Revoke Developer role mid-session
     $developer->removeRole('Developer');
 
     $this->post(route('filament.admin.impersonate.leave'))
-        ->assertRedirect(url('/admin/login'));
+        ->assertRedirect(url('/receiving/login'));
 
     expect(Auth::check())->toBeFalse()
         ->and(UserImpersonationService::isImpersonating())->toBeFalse();

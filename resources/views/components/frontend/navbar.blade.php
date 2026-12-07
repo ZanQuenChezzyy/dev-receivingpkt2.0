@@ -215,14 +215,45 @@
                     <span class="uiverse-theme-knob" aria-hidden="true"></span>
                 </button>
 
-                <!-- Login / Dashboard: Uiverse Shimmering CTA Pill -->
-                <a href="{{ auth()->check() ? filament()->getUrl() : filament()->getLoginUrl() }}"
-                    class="uiverse-cta-btn px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm rounded-full shrink-0">
-                    <span>{{ auth()->check() ? __('Dashboard') : __('Login') }}</span>
-                    <svg class="uiverse-arrow w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-                    </svg>
-                </a>
+                <!-- Login / Dashboard (Multi-Portal PP&P Aware) -->
+                @php
+                    $navUser = auth()->user();
+                    $navPortalService = app(\App\Services\PortalAccessService::class);
+                    $navPortals = $navUser instanceof \App\Models\User ? $navPortalService->accessiblePortals($navUser) : [];
+                    $navIsDeptUser = $navUser instanceof \App\Models\User && $navPortalService->isExternalDepartmentUser($navUser);
+                    $navDefaultUrl = $navUser instanceof \App\Models\User
+                        ? $navPortalService->resolvePostLoginUrl($navUser)
+                        : url('/receiving/login');
+                @endphp
+
+                @if (count($navPortals) > 1)
+                    <div x-data="{ portalOpen: false }" @click.outside="portalOpen = false" class="relative shrink-0">
+                        <button type="button" @click="portalOpen = !portalOpen"
+                            class="uiverse-cta-btn px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm rounded-full shrink-0 cursor-pointer">
+                            <span>{{ __('Pilih Portal') }}</span>
+                            <svg :class="{ 'rotate-180': portalOpen }" class="w-3.5 h-3.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        <div x-show="portalOpen" style="display: none;"
+                            class="absolute right-0 mt-2 w-64 rounded-2xl bg-white/95 dark:bg-[#0c1626]/95 backdrop-blur-2xl border border-black/[0.06] dark:border-white/[0.1] shadow-2xl p-2 z-[120]">
+                            @foreach ($navPortals as $p)
+                                <a href="{{ $p['url'] }}" class="flex flex-col px-3 py-2.5 rounded-xl hover:bg-black/[0.04] dark:hover:bg-white/[0.08] transition-colors">
+                                    <span class="text-xs font-bold text-slate-900 dark:text-white">{{ $p['label'] }}</span>
+                                    <span class="text-[11px] text-slate-500 dark:text-slate-400">{{ $p['description'] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                @else
+                    <a href="{{ $navDefaultUrl }}"
+                        class="uiverse-cta-btn px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm rounded-full shrink-0">
+                        <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Dashboard')) : __('Login PP&P') }}</span>
+                        <svg class="uiverse-arrow w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                        </svg>
+                    </a>
+                @endif
 
                 <!-- Hamburger Button (Mobile & Tablet) -->
                 <button @click="mobileMenuOpen = !mobileMenuOpen" 
@@ -389,14 +420,26 @@
                 </a>
             </div>
 
-            <div class="mt-auto p-5 border-t border-black/[0.06] dark:border-white/[0.08]">
-                <a href="{{ auth()->check() ? filament()->getUrl() : filament()->getLoginUrl() }}"
-                    class="apple-btn-primary w-full py-3.5 text-sm font-semibold rounded-2xl flex items-center justify-center gap-2">
-                    <span>{{ auth()->check() ? __('Buka Dashboard') : __('Login Admin') }}</span>
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
-                    </svg>
-                </a>
+            <div class="mt-auto p-5 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-2">
+                @if (count($navPortals) > 1)
+                    @foreach ($navPortals as $p)
+                        <a href="{{ $p['url'] }}"
+                            class="apple-btn-primary w-full py-3 text-xs font-semibold rounded-2xl flex items-center justify-center gap-2">
+                            <span>{{ $p['label'] }}</span>
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                            </svg>
+                        </a>
+                    @endforeach
+                @else
+                    <a href="{{ $navDefaultUrl }}"
+                        class="apple-btn-primary w-full py-3.5 text-sm font-semibold rounded-2xl flex items-center justify-center gap-2">
+                        <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Buka Dashboard')) : __('Login PP&P') }}</span>
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
+                        </svg>
+                    </a>
+                @endif
             </div>
         </div>
     </nav>

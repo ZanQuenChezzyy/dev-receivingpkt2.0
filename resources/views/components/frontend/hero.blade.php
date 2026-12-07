@@ -48,7 +48,7 @@
                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F47920] opacity-75"></span>
                         <span class="relative inline-flex rounded-full w-2 h-2 bg-[#F47920]"></span>
                     </span>
-                    <span class="tracking-tight">{{ __('Bagian Receiving • Dept. PP&P Pupuk Kaltim') }}</span>
+                    <span class="tracking-tight">{{ __('Departemen PP&P • PT Pupuk Kalimantan Timur') }}</span>
                 </div>
 
                 <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold leading-[1.08] text-slate-900 dark:text-white mb-6 tracking-[-0.035em]">
@@ -81,10 +81,17 @@
                 @endauth
 
                 <!-- Uiverse-Enhanced Primary & Secondary Actions -->
+                @php
+                    $heroUser = auth()->user();
+                    $heroPortalService = app(\App\Services\PortalAccessService::class);
+                    $heroPrimaryUrl = $heroUser instanceof \App\Models\User
+                        ? $heroPortalService->resolvePostLoginUrl($heroUser)
+                        : url('/receiving/login');
+                @endphp
                 <div class="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto">
-                    <a href="{{ auth()->check() ? filament()->getUrl() : filament()->getLoginUrl() }}"
+                    <a href="{{ $heroPrimaryUrl }}"
                         class="uiverse-cta-btn w-full sm:w-auto px-8 py-3.5 text-sm sm:text-base rounded-full">
-                        <span>{{ __('Masuk Dashboard') }}</span>
+                        <span>{{ auth()->check() ? __('Masuk Portal PP&P') : __('Login Portal PP&P') }}</span>
                         <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"></path></svg>
                     </a>
                     <a href="{{ route('frontend.list-material') }}" wire:navigate 

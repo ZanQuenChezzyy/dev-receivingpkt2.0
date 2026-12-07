@@ -696,7 +696,7 @@ class BadgeMilestoneService
         try {
             $base = filament()->getProfileUrl() ?? EditProfile::getUrl();
         } catch (\Throwable) {
-            $base = url('/admin/profile');
+            $base = url('/receiving/profile');
         }
 
         return $base.(str_contains($base, '?') ? '&' : '?').'tab=gaya-badge';

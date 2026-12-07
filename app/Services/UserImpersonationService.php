@@ -6,7 +6,6 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class UserImpersonationService
 {
@@ -93,7 +92,7 @@ class UserImpersonationService
         try {
             return UserResource::getUrl('index');
         } catch (\Throwable) {
-            return url('/admin');
+            return url('/receiving');
         }
     }
 
@@ -181,22 +180,7 @@ class UserImpersonationService
 
     protected static function isSafeLocalAdminUrl(string $url): bool
     {
-        $trimmed = trim($url);
-        if ($trimmed === '') {
-            return false;
-        }
-
-        if (Str::startsWith($trimmed, '/admin')) {
-            return ! Str::startsWith($trimmed, '//');
-        }
-
-        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
-        $urlHost = parse_url($trimmed, PHP_URL_HOST);
-        $urlPath = (string) parse_url($trimmed, PHP_URL_PATH);
-
-        return $appHost !== null
-            && $urlHost === $appHost
-            && Str::startsWith($urlPath, '/admin');
+        return PortalAccessService::isSafeInternalPortalUrl($url);
     }
 
     protected static function defaultUsersUrl(): string
@@ -204,7 +188,7 @@ class UserImpersonationService
         try {
             return UserResource::getUrl('index');
         } catch (\Throwable) {
-            return url('/admin');
+            return url('/receiving');
         }
     }
 }

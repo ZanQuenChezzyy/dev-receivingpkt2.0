@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Filament\PlanningNonSp\Pages;
+
+use App\Models\User;
+use App\Services\PlanningDashboardService;
+use BackedEnum;
+use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Auth;
+
+class PlanningDashboard extends Page
+{
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $slug = '';
+
+    protected string $view = 'filament.planning-non-sp.pages.dashboard';
+
+    public string $selectedCommodity = 'chemical_methanol';
+
+    public ?string $activeKpiDrilldown = null;
+
+    public static function getNavigationLabel(): string
+    {
+        return 'Dashboard';
+    }
+
+    public function getTitle(): string
+    {
+        return 'Dashboard Perencanaan Non-Sparepart & Jasa';
+    }
+
+    public function selectCommodity(string $commodity): void
+    {
+        $this->selectedCommodity = $commodity;
+    }
+
+    public function toggleKpiDrilldown(string $kpiKey): void
+    {
+        $this->activeKpiDrilldown = $this->activeKpiDrilldown === $kpiKey ? null : $kpiKey;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getViewData(): array
+    {
+        $user = Auth::user();
+        $currentUser = $user instanceof User ? $user : null;
+
+        if (class_exists(PlanningDashboardService::class)) {
+            return app(PlanningDashboardService::class)->buildDashboardData(
+                user: $currentUser,
+                commodity: $this->selectedCommodity,
+                drilldownKey: $this->activeKpiDrilldown,
+            );
+        }
+
+        return [
+            'currentUser' => $currentUser,
+            'roleSummary' => $currentUser?->getRoleNames()->implode(', ') ?: '-',
+            'myTasks' => [],
+            'commodities' => [
+                'chemical_methanol' => 'Kimia & Methanol',
+                'coal_boiler' => 'Batubara & Boiler',
+                'catalyst' => 'Katalis & Bahan Isian',
+                'sack_thread' => 'Karung & Benang Jahit',
+                'oil_fuel_gas' => 'Oli, Solar & Gas',
+                'npk_raw_material' => 'Bahan Baku NPK',
+            ],
+            'kpis' => [],
+            'drilldown' => null,
+            'stages' => [],
+            'nearestDepletedMaterials' => [],
+            'picWorkloads' => [],
+            'nextRoutineSrPic' => null,
+            'recentClarificationLetters' => [],
+        ];
+    }
+}

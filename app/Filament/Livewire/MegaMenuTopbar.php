@@ -142,7 +142,11 @@ class MegaMenuTopbar extends Topbar
         $extraRootItems = [];
         foreach ($rootItems as $rootItem) {
             $url = (string) $rootItem->getUrl();
-            if ($dashboardItem === null && ($url === Filament::getHomeUrl() || str_ends_with(rtrim($url, '/'), '/admin'))) {
+            $normalizedRoot = rtrim($url, '/');
+            if (
+                $dashboardItem === null
+                && ($url === Filament::getHomeUrl() || str_ends_with($normalizedRoot, '/receiving') || str_ends_with($normalizedRoot, '/admin'))
+            ) {
                 $dashboardItem = $rootItem;
 
                 continue;

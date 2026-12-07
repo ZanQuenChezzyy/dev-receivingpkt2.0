@@ -21,6 +21,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema as DbSchema;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Password;
 
@@ -193,6 +194,16 @@ class UserForm
                                             ->searchable()
                                             ->required()
                                             ->live()
+                                            ->columnSpan(['default' => 1, 'md' => 6]),
+
+                                        Select::make('requesting_unit_id')
+                                            ->label('Unit Kerja Peminta (Khusus User Departemen)')
+                                            ->helperText('Ikatkan akun User Departemen ke unit kerja agar hanya melihat klarifikasi bagiannya.')
+                                            ->relationship('requestingUnit', 'name')
+                                            ->native(false)
+                                            ->searchable()
+                                            ->preload()
+                                            ->visible(fn (): bool => DbSchema::hasTable('requesting_units') && DbSchema::hasColumn('users', 'requesting_unit_id'))
                                             ->columnSpan(['default' => 1, 'md' => 6]),
 
                                         Grid::make(['default' => 1, 'sm' => 2])
@@ -427,6 +438,15 @@ class UserForm
                                     ->columnSpanFull()
                                     ->searchable()
                                     ->required(),
+
+                                Select::make('requesting_unit_id')
+                                    ->label('Unit Kerja Peminta (Khusus User Departemen)')
+                                    ->relationship('requestingUnit', 'name')
+                                    ->native(false)
+                                    ->searchable()
+                                    ->preload()
+                                    ->visible(fn (): bool => DbSchema::hasTable('requesting_units') && DbSchema::hasColumn('users', 'requesting_unit_id'))
+                                    ->columnSpanFull(),
                             ]),
                         Section::make('Status Akun')
                             ->schema([

@@ -727,7 +727,7 @@
         if (!window.__pktMemberBadgeClickInit) {
             window.__pktMemberBadgeClickInit = true;
 
-            const memberProfileBaseUrl = @js(rtrim(url('/admin/member-profile'), '/'));
+            const memberProfileBaseUrl = @js(rtrim(url('/'.trim((string) (filament()->getCurrentPanel()?->getPath() ?: 'receiving'), '/').'/member-profile'), '/'));
 
             const resolveMemberProfileUrl = (el) => {
                 if (!(el instanceof Element)) return null;

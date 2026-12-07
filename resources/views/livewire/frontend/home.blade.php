@@ -3,6 +3,115 @@
     <!-- 1. HERO SECTION -->
     <x-frontend.hero />
 
+    <!-- 2. PUSAT LAYANAN & GERBANG 3 UNIT DEPARTEMEN PP&P -->
+    <section id="unit-ppp" class="relative z-10 py-14 px-5 md:px-12 lg:px-24">
+        <div class="container mx-auto max-w-7xl">
+            <div class="text-center max-w-3xl mx-auto mb-10">
+                <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0054A6]/10 dark:bg-[#0054A6]/25 border border-[#0054A6]/20 text-[#0054A6] dark:text-sky-300 text-xs font-bold tracking-wider uppercase mb-3">
+                    {{ __('Satu Pintu Layanan • Departemen PP&P') }}
+                </span>
+                <h2 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-3">
+                    {{ __('Layanan Terpadu 3 Unit Departemen PP&P') }}
+                </h2>
+                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300">
+                    {{ __('Akses layanan mandiri bagi unit kerja peminta dan rekanan vendor, serta pintu masuk kerja internal dengan satu akun terpusat.') }}
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {{-- Unit 1: Perencanaan --}}
+                <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-white/10 flex flex-col justify-between gap-5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#0054A6]/10 text-[#0054A6] dark:text-sky-300 border border-[#0054A6]/20">
+                                {{ __('Unit 01 • Perencanaan') }}
+                            </span>
+                        </div>
+                        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+                            {{ __('Perencanaan') }}
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {{ __('Perencanaan Non-Sparepart & Jasa (evaluasi stok 6 komoditas, Pusat PR, MR/SR, dan Klarifikasi User Departemen) serta pengembangan Perencanaan Sparepart.') }}
+                        </p>
+                    </div>
+                    <div class="flex flex-col gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
+                        <a href="{{ route('frontend.planning.clarifications') }}"
+                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-[#0054A6] text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors">
+                            <span>{{ __('Klarifikasi User Departemen') }}</span>
+                            <span>&rarr;</span>
+                        </a>
+                        <a href="{{ url('/perencanaan-non-sp') }}"
+                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-[#0054A6] text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
+                            <span>{{ __('Portal Internal Non-SP & Jasa') }}</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </div>
+                </div>
+
+                {{-- Unit 2: Penerimaan (Receiving) --}}
+                <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-[#F47920]/30 dark:border-[#F47920]/25 flex flex-col justify-between gap-5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#F47920]/10 text-[#F47920] border border-[#F47920]/25">
+                                {{ __('Unit 02 • Penerimaan') }}
+                            </span>
+                        </div>
+                        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+                            {{ __('Penerimaan (Receiving)') }}
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {{ __('Pelacakan PO & berkas tagihan vendor mandiri, daftar material PD & Non-Stock, pengambilan langsung (MIR Online di Receiving), QC, GRS/RDTV, dan Invoicing.') }}
+                        </p>
+                    </div>
+                    <div class="flex flex-col gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
+                        <div class="grid grid-cols-2 gap-2">
+                            <a href="{{ route('frontend.vendor.tracking') }}" wire:navigate
+                                class="inline-flex items-center justify-center px-3 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-[#F47920] text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors text-center">
+                                {{ __('Lacak PO Vendor') }}
+                            </a>
+                            <a href="{{ route('frontend.mir.create') }}" wire:navigate
+                                class="inline-flex items-center justify-center px-3 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-[#F47920] text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors text-center">
+                                {{ __('Pengambilan Barang (MIR)') }}
+                            </a>
+                        </div>
+                        <a href="{{ url('/receiving') }}"
+                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-[#F47920] text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
+                            <span>{{ __('Portal Internal Receiving') }}</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </div>
+                </div>
+
+                {{-- Unit 3: Pergudangan --}}
+                <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-white/10 flex flex-col justify-between gap-5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
+                                {{ __('Unit 03 • Pergudangan') }}
+                            </span>
+                        </div>
+                        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+                            {{ __('Pergudangan') }}
+                        </h3>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                            {{ __('Distribusi barang lolos QC/GRS ke gudang penyimpanan serta ruang pengembangan layanan MIR Gudang & Reservasi pengambilan mandiri bagi unit kerja.') }}
+                        </p>
+                    </div>
+                    <div class="flex flex-col gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
+                        <a href="{{ route('frontend.list-material') }}" wire:navigate
+                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-emerald-600 text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors">
+                            <span>{{ __('Daftar PD & Non-Stock') }}</span>
+                            <span>&rarr;</span>
+                        </a>
+                        <span class="px-4 py-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            {{ __('MIR & Reservasi Gudang — Tahap Pengembangan Berikutnya') }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
     @auth
     <!-- 3. CORE SOLUTIONS & BENTO GRID SECTION -->
     <section id="fitur-layanan" class="relative z-10 py-24 px-5 md:px-12 lg:px-24">

@@ -1,0 +1,325 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+class PortalAccessService
+{
+    public const PANEL_RECEIVING = 'admin';
+
+    public const PANEL_PLANNING_NON_SP = 'planning_non_sp';
+
+    public const PERM_ACCESS_RECEIVING = 'Access Portal Receiving';
+
+    public const PERM_ACCESS_PLANNING_NON_SP = 'Access Portal Planning Non Sp';
+
+    public const ROLE_DEVELOPER = 'Developer';
+
+    public const ROLE_VP_PPP = 'VP PP&P';
+
+    public const ROLE_AVP_NON_SP = 'AVP Perencanaan Non-SP & Jasa';
+
+    public const ROLE_REVIEWER_NON_SP = 'Reviewer Non-SP & Jasa';
+
+    public const ROLE_DRAFTER_NON_SP = 'Drafter Non-SP & Jasa';
+
+    public const ROLE_PPBJ = 'PPBJ';
+
+    public const ROLE_ADMIN_SURAT = 'Admin Surat Perencanaan';
+
+    public const ROLE_USER_DEPARTEMEN = 'User Departemen';
+
+    /**
+     * Daftar role yang berhak mengakses Portal Perencanaan Non-Sparepart & Jasa.
+     *
+     * @var list<string>
+     */
+    public const PLANNING_NON_SP_ROLES = [
+        self::ROLE_DEVELOPER,
+        self::ROLE_VP_PPP,
+        self::ROLE_AVP_NON_SP,
+        self::ROLE_REVIEWER_NON_SP,
+        self::ROLE_DRAFTER_NON_SP,
+        self::ROLE_PPBJ,
+        self::ROLE_ADMIN_SURAT,
+    ];
+
+    /**
+     * Daftar role yang khusus bekerja di luar Portal Receiving (tidak boleh masuk /receiving kecuali memiliki izin eksplisit).
+     *
+     * @var list<string>
+     */
+    public const NON_RECEIVING_EXCLUSIVE_ROLES = [
+        self::ROLE_AVP_NON_SP,
+        self::ROLE_REVIEWER_NON_SP,
+        self::ROLE_DRAFTER_NON_SP,
+        self::ROLE_PPBJ,
+        self::ROLE_ADMIN_SURAT,
+        self::ROLE_USER_DEPARTEMEN,
+    ];
+
+    /**
+     * Memeriksa hak masuk pengguna ke panel Filament tertentu (Lapisan 1 — Portal Gate).
+     */
+    public function canAccessPanel(User $user, string $panelId): bool
+    {
+        if (! (bool) ($user->is_active ?? true)) {
+            return false;
+        }
+
+        try {
+            if (! $user->roles()->exists()) {
+                return false;
+            }
+
+            if ($user->hasRole(self::ROLE_DEVELOPER)) {
+                return true;
+            }
+
+            if ($panelId === self::PANEL_PLANNING_NON_SP) {
+                return $this->hasDirectOrRolePermission($user, self::PERM_ACCESS_PLANNING_NON_SP)
+                    || $user->hasAnyRole(self::PLANNING_NON_SP_ROLES);
+            }
+
+            if ($panelId === self::PANEL_RECEIVING) {
+                if ($this->hasDirectOrRolePermission($user, self::PERM_ACCESS_RECEIVING)) {
+                    return true;
+                }
+
+                if ($user->hasRole(self::ROLE_VP_PPP)) {
+                    return true;
+                }
+
+                return $user->roles()
+                    ->whereNotIn('name', self::NON_RECEIVING_EXCLUSIVE_ROLES)
+                    ->exists();
+            }
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return false;
+    }
+
+    /**
+     * Mengembalikan daftar portal internal yang berhak diakses oleh pengguna saat ini.
+     *
+     * @return list<array{
+     *     id: string,
+     *     key: string,
+     *     label: string,
+     *     short_label: string,
+     *     description: string,
+     *     url: string,
+     *     icon: string,
+     *     is_current: bool,
+     *     pending_badge: ?int
+     * }>
+     */
+    public function accessiblePortals(?User $user, ?string $currentPanelId = null): array
+    {
+        if (! $user instanceof User) {
+            return [];
+        }
+
+        $activePanelId = $currentPanelId ?? Filament::getCurrentPanel()?->getId();
+        $catalog = [
+            [
+                'id' => self::PANEL_RECEIVING,
+                'key' => 'receiving',
+                'label' => 'Penerimaan (Receiving)',
+                'short_label' => 'Receiving',
+                'description' => 'Penerimaan DO, QC, GRS/RDTV, Gudang & Invoicing',
+                'url' => url('/receiving'),
+                'icon' => 'heroicon-o-inbox-arrow-down',
+                'pending_badge' => null,
+            ],
+            [
+                'id' => self::PANEL_PLANNING_NON_SP,
+                'key' => 'planning_non_sp',
+                'label' => 'Perencanaan Non-SP & Jasa',
+                'short_label' => 'Non-SP & Jasa',
+                'description' => 'Pusat PR, Evaluasi Stok 6 Komoditas, MR/SR & Klarifikasi',
+                'url' => url('/perencanaan-non-sp'),
+                'icon' => 'heroicon-o-clipboard-document-check',
+                'pending_badge' => $this->resolvePlanningPendingBadge($user),
+            ],
+        ];
+
+        $accessible = [];
+        foreach ($catalog as $portal) {
+            if ($this->canAccessPanel($user, $portal['id'])) {
+                $portal['is_current'] = $activePanelId === $portal['id'];
+                $accessible[] = $portal;
+            }
+        }
+
+        return $accessible;
+    }
+
+    /**
+     * Menentukan apakah tombol Portal Switcher perlu ditampilkan pada Topbar.
+     */
+    public function shouldShowPortalSwitcher(?User $user): bool
+    {
+        return count($this->accessiblePortals($user)) > 1;
+    }
+
+    /**
+     * Menentukan apakah akun merupakan User Departemen (User Luar PP&P) tanpa akses portal internal.
+     */
+    public function isExternalDepartmentUser(?User $user): bool
+    {
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        try {
+            return $user->hasRole(self::ROLE_USER_DEPARTEMEN)
+                && $this->accessiblePortals($user) === [];
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Menentukan alamat tujuan otomatis setelah login tunggal berhasil.
+     */
+    public function resolvePostLoginUrl(User $user, ?string $intendedUrl = null): string
+    {
+        if ($this->isExternalDepartmentUser($user)) {
+            return route('frontend.planning.clarifications');
+        }
+
+        $portals = $this->accessiblePortals($user);
+
+        if ($intendedUrl !== null && $this->isUrlAllowedForUser($user, $intendedUrl)) {
+            return $intendedUrl;
+        }
+
+        if (count($portals) === 1) {
+            return $portals[0]['url'];
+        }
+
+        if ($portals !== []) {
+            return $portals[0]['url'];
+        }
+
+        return route('home');
+    }
+
+    /**
+     * Menentukan halaman pendaratan saat Developer melakukan Impersonate ke akun tertentu.
+     */
+    public function resolveImpersonationLandingUrl(User $target): string
+    {
+        if ($this->isExternalDepartmentUser($target)) {
+            return route('frontend.planning.clarifications');
+        }
+
+        if (
+            $this->canAccessPanel($target, self::PANEL_PLANNING_NON_SP)
+            && ! $this->canAccessPanel($target, self::PANEL_RECEIVING)
+        ) {
+            return url('/perencanaan-non-sp');
+        }
+
+        if ($this->canAccessPanel($target, self::PANEL_RECEIVING)) {
+            return url('/receiving');
+        }
+
+        $portals = $this->accessiblePortals($target);
+
+        return $portals[0]['url'] ?? route('home');
+    }
+
+    /**
+     * Memvalidasi apakah sebuah URL lokal merupakan URL portal internal yang aman.
+     */
+    public static function isSafeInternalPortalUrl(string $url): bool
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || Str::startsWith($trimmed, '//')) {
+            return false;
+        }
+
+        $allowedPrefixes = ['/receiving', '/perencanaan-non-sp', '/admin'];
+
+        foreach ($allowedPrefixes as $prefix) {
+            if ($trimmed === $prefix || Str::startsWith($trimmed, $prefix.'/') || Str::startsWith($trimmed, $prefix.'?')) {
+                return true;
+            }
+        }
+
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $urlHost = parse_url($trimmed, PHP_URL_HOST);
+        $urlPath = (string) parse_url($trimmed, PHP_URL_PATH);
+
+        if ($urlHost !== null && $appHost !== null && strcasecmp($urlHost, $appHost) !== 0) {
+            return false;
+        }
+
+        foreach ($allowedPrefixes as $prefix) {
+            if ($urlPath === $prefix || Str::startsWith($urlPath, $prefix.'/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function isUrlAllowedForUser(User $user, string $url): bool
+    {
+        if (! self::isSafeInternalPortalUrl($url)) {
+            return false;
+        }
+
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?: $url);
+
+        if (Str::startsWith($path, '/perencanaan-non-sp')) {
+            return $this->canAccessPanel($user, self::PANEL_PLANNING_NON_SP);
+        }
+
+        if (Str::startsWith($path, '/receiving') || Str::startsWith($path, '/admin')) {
+            return $this->canAccessPanel($user, self::PANEL_RECEIVING);
+        }
+
+        return false;
+    }
+
+    protected function hasDirectOrRolePermission(User $user, string $permissionName): bool
+    {
+        try {
+            return $user->hasPermissionTo($permissionName);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    protected function resolvePlanningPendingBadge(User $user): ?int
+    {
+        try {
+            if (! Schema::hasTable('planning_purchase_requisitions')) {
+                return null;
+            }
+
+            if ($user->hasAnyRole([self::ROLE_VP_PPP, self::ROLE_DEVELOPER])) {
+                $count = DB::table('planning_purchase_requisitions')
+                    ->where('current_stage', 5)
+                    ->where('is_on_hold', false)
+                    ->count();
+
+                return $count > 0 ? $count : null;
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+}

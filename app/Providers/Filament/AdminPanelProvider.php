@@ -11,6 +11,8 @@ use App\Filament\Pages\Login;
 use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\SetLocale;
+use App\Models\User;
+use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
 use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
@@ -53,10 +55,11 @@ class AdminPanelProvider extends PanelProvider
             ->spaUrlExceptions(fn (): array => [
                 url('/'),
                 route('home'),
+                url('/perencanaan-non-sp'),
                 route('filament.admin.impersonate.leave'),
             ])
             ->id('admin')
-            ->path('admin')
+            ->path('receiving')
             ->font('Plus Jakarta Sans')
             ->topNavigation()
             ->topbarLivewireComponent(MegaMenuTopbar::class)
@@ -90,6 +93,13 @@ class AdminPanelProvider extends PanelProvider
                     ->visible(fn (): bool => UserImpersonationService::isImpersonating())
                     ->alpineClickHandler("document.getElementById('pkt-leave-impersonation-form')?.submit()")
                     ->sort(-10),
+                'switch_planning_non_sp' => Action::make('switch_planning_non_sp')
+                    ->label(__('Portal Perencanaan Non-SP & Jasa'))
+                    ->url(fn (): string => url('/perencanaan-non-sp'))
+                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                    ->visible(fn (): bool => auth()->user() instanceof User
+                        && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_PLANNING_NON_SP))
+                    ->sort(2),
                 'member_directory' => Action::make('member_directory')
                     ->label(__('Daftar Pengguna'))
                     ->url(fn (): string => UserResource::getUrl('index'))
@@ -114,6 +124,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::LAYOUT_START,
                 fn (): string => Blade::render('@livewire($component)', ['component' => LeftIconRail::class])
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_LOGO_AFTER,
+                fn (): string => view('filament.components.portal-switcher')->render()
             )
             ->renderHook(
                 'panels::global-search.after',
@@ -166,7 +180,7 @@ class AdminPanelProvider extends PanelProvider
                 EasyFooterPlugin::make()
                     ->withBorder()
                     ->withSentence('Receiving PKT v2.0 By Andereyan Muhammat. All rights reserved.')
-                    ->hiddenFromPages(['admin/login', 'admin/register', 'admin/forgot-password'])
+                    ->hiddenFromPages(['receiving/login', 'receiving/register', 'receiving/forgot-password'])
                     ->hiddenFromPagesEnabled(),
                 AuthDesignerPlugin::make()
                     ->defaults(

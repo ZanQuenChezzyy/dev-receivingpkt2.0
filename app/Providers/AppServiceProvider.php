@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\PortalLoginResponse;
+use App\Models\User;
 use Filament\Actions\ActionGroup;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Forms\Components\DatePicker;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -13,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LoginResponse::class, PortalLoginResponse::class);
     }
 
     /**
@@ -21,6 +25,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::before(function (mixed $user, string $ability): ?bool {
+            if ($user instanceof User && $user->hasRole('Developer')) {
+                return true;
+            }
+
+            return null;
+        });
+
         DatePicker::configureUsing(function (DatePicker $component) {
             $component->displayFormat('d F Y');
         });

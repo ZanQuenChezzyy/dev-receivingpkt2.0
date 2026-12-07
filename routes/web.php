@@ -10,10 +10,12 @@ use App\Http\Controllers\Admin\TransmittalPrintController;
 use App\Http\Controllers\Admin\UserImpersonationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\QRCodeController;
+use App\Livewire\Frontend\DepartmentClarificationPortal;
 use App\Livewire\Frontend\Home;
 use App\Livewire\Frontend\PdNonstockList;
 use App\Livewire\Frontend\PublicMaterialIssueForm;
 use App\Livewire\Frontend\VendorPoTracking;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
@@ -23,80 +25,96 @@ Route::get('/', Home::class)->name('home');
 Route::get('/pengambilan-barang/mir', PublicMaterialIssueForm::class)->name('frontend.mir.create');
 Route::get('/list-material', PdNonstockList::class)->name('frontend.list-material');
 Route::get('/lacak-po-vendor', VendorPoTracking::class)->name('frontend.vendor.tracking');
+Route::get('/layanan-perencanaan/klarifikasi', DepartmentClarificationPortal::class)
+    ->middleware(['web', 'auth'])
+    ->name('frontend.planning.clarifications');
 
-Route::get('/admin/material-issues/print-bulk', [MaterialIssuePrintController::class, 'printBulk'])
+Route::get('/receiving/material-issues/print-bulk', [MaterialIssuePrintController::class, 'printBulk'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.material-issues.print_bulk');
 
-Route::get('/admin/material-issues/{materialIssue:mir_number}/print', [MaterialIssuePrintController::class, 'print'])
+Route::get('/receiving/material-issues/{materialIssue:mir_number}/print', [MaterialIssuePrintController::class, 'print'])
     ->where('materialIssue', '.*')
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.material-issues.print');
 
-Route::get('/admin/warehouse-transmittals/{transmittal:transmittal_no}/print', [TransmittalPrintController::class, 'print'])
+Route::get('/receiving/warehouse-transmittals/{transmittal:transmittal_no}/print', [TransmittalPrintController::class, 'print'])
     ->where('transmittal', '.*')
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.warehouse-transmittals.print');
 
-Route::get('/admin/transmittals/{transmittal:transmittal_no}/print-qc', [QCTransmittalPrintController::class, 'print'])
+Route::get('/receiving/transmittals/{transmittal:transmittal_no}/print-qc', [QCTransmittalPrintController::class, 'print'])
     ->where('transmittal', '.*')
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.transmittals.print_qc');
 
-Route::get('/admin/warehouse-transmittals/print-bulk', [TransmittalPrintController::class, 'printBulk'])
+Route::get('/receiving/warehouse-transmittals/print-bulk', [TransmittalPrintController::class, 'printBulk'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.warehouse-transmittals.print_bulk');
 
-Route::get('/admin/print-bulk-do-qr', [QRCodeController::class, 'bulkPrint'])
+Route::get('/receiving/print-bulk-do-qr', [QRCodeController::class, 'bulkPrint'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.delivery-order-receipts.bulk_print_qr');
 
-Route::get('/admin/delivery-order-receipts/{deliveryOrderReceipt:document_code}/print-qr', [QRCodeController::class, 'print'])
+Route::get('/receiving/delivery-order-receipts/{deliveryOrderReceipt:document_code}/print-qr', [QRCodeController::class, 'print'])
     ->where('deliveryOrderReceipt', '.*')
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.delivery-order-receipts.print_qr');
 
-Route::get('/admin/invoicing-receipts/print-cashier-transmittal', [CashierTransmittalPrintController::class, 'print'])
+Route::get('/receiving/invoicing-receipts/print-cashier-transmittal', [CashierTransmittalPrintController::class, 'print'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.invoicing-receipts.print_cashier_transmittal');
 
-Route::get('/admin/cashier-transmittals/{cashierTransmittal:transmittal_no}/print', [CashierTransmittalPrintController::class, 'printTransmittal'])
+Route::get('/receiving/cashier-transmittals/{cashierTransmittal:transmittal_no}/print', [CashierTransmittalPrintController::class, 'printTransmittal'])
     ->where('cashierTransmittal', '.*')
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.cashier-transmittals.print');
 
-Route::post('/admin/invoicing-receipts/import-chunks', [ChunkedImportUploadController::class, 'store'])
+Route::post('/receiving/invoicing-receipts/import-chunks', [ChunkedImportUploadController::class, 'store'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.invoicing-receipts.import_chunks');
 
-Route::post('/admin/invoicing-receipts/upload-verifikasi-grs-ocr', [BatchVerifikasiGrsUploadController::class, 'uploadAndVerify'])
+Route::post('/receiving/invoicing-receipts/upload-verifikasi-grs-ocr', [BatchVerifikasiGrsUploadController::class, 'uploadAndVerify'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.invoicing-receipts.upload_verifikasi_grs_ocr');
 
-Route::post('/admin/grs-rdtv/combined-upload/inspect', [CombinedGrsVerificationController::class, 'inspect'])
+Route::post('/receiving/grs-rdtv/combined-upload/inspect', [CombinedGrsVerificationController::class, 'inspect'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.grs-rdtv.combined_upload.inspect');
 
-Route::post('/admin/grs-rdtv/combined-upload/precheck', [CombinedGrsVerificationController::class, 'precheck'])
+Route::post('/receiving/grs-rdtv/combined-upload/precheck', [CombinedGrsVerificationController::class, 'precheck'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.grs-rdtv.combined_upload.precheck');
 
-Route::post('/admin/grs-rdtv/combined-upload/commit', [CombinedGrsVerificationController::class, 'commit'])
+Route::post('/receiving/grs-rdtv/combined-upload/commit', [CombinedGrsVerificationController::class, 'commit'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.grs-rdtv.combined_upload.commit');
 
-Route::post('/admin/grs-rdtv/combined-upload/resend-email', [CombinedGrsVerificationController::class, 'resendEmail'])
+Route::post('/receiving/grs-rdtv/combined-upload/resend-email', [CombinedGrsVerificationController::class, 'resendEmail'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.grs-rdtv.combined_upload.resend_email');
 
-Route::delete('/admin/invoicing-receipts/import-chunks', [ChunkedImportUploadController::class, 'destroy'])
+Route::delete('/receiving/invoicing-receipts/import-chunks', [ChunkedImportUploadController::class, 'destroy'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.invoicing-receipts.import_chunks.destroy');
 
-Route::post('/admin/impersonate/leave', [UserImpersonationController::class, 'leave'])
+Route::post('/receiving/impersonate/leave', [UserImpersonationController::class, 'leave'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.impersonate.leave');
 
-Route::post('/admin/impersonate/{user}', [UserImpersonationController::class, 'start'])
+Route::post('/receiving/impersonate/{user}', [UserImpersonationController::class, 'start'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.impersonate.start');
+
+// Jaring Pengaman Kompatibilitas URL & Kode QR Lama (/admin -> /receiving)
+Route::get('/admin', function (Request $request) {
+    $qs = $request->getQueryString();
+
+    return redirect()->to('/receiving'.($qs !== null && $qs !== '' ? '?'.$qs : ''));
+})->name('legacy.admin.root');
+
+Route::get('/admin/{any}', function (Request $request, string $any) {
+    $qs = $request->getQueryString();
+
+    return redirect()->to('/receiving/'.ltrim($any, '/').($qs !== null && $qs !== '' ? '?'.$qs : ''));
+})->where('any', '.*')->name('legacy.admin.redirect');

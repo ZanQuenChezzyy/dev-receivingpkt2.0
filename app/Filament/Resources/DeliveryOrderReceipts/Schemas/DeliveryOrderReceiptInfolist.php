@@ -1265,14 +1265,14 @@ class DeliveryOrderReceiptInfolist
                                 ->label('ID Monitoring NPK')
                                 ->icon('heroicon-m-link')
                                 ->placeholder('Tidak tertaut')
-                                ->url(fn ($record) => $record->npk_monitoring_id ? url('/admin/monitoring-npk/'.$record->npk_monitoring_id) : null, true)
+                                ->url(fn ($record) => $record->npk_monitoring_id ? url('/receiving/monitoring-npk/'.$record->npk_monitoring_id) : null, true)
                                 ->color(fn ($state) => $state ? 'primary' : 'gray'),
 
                             TextEntry::make('chemical_monitoring_id')
                                 ->label('ID Monitoring Chemical')
                                 ->icon('heroicon-m-link')
                                 ->placeholder('Tidak tertaut')
-                                ->url(fn ($record) => $record->chemical_monitoring_id ? url('/admin/monitoring-chemical/'.$record->chemical_monitoring_id) : null, true)
+                                ->url(fn ($record) => $record->chemical_monitoring_id ? url('/receiving/monitoring-chemical/'.$record->chemical_monitoring_id) : null, true)
                                 ->color(fn ($state) => $state ? 'primary' : 'gray'),
                         ])
                         ->columns(2)

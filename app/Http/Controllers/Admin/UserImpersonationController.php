@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Filament\Pages\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
 use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +36,7 @@ class UserImpersonationController extends Controller
             ->warning()
             ->send();
 
-        return redirect()->to(Dashboard::getUrl());
+        return redirect()->to(app(PortalAccessService::class)->resolveImpersonationLandingUrl($user));
     }
 
     public function leave(UserImpersonationService $impersonation): RedirectResponse
@@ -48,7 +49,7 @@ class UserImpersonationController extends Controller
         $impersonator = $impersonation->leave();
 
         if (! $impersonator instanceof User) {
-            return redirect()->to(url('/admin/login'));
+            return redirect()->to(url('/receiving/login'));
         }
 
         Notification::make()

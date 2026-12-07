@@ -543,7 +543,7 @@ class LeftRailMenuService
      */
     public function resolveDashboardItem(): array
     {
-        $url = (string) (Filament::getHomeUrl() ?: url('/admin'));
+        $url = (string) (Filament::getHomeUrl() ?: url('/receiving'));
         try {
             if (class_exists(Dashboard::class)) {
                 $url = (string) Dashboard::getUrl();
