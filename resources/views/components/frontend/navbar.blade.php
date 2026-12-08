@@ -276,14 +276,14 @@
 
         <!-- Right Controls: Language, Theme, Single Primary Action -->
         <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
-            <!-- Language Switcher: Segmented Pill Switch (Desktop & Tablet) -->
+            <!-- Language Switcher: Segmented Pill Switch (Desktop & Tablet, h-9 synchronized with Topbar utilities) -->
             <div
                 x-data="{ current: '{{ app()->getLocale() }}', pressing: false }"
                 @mousedown="pressing = true"
                 @mouseup="pressing = false"
                 @mouseleave="pressing = false"
                 wire:key="nav-lang-switcher-desktop-{{ app()->getLocale() }}"
-                class="nav-lang-switcher grid-cols-2 relative p-[3px] rounded-full bg-white/70 dark:bg-[#151B24]/90 border border-black/[0.06] dark:border-white/[0.09] shrink-0 select-none overflow-hidden w-20 transition-transform duration-150 ease-out items-center"
+                class="nav-lang-switcher grid-cols-2 relative h-9 p-[3px] rounded-full bg-white/90 dark:bg-[#151B24] border border-black/[0.07] dark:border-white/[0.1] shadow-[0_2px_8px_-3px_rgba(16,20,26,0.08)] dark:shadow-[0_2px_10px_-3px_rgba(0,0,0,0.45)] shrink-0 select-none overflow-hidden w-[82px] transition-transform duration-150 ease-out items-center"
                 :class="pressing ? 'scale-[0.97]' : 'scale-100'"
             >
                 <div
@@ -300,7 +300,7 @@
                         'text-white font-bold': current === 'id',
                         'text-slate-600 dark:text-slate-400 font-semibold hover:text-[#10141A] dark:hover:text-white': current !== 'id'
                     }"
-                    class="relative z-10 px-2 py-1 rounded-full text-xs transition-colors duration-200 text-center select-none focus:outline-none {{ app()->getLocale() === 'id' ? 'text-white font-bold' : 'text-slate-600 dark:text-slate-400 font-semibold' }}"
+                    class="relative z-10 h-full inline-flex items-center justify-center rounded-full text-xs transition-colors duration-200 select-none focus:outline-none {{ app()->getLocale() === 'id' ? 'text-white font-bold' : 'text-slate-600 dark:text-slate-400 font-semibold' }}"
                 >
                     ID
                 </a>
@@ -312,25 +312,51 @@
                         'text-white font-bold': current === 'en',
                         'text-slate-600 dark:text-slate-400 font-semibold hover:text-[#10141A] dark:hover:text-white': current !== 'en'
                     }"
-                    class="relative z-10 px-2 py-1 rounded-full text-xs transition-colors duration-200 text-center select-none focus:outline-none {{ app()->getLocale() === 'en' ? 'text-white font-bold' : 'text-slate-600 dark:text-slate-400 font-semibold' }}"
+                    class="relative z-10 h-full inline-flex items-center justify-center rounded-full text-xs transition-colors duration-200 select-none focus:outline-none {{ app()->getLocale() === 'en' ? 'text-white font-bold' : 'text-slate-600 dark:text-slate-400 font-semibold' }}"
                 >
                     EN
                 </a>
             </div>
 
-            <!-- Theme Toggler (Tablet & Desktop; mobile uses Theme Switch inside drawer to prevent header crowding) -->
+            <!-- Theme Toggler: Minimalist Circular Utility Button (Matches Dashboard .pkt-topbar-end buttons) -->
             <button
                 @click="isDark = !isDark"
                 type="button"
                 role="switch"
                 :aria-checked="isDark.toString()"
-                :title="isDark ? '{{ __('Mode Terang') }}' : '{{ __('Mode Gelap') }}'"
-                :aria-label="isDark ? '{{ __('Mode Terang') }}' : '{{ __('Mode Gelap') }}'"
-                class="uiverse-theme-switch nav-theme-switch shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F47920]/60"
+                :title="isDark ? '{{ __('Ganti ke Mode Terang') }}' : '{{ __('Ganti ke Mode Gelap') }}'"
+                :aria-label="isDark ? '{{ __('Ganti ke Mode Terang') }}' : '{{ __('Ganti ke Mode Gelap') }}'"
+                class="nav-theme-switch pkt-theme-btn group relative w-9 h-9 rounded-full items-center justify-center shrink-0 bg-white/90 hover:bg-white dark:bg-[#151B24] dark:hover:bg-[#1D2532] border border-black/[0.07] dark:border-white/[0.1] hover:border-[#F47920]/45 dark:hover:border-[#F47920]/45 shadow-[0_2px_8px_-3px_rgba(16,20,26,0.08)] dark:shadow-[0_2px_10px_-3px_rgba(0,0,0,0.45)] text-[#10141A] dark:text-slate-200 hover:text-[#F47920] dark:hover:text-[#FDBA74] active:scale-[0.94] transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F47920]/60"
             >
-                <span class="uiverse-theme-stars" aria-hidden="true"></span>
-                <span class="uiverse-theme-cloud" aria-hidden="true"></span>
-                <span class="uiverse-theme-knob" aria-hidden="true"></span>
+                <span class="relative w-[17px] h-[17px] flex items-center justify-center" aria-hidden="true">
+                    <!-- Sun Icon (Light Mode Active) -->
+                    <svg
+                        class="absolute inset-0 w-[17px] h-[17px] spring-theme-icon"
+                        :class="isDark ? 'opacity-0 rotate-90 scale-50' : 'opacity-100 rotate-0 scale-100'"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <circle cx="12" cy="12" r="4" />
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                    <!-- Crescent Moon Icon (Dark Mode Active) -->
+                    <svg
+                        class="absolute inset-0 w-[17px] h-[17px] spring-theme-icon"
+                        :class="isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 -rotate-90 scale-50'"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
+                    </svg>
+                </span>
             </button>
 
             <!-- Unified Portal Entry CTA -->
@@ -339,7 +365,7 @@
                     <button
                         type="button"
                         @click="portalOpen = !portalOpen"
-                        class="uiverse-cta-btn px-4 py-2 text-xs sm:text-[13px] rounded-full shrink-0 cursor-pointer"
+                        class="uiverse-cta-btn h-9 px-4 text-xs sm:text-[13px] rounded-full shrink-0 cursor-pointer"
                     >
                         <span>{{ __('Pilih Portal') }}</span>
                         <svg :class="{ 'rotate-180': portalOpen }" class="w-3.5 h-3.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -365,7 +391,7 @@
             @else
                 <a
                     href="{{ $navDefaultUrl }}"
-                    class="uiverse-cta-btn px-4 py-2 text-xs sm:text-[13px] rounded-full shrink-0"
+                    class="uiverse-cta-btn h-9 px-4 text-xs sm:text-[13px] rounded-full shrink-0"
                 >
                     <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Dashboard')) : __('Login') }}</span>
                     <svg class="uiverse-arrow w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -462,9 +488,15 @@
 
                 <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.07]">
                     <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">{{ __('Tema Tampilan') }}</span>
-                    <div class="inline-flex p-0.5 rounded-full bg-slate-200/80 dark:bg-slate-900/80 border border-black/[0.05] dark:border-white/[0.08]">
-                        <button type="button" @click="isDark = false" :class="!isDark ? 'bg-white text-[#10141A] shadow-2xs' : 'text-slate-500'" class="px-2.5 py-1 rounded-full text-xs font-semibold transition-colors">{{ __('Terang') }}</button>
-                        <button type="button" @click="isDark = true" :class="isDark ? 'bg-white/[0.16] text-white' : 'text-slate-500'" class="px-2.5 py-1 rounded-full text-xs font-semibold transition-colors">{{ __('Gelap') }}</button>
+                    <div class="inline-flex p-[3px] rounded-full bg-white dark:bg-[#151B24] border border-black/[0.07] dark:border-white/[0.1] gap-0.5">
+                        <button type="button" @click="isDark = false" :class="!isDark ? 'bg-[#10141A] text-white shadow-2xs' : 'text-slate-500 dark:text-slate-400'" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                            <span>{{ __('Terang') }}</span>
+                        </button>
+                        <button type="button" @click="isDark = true" :class="isDark ? 'bg-white/[0.14] text-white' : 'text-slate-500 dark:text-slate-400'" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+                            <span>{{ __('Gelap') }}</span>
+                        </button>
                     </div>
                 </div>
             </div>
