@@ -11,6 +11,7 @@ use App\Filament\Pages\LaporanMaterialDiambil;
 use App\Filament\Pages\MonitoringMaterial;
 use App\Filament\Pages\NonStockAgingMonitoring;
 use App\Filament\Pages\ScanWarehouseTransmittal;
+use App\Filament\PlanningNonSp\Pages\ChemicalPrCenter;
 use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
 use App\Filament\PlanningNonSp\Resources\PlanningClarifications\PlanningClarificationResource;
 use App\Filament\PlanningNonSp\Resources\PlanningMaterials\PlanningMaterialResource;
@@ -58,6 +59,7 @@ class LeftRailMenuService
         if ($this->isPlanningNonSpPanel()) {
             return [
                 'planning_prs',
+                'chemical_pr_center',
                 'planning_materials',
                 'planning_mr_srs',
                 'planning_clarifications',
@@ -560,6 +562,7 @@ class LeftRailMenuService
             'pic_material_assignments' => __('PIC'),
             'users' => __('Pengguna'),
             'planning_prs' => __('Pusat PR'),
+            'chemical_pr_center' => __('Kimia'),
             'planning_materials' => __('Stok ROP'),
             'planning_mr_srs' => __('MR / SR'),
             'planning_clarifications' => __('Klarifikasi'),
@@ -647,6 +650,15 @@ class LeftRailMenuService
                 'group' => __('Ringkasan'),
                 'class' => PlanningPurchaseRequisitionResource::class,
                 'icon' => 'heroicon-o-clipboard-document-list',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'chemical_pr_center',
+                'label' => __('Pusat PR Bahan Kimia'),
+                'group' => __('Operasional'),
+                'class' => ChemicalPrCenter::class,
+                'icon' => 'heroicon-o-beaker',
                 'exact' => false,
                 'locked' => false,
             ],
