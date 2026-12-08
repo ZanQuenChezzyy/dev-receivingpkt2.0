@@ -10,6 +10,11 @@ class PlanningSpekPdfService
     public function spekPath(string $materialCode): string
     {
         $clean = preg_replace('/[^A-Za-z0-9\-_]/', '', trim($materialCode)) ?: '';
+        $bundledPath = database_path("data/planning-spek/{$clean}.pdf");
+
+        if ($clean !== '' && is_file($bundledPath)) {
+            return $bundledPath;
+        }
 
         return storage_path("app/private/planning-spek/{$clean}.pdf");
     }
