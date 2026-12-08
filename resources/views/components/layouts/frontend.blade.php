@@ -3,13 +3,13 @@
     $isDark = $cookieTheme === 'dark';
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth bg-[#F5F5F7] dark:bg-[#070E18] {{ $isDark ? 'dark' : '' }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth bg-[#E6EAEF] dark:bg-[#0D1117] {{ $isDark ? 'dark' : '' }}">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
     <meta name="format-detection" content="telephone=no">
-    <title>{{ $title ?? 'Welcome - Receiving Pupuk Kalimantan Timur' }}</title>
+    <title>{{ $title ?? 'Portal Layanan - Departemen PP&P PT Pupuk Kalimantan Timur' }}</title>
 
     <!-- Zero-FOUC Immediate Theme Hydration Script -->
     <script>
@@ -69,10 +69,10 @@
     <!-- 1. Jembatan CSS Filament -->
     @filamentStyles
 
-    <!-- System Font: Apple SF Pro / Inter Fallback -->
+    <!-- Typography synchronized with Dashboard: Plus Jakarta Sans + Apple System Stack -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         :root {
             --livewire-progress-bar-color: #F47920;
@@ -91,16 +91,19 @@
             border-left-color: #F47920 !important;
         }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "Inter", system-ui, sans-serif;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+            letter-spacing: -0.012em;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
         .nav-desktop { display: none !important; }
         .nav-mobile-btn { display: flex !important; }
         .nav-lang-switcher { display: none !important; }
+        .nav-theme-switch { display: none !important; }
         
         @media (min-width: 640px) {
             .nav-lang-switcher { display: grid !important; }
+            .nav-theme-switch { display: inline-flex !important; }
         }
 
         @media (min-width: 1024px) {
@@ -136,24 +139,21 @@
           if(val) document.documentElement.classList.add('dark'); 
           else document.documentElement.classList.remove('dark'); 
       })"
-      class="bg-[#F5F5F7] dark:bg-[#070E18] text-[#1D1D1F] dark:text-[#F5F5F7] antialiased overflow-x-hidden transition-colors duration-200 flex flex-col min-h-screen selection:bg-[#F47920] selection:text-white">
+      class="pkt-frontend-canvas bg-[#E6EAEF] dark:bg-[#0D1117] text-[#10141A] dark:text-[#F3F5F8] antialiased overflow-x-hidden transition-colors duration-200 flex flex-col min-h-screen selection:bg-[#F47920] selection:text-white">
 
     <!-- Top Page Load Progress Bar (untuk navigasi non-SPA seperti Login / Dashboard / Ganti Bahasa) -->
     <div id="pkt-page-load-bar" aria-hidden="true"></div>
 
     <x-frontend.navbar />
 
-    <!-- Ambient Subtle Apple-Style Canvas Background -->
+    <!-- Subtle PKT Corporate Watermark (matches Dashboard tactile canvas) -->
     <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none">
-        <div x-show="!isDark" {!! $isDark ? 'style="display: none;"' : '' !!} class="absolute inset-0 bg-[radial-gradient(#0A4F86_1px,transparent_1px)] [background-size:32px_32px] opacity-[0.035]"></div>
-        <div x-show="isDark" {!! !$isDark ? 'style="display: none;"' : '' !!} class="absolute inset-0 bg-[radial-gradient(#F47920_1px,transparent_1px)] [background-size:32px_32px] opacity-[0.03]"></div>
-
-        <!-- Refined PKT Corporate Watermark Top-Right -->
-        <div class="absolute -top-16 -right-16 w-[420px] md:w-[600px] h-[520px] md:h-[720px] pointer-events-none overflow-hidden">
+        <div class="absolute -top-16 -right-16 w-[380px] md:w-[520px] h-[460px] md:h-[620px] pointer-events-none overflow-hidden">
             <img src="{{ $isDark ? asset('images/pattern/pkt-pattern-white.png') : asset('images/pattern/pkt-pattern-dark.png') }}"
                 :src="isDark ? '{{ asset('images/pattern/pkt-pattern-white.png') }}' : '{{ asset('images/pattern/pkt-pattern-dark.png') }}'" 
-                alt="Pupuk Kalimantan Timur Pattern" 
-                class="w-full h-full object-contain opacity-[0.05] dark:opacity-[0.04] transition-opacity duration-300">
+                alt=""
+                aria-hidden="true"
+                class="w-full h-full object-contain opacity-[0.045] dark:opacity-[0.035] transition-opacity duration-300">
         </div>
     </div>
 

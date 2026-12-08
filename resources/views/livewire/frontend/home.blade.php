@@ -2258,119 +2258,115 @@
     @endauth
 
     <!-- 5. KATEGORI MATERIAL GUDANG (ZSP, ZRM, ZPM, ZSM, ZFP) -->
-    <section class="relative z-10 py-24 px-5 md:px-12 lg:px-24">
-
-
-        <div class="container mx-auto max-w-7xl relative z-10">
-            <div class="text-center max-w-3xl mx-auto mb-16">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F47920]/10 border border-[#F47920]/20 text-[#F47920] text-xs font-bold tracking-widest uppercase mb-4">
-                    {{ __('Standar SAP Material Type (MTART)') }}
+    <section id="tipe-material" class="relative z-10 py-6 sm:py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                        {{ __('Standar SAP Material Type (MTART)') }}
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#10141A] dark:text-white mt-1">
+                        {{ __('Klasifikasi Tipe Material Gudang PKT') }}
+                    </h2>
                 </div>
-                <h2 class="text-3xl sm:text-4xl md:text-5xl font-black text-slate-800 dark:text-white tracking-tight mb-5">
-                    {{ __('Klasifikasi Tipe Material di Gudang Pupuk Kalimantan Timur') }}
-                </h2>
-                <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 font-medium">
-                    {{ __('Sistem Receiving Pupuk Kalimantan Timur mengelola 5 kategori material utama terstandarisasi SAP untuk kelancaran operasional pabrik.') }}
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md sm:text-right leading-relaxed">
+                    {{ __('Lima kategori material terstandarisasi SAP yang dikelola lintas Perencanaan, Receiving, dan Pergudangan.') }}
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                 <!-- 1. ZSP: Sparepart -->
-                <div class="glass-panel p-6 rounded-3xl hover:-translate-y-1.5 transition-all duration-300 group flex flex-col justify-between border border-white/80 dark:border-white/10 relative overflow-hidden shadow-sm hover:shadow-lg">
-
-                    <div class="relative z-10">
-                        <div class="w-12 h-12 rounded-2xl bg-orange-500/10 dark:bg-orange-400/20 text-[#F47920] flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            </svg>
+                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-xl bg-[#F47920]/12 text-[#F47920] inline-flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F47920]/12 text-[#C95B0C] dark:text-orange-300">ZSP</span>
                         </div>
-                        <span class="text-[11px] font-extrabold text-[#F47920] uppercase tracking-widest">{{ __('Tipe ZSP') }}</span>
-                        <h3 class="text-lg font-black text-slate-800 dark:text-white mt-1 mb-2">{{ __('Sparepart') }}</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
-                            {{ __('Suku cadang mesin, instrumen, dan komponen pabrik untuk turn-around dan pemeliharaan rutin.') }}
+                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Sparepart') }}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {{ __('Suku cadang mesin, instrumen, dan komponen pabrik untuk pemeliharaan rutin maupun turn-around.') }}
                         </p>
                     </div>
-                    <div class="relative z-10 mt-4 pt-3 border-t border-slate-200/60 dark:border-white/5 text-[11px] font-semibold text-slate-400">
+                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
                         {{ __('Mesin & Instrumen') }}
                     </div>
                 </div>
 
                 <!-- 2. ZRM: Raw Material -->
-                <div class="glass-panel p-6 rounded-3xl hover:-translate-y-1.5 transition-all duration-300 group flex flex-col justify-between border border-white/80 dark:border-white/10 relative overflow-hidden shadow-sm hover:shadow-lg">
-
-                    <div class="relative z-10">
-                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 dark:bg-emerald-400/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                            </svg>
+                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">ZRM</span>
                         </div>
-                        <span class="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 uppercase tracking-widest">{{ __('Tipe ZRM') }}</span>
-                        <h3 class="text-lg font-black text-slate-800 dark:text-white mt-1 mb-2">{{ __('Raw Material') }}</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
+                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Raw Material') }}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                             {{ __('Bahan baku primer proses manufaktur kimia dan pupuk (Urea, Amoniak, dan NPK).') }}
                         </p>
                     </div>
-                    <div class="relative z-10 mt-4 pt-3 border-t border-slate-200/60 dark:border-white/5 text-[11px] font-semibold text-slate-400">
+                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
                         {{ __('Bahan Baku Utama') }}
                     </div>
                 </div>
 
                 <!-- 3. ZPM: Packaging Material -->
-                <div class="glass-panel p-6 rounded-3xl hover:-translate-y-1.5 transition-all duration-300 group flex flex-col justify-between border border-white/80 dark:border-white/10 relative overflow-hidden shadow-sm hover:shadow-lg">
-
-                    <div class="relative z-10">
-                        <div class="w-12 h-12 rounded-2xl bg-purple-500/10 dark:bg-purple-400/20 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
-                            </svg>
+                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-xl bg-violet-500/12 text-violet-700 dark:text-violet-300 inline-flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/12 text-violet-700 dark:text-violet-300">ZPM</span>
                         </div>
-                        <span class="text-[11px] font-extrabold text-purple-600 dark:text-purple-400 uppercase tracking-widest">{{ __('Tipe ZPM') }}</span>
-                        <h3 class="text-lg font-black text-slate-800 dark:text-white mt-1 mb-2">{{ __('Packaging Material') }}</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
+                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Packaging Material') }}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                             {{ __('Material kemasan kantong/karung pupuk 50kg, jumbo bag 1 ton, inner bag, dan benang jahit industri.') }}
                         </p>
                     </div>
-                    <div class="relative z-10 mt-4 pt-3 border-t border-slate-200/60 dark:border-white/5 text-[11px] font-semibold text-slate-400">
+                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
                         {{ __('Karung & Kemasan') }}
                     </div>
                 </div>
 
                 <!-- 4. ZSM: Support Material -->
-                <div class="glass-panel p-6 rounded-3xl hover:-translate-y-1.5 transition-all duration-300 group flex flex-col justify-between border border-white/80 dark:border-white/10 relative overflow-hidden shadow-sm hover:shadow-lg">
-
-                    <div class="relative z-10">
-                        <div class="w-12 h-12 rounded-2xl bg-blue-500/10 dark:bg-blue-400/20 text-[#0A4F86] dark:text-blue-300 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
-                            </svg>
+                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-xl bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD]">ZSM</span>
                         </div>
-                        <span class="text-[11px] font-extrabold text-[#0A4F86] dark:text-blue-400 uppercase tracking-widest">{{ __('Tipe ZSM') }}</span>
-                        <h3 class="text-lg font-black text-slate-800 dark:text-white mt-1 mb-2">{{ __('Support Material') }}</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
+                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Support Material') }}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                             {{ __('Material penolong operasional, bahan kimia pembantu (water treatment, catalyst), dan sarana utilitas.') }}
                         </p>
                     </div>
-                    <div class="relative z-10 mt-4 pt-3 border-t border-slate-200/60 dark:border-white/5 text-[11px] font-semibold text-slate-400">
+                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
                         {{ __('Utilitas & Pembantu') }}
                     </div>
                 </div>
 
                 <!-- 5. ZFP: Finish Product -->
-                <div class="glass-panel p-6 rounded-3xl hover:-translate-y-1.5 transition-all duration-300 group flex flex-col justify-between border border-white/80 dark:border-white/10 relative overflow-hidden shadow-sm hover:shadow-lg">
-
-                    <div class="relative z-10">
-                        <div class="w-12 h-12 rounded-2xl bg-amber-500/10 dark:bg-amber-400/20 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
-                            </svg>
+                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-3.5">
+                            <span class="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center">
+                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                            </span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300">ZFP</span>
                         </div>
-                        <span class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400 uppercase tracking-widest">{{ __('Tipe ZFP') }}</span>
-                        <h3 class="text-lg font-black text-slate-800 dark:text-white mt-1 mb-2">{{ __('Finish Product') }}</h3>
-                        <p class="text-slate-500 dark:text-slate-400 text-xs leading-relaxed">
-                            {{ __('Produk akhir/pupuk siap jual (Urea Prill, Urea Granul, NPK) yang disalurkan ke gudang pengantongan.') }}
+                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Finish Product') }}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {{ __('Produk akhir pupuk siap jual (Urea Prill, Urea Granul, NPK) yang disalurkan ke gudang pengantongan.') }}
                         </p>
                     </div>
-                    <div class="relative z-10 mt-4 pt-3 border-t border-slate-200/60 dark:border-white/5 text-[11px] font-semibold text-slate-400">
+                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
                         {{ __('Produk Jadi Pupuk') }}
                     </div>
                 </div>
@@ -2378,186 +2374,113 @@
         </div>
     </section>
 
-    <!-- 6. AI SPOTLIGHT & SIMULATION SHOWCASE -->
-    <section class="relative z-10 py-24 px-5 md:px-12 lg:px-24">
-        <div class="container mx-auto max-w-7xl">
-            <div class="glass-panel p-8 sm:p-14 rounded-3xl border border-white/80 dark:border-white/10 shadow-2xl relative overflow-hidden bg-gradient-to-br from-white/70 via-white/40 to-[#F47920]/10 dark:from-slate-900/60 dark:via-[#031525]/80 dark:to-[#0A4F86]/20">
+    <!-- 6. ASISTEN ALEX SPOTLIGHT (BENTO CARD) -->
+    <section class="relative z-10 py-6 sm:py-10 pb-14">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="pkt-bento-card relative overflow-hidden p-6 sm:p-8">
+                <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_100%,rgba(244,121,32,0.065),transparent_48%),radial-gradient(circle_at_100%_0%,rgba(0,84,166,0.065),transparent_48%)]"></div>
 
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-10">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
                     <!-- Left: Description & Action -->
-                    <div class="lg:col-span-7">
+                    <div class="lg:col-span-7 space-y-4">
                         @if ($aiSettingActive ?? false)
-                            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-black tracking-widest uppercase mb-6">
-                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                                {{ __('ALEX • Asisten AI Receiving (Online)') }}
-                            </div>
+                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                {{ __('ALEX • Asisten Receiving (Online)') }}
+                            </span>
                         @else
-                            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-black tracking-widest uppercase mb-6">
+                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold">
                                 <span class="w-2 h-2 rounded-full bg-amber-500"></span>
-                                {{ __('ALEX • Asisten AI Receiving (Offline)') }}
-                            </div>
+                                {{ __('ALEX • Asisten Receiving (Offline)') }}
+                            </span>
                         @endif
 
-                        <h2 class="text-3xl sm:text-4xl md:text-5xl font-black text-slate-800 dark:text-white tracking-tight mb-6">
-                            <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F47920] to-[#BE5A27]">{{ __('ALEX') }}</span> — {{ __('Asisten Layanan Receiving') }}
+                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#10141A] dark:text-white">
+                            <span class="text-[#F47920]">{{ __('ALEX') }}</span> — {{ __('Asisten Layanan Receiving') }}
                         </h2>
 
-                        <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed mb-8">
+                        <p class="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
                             @if ($aiSettingActive ?? false)
-                                {{ __('Cek status kedatangan material Anda dengan menanyakan nomor PO atau DO pada asisten ALEX di pojok kanan bawah layar.') }}
+                                {{ __('Periksa status kedatangan material dengan menanyakan nomor PO atau DO melalui jendela asisten ALEX di pojok kanan bawah layar.') }}
                             @else
                                 {{ __('Layanan asisten ALEX saat ini sedang dalam pemeliharaan. Anda tetap dapat mengecek kedatangan barang melalui menu Daftar Material atau mengajukan MIR secara manual.') }}
                             @endif
                         </p>
 
-                        <div class="flex flex-col sm:flex-row items-center gap-4">
+                        <div class="flex flex-wrap items-center gap-3 pt-1">
                             @if ($aiSettingActive ?? false)
-                                <button type="button" onclick="startAiTour()"
-                                    class="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 text-sm font-bold text-white bg-gradient-to-r from-[#F47920] to-[#BE5A27] rounded-2xl shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:-translate-y-1 transition-all duration-300 cursor-pointer">
+                                <button
+                                    type="button"
+                                    onclick="startAiTour()"
+                                    class="uiverse-cta-btn px-5 py-2.5 text-sm rounded-full cursor-pointer"
+                                >
                                     <span>{{ __('Mulai Panduan ALEX') }}</span>
-                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                    <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                                 </button>
                             @else
-                                <span class="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-4 text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-500/15 border border-amber-500/30 rounded-2xl select-none">
-                                    <span>{{ __('ALEX Sedang Maintenance') }}</span>
+                                <span class="inline-flex items-center px-5 py-2.5 text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-300 bg-amber-500/12 border border-amber-500/25 rounded-full select-none">
+                                    {{ __('ALEX Sedang Maintenance') }}
                                 </span>
                             @endif
-                            <a href="{{ route('frontend.list-material') }}" wire:navigate
-                                class="w-full sm:w-auto flex items-center justify-center px-8 py-4 text-sm font-bold text-slate-700 dark:text-slate-200 glass-btn rounded-2xl">
+
+                            <a
+                                href="{{ route('frontend.list-material') }}"
+                                wire:navigate
+                                class="inline-flex items-center px-5 py-2.5 text-sm font-semibold text-[#10141A] dark:text-white bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.11] border border-black/[0.06] dark:border-white/[0.09] rounded-full transition-colors"
+                            >
                                 {{ __('Cek Daftar Manual') }}
                             </a>
                         </div>
                     </div>
 
-                    <!-- Right: Simulated Chat Bubble -->
+                    <!-- Right: Clean Simulated Chat Preview -->
                     <div class="lg:col-span-5">
-                        <div class="glass-panel p-5 sm:p-6 rounded-3xl border border-white/80 dark:border-white/10 shadow-2xl space-y-4">
-                            <!-- Header Chat -->
-                            <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/10">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#F47920] to-[#BE5A27] text-white flex items-center justify-center font-black text-xs shadow-md">
+                        <div class="pkt-bento-tile p-4 sm:p-5 space-y-3.5">
+                            <div class="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-[#F47920] text-white flex items-center justify-center font-extrabold text-xs">
                                         AI
                                     </div>
-                                    <div>
-                                        <h4 class="text-sm font-bold text-slate-800 dark:text-white">{{ __('ALEX • Asisten Receiving') }}</h4>
+                                    <div class="leading-tight">
+                                        <h4 class="text-xs sm:text-sm font-bold text-[#10141A] dark:text-white">{{ __('ALEX • Asisten Receiving') }}</h4>
                                         @if ($aiSettingActive ?? false)
-                                            <p class="text-[10px] text-emerald-500 font-bold flex items-center gap-1">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> {{ __('Online • Siap Menjawab') }}
-                                            </p>
+                                            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">{{ __('Online • Siap Membantu') }}</p>
                                         @else
-                                            <p class="text-[10px] text-amber-500 font-bold flex items-center gap-1">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> {{ __('Offline • Sedang Maintenance') }}
-                                            </p>
+                                            <p class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">{{ __('Offline • Pemeliharaan') }}</p>
                                         @endif
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Bubble 1 (User) -->
-                            <div class="flex items-end justify-end gap-2">
-                                <div class="bg-[#F47920] text-white text-xs sm:text-sm font-medium py-2.5 px-4 rounded-2xl rounded-tr-none max-w-[85%] shadow-md">
-                                    {{ __('Halo ALEX, apakah nomor PO') }} <span class="font-bold underline">5300065922</span> {{ __('sudah tiba di gudang?') }}
+                            <div class="flex justify-end">
+                                <div class="bg-[#0054A6] text-white text-xs font-medium py-2.5 px-3.5 rounded-2xl rounded-tr-sm max-w-[88%]">
+                                    {{ __('Halo ALEX, apakah nomor PO') }} <span class="font-bold">5300065922</span> {{ __('sudah tiba di gudang?') }}
                                 </div>
                             </div>
 
-                            <!-- Bubble 2 (ALEX) -->
-                            <div class="flex items-start gap-2.5">
-                                <div class="w-6 h-6 rounded-full bg-[#0A4F86] text-white flex items-center justify-center text-[10px] font-bold shrink-0 mt-1">
+                            <div class="flex items-start gap-2">
+                                <div class="w-6 h-6 rounded-full bg-[#F47920]/15 text-[#F47920] flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
                                     A
                                 </div>
-                                <div class="bg-white/80 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs sm:text-sm py-3 px-4 rounded-2xl rounded-tl-none max-w-[90%] shadow-sm leading-relaxed">
-                                    <p class="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mb-1">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                                        {{ __('Material Sudah Terbit GRS') }}
-                                    </p>
-                                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                                <div class="bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-slate-700 dark:text-slate-200 text-xs py-2.5 px-3.5 rounded-2xl rounded-tl-sm leading-relaxed">
+                                    <p class="font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">{{ __('Material Sudah Terbit GRS') }}</p>
+                                    <p class="text-slate-600 dark:text-slate-300">
                                         {{ __('Item: PEWARNA UREA; RED 3% ORG (Qty: 50.000). Dokumen GRS telah terbit dan barang berada di Depan Gudang Chemical. Anda dapat langsung mengajukan MIR.') }}
                                     </p>
                                 </div>
                             </div>
 
-                            <!-- Interactive Action Links -->
-                            <div class="pt-2 flex flex-wrap gap-1.5">
-                                <a href="{{ route('frontend.mir.create') }}" wire:navigate class="px-2.5 py-1 rounded-lg bg-[#F47920]/10 hover:bg-[#F47920]/20 text-[#F47920] text-[11px] font-bold transition-colors">
+                            <div class="pt-1 flex flex-wrap gap-1.5">
+                                <a href="{{ route('frontend.mir.create') }}" wire:navigate class="px-3 py-1 rounded-full bg-[#F47920]/12 hover:bg-[#F47920]/20 text-[#C95B0C] dark:text-orange-300 text-[11px] font-bold transition-colors">
                                     {{ __('Ajukan MIR Online') }}
                                 </a>
-                                <a href="{{ route('frontend.list-material') }}" wire:navigate class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 text-[11px] font-bold transition-colors">
+                                <a href="{{ route('frontend.list-material') }}" wire:navigate class="px-3 py-1 rounded-full bg-white dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] text-slate-600 dark:text-slate-300 text-[11px] font-semibold hover:text-[#10141A] dark:hover:text-white transition-colors">
                                     {{ __('Lihat Lokasi Rak') }}
                                 </a>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- 7. FAST ACTION / CALL TO ACTION (CTA) HUB (3 UNIT PP&P) -->
-    <section class="relative z-10 py-16 px-5 md:px-12 lg:px-24">
-        <div class="container mx-auto max-w-7xl">
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-                <!-- Unit 1 CTA: Klarifikasi User (Perencanaan) -->
-                <div class="glass-panel p-7 sm:p-8 rounded-3xl border border-[#0054A6]/20 dark:border-sky-400/20 shadow-xl relative overflow-hidden group flex flex-col justify-between">
-                    <div class="absolute -top-10 -right-10 w-44 h-44 bg-[#0054A6]/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
-
-                    <div class="relative z-10">
-                        <span class="text-xs font-bold uppercase tracking-wider text-[#0054A6] dark:text-sky-300">{{ __('Unit Perencanaan') }}</span>
-                        <h3 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white mt-1 mb-2.5">
-                            {{ __('Klarifikasi User') }}
-                        </h3>
-                        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-6">
-                            {{ __('Tanggapi surat klarifikasi teknis atau biaya dari Pengadaan dan PP&P secara terdata sesuai unit kerja Anda.') }}
-                        </p>
-                    </div>
-                    <a href="{{ route('frontend.planning.clarifications') }}"
-                        class="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#0054A6] to-[#0B67C2] shadow-lg shadow-blue-900/20 hover:-translate-y-0.5 transition-all">
-                        <span>{{ __('Buka Layanan Klarifikasi') }}</span>
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                    </a>
-                </div>
-
-                <!-- Unit 2 CTA: Pengambilan Barang MIR (Receiving) -->
-                <div class="glass-panel p-7 sm:p-8 rounded-3xl border border-[#F47920]/25 dark:border-[#F47920]/20 shadow-xl relative overflow-hidden group flex flex-col justify-between">
-                    <div class="absolute -top-10 -right-10 w-44 h-44 bg-[#F47920]/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
-
-                    <div class="relative z-10">
-                        <span class="text-xs font-bold uppercase tracking-wider text-[#F47920]">{{ __('Unit Receiving') }}</span>
-                        <h3 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white mt-1 mb-2.5">
-                            {{ __('Pengambilan Material') }}
-                        </h3>
-                        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-6">
-                            {{ __('Isi formulir Material Issue Request (MIR) untuk proses serah terima barang di gudang.') }}
-                        </p>
-                    </div>
-                    <a href="{{ route('frontend.mir.create') }}" wire:navigate
-                        class="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-[#F47920] to-[#BE5A27] shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:-translate-y-0.5 transition-all">
-                        <span>{{ __('Formulir Pengambilan MIR') }}</span>
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                    </a>
-                </div>
-
-                <!-- Unit 3 CTA: Katalog PD & Non-Stock (Pergudangan) -->
-                <div class="glass-panel p-7 sm:p-8 rounded-3xl border border-emerald-500/20 dark:border-emerald-400/20 shadow-xl relative overflow-hidden group flex flex-col justify-between">
-                    <div class="absolute -top-10 -right-10 w-44 h-44 bg-emerald-500/15 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
-
-                    <div class="relative z-10">
-                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{{ __('Katalog Gudang') }}</span>
-                        <h3 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-white mt-1 mb-2.5">
-                            {{ __('Cari Barang PD & Non-Stock') }}
-                        </h3>
-                        <p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-6">
-                            {{ __('Periksa ketersediaan barang Pembelian Langsung (PD) dan Non-Stock yang sudah tiba di gudang Departemen PP&P PKT.') }}
-                        </p>
-                    </div>
-                    <a href="{{ route('frontend.list-material') }}" wire:navigate
-                        class="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-slate-800 dark:text-white glass-btn hover:-translate-y-0.5 transition-all">
-                        <span>{{ __('Buka Daftar Material') }}</span>
-                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                    </a>
-                </div>
-
             </div>
         </div>
     </section>

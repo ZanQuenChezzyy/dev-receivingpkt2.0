@@ -1,477 +1,507 @@
-<!-- 2. PUSAT LAYANAN, GERBANG 3 UNIT, ALUR BISNIS, STRUKTUR & PEDOMAN KERJA DEPT. PP&P -->
-<section id="unit-ppp" class="relative z-10 py-16 px-5 md:px-12 lg:px-24">
-    <div class="container mx-auto max-w-7xl space-y-14">
-        {{-- A. Header & Gerbang 3 Unit Kerja Departemen PP&P --}}
-        <div>
-            <div class="text-center max-w-3xl mx-auto mb-10">
-                <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0054A6]/10 dark:bg-[#0054A6]/25 border border-[#0054A6]/20 text-[#0054A6] dark:text-sky-300 text-xs font-bold tracking-wider uppercase mb-3">
-                    {{ __('Satu Pintu Layanan • Departemen PP&P') }}
+@php
+    $hubUser = auth()->user();
+    $hubPortalService = app(\App\Services\PortalAccessService::class);
+    $canAccessPlanning = $hubUser instanceof \App\Models\User && $hubPortalService->canAccessPanel($hubUser, \App\Services\PortalAccessService::PANEL_PLANNING_NON_SP);
+    $canAccessReceiving = $hubUser instanceof \App\Models\User && $hubPortalService->canAccessPanel($hubUser, \App\Services\PortalAccessService::PANEL_RECEIVING);
+
+    $planningPortalUrl = $canAccessPlanning ? url('/perencanaan-non-sp') : url('/portal/login');
+    $receivingPortalUrl = $canAccessReceiving ? url('/receiving') : url('/portal/login');
+@endphp
+
+<!-- 1. BENTO GRID 3 UNIT KERJA & FUNGSI PENDUKUNG DEPARTEMEN PP&P -->
+<section id="unit-ppp" class="relative z-10 py-6 sm:py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+
+        <!-- Calm Editorial Section Header -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                    <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                    {{ __('Departemen PP&P') }}
                 </span>
-                <h2 class="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-3">
-                    {{ __('Layanan Terpadu 3 Unit Departemen PP&P') }}
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#10141A] dark:text-white mt-1">
+                    {{ __('Tiga Unit Kerja & Fungsi Pendukung') }}
                 </h2>
-                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-300">
-                    {{ __('Akses layanan mandiri bagi unit kerja peminta dan rekanan vendor, serta pintu masuk portal kerja internal dengan satu akun terpusat.') }}
-                </p>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md sm:text-right leading-relaxed">
+                {{ __('Seluruh fungsi logistik material dan jasa terhubung dari perencanaan kebutuhan, penerimaan dan QC, hingga penyimpanan gudang.') }}
+            </p>
+        </div>
+
+        <!-- Row 1: 3 Balanced PKT Bento Cards (Perencanaan, Receiving, Pergudangan) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+            <!-- Card 1: Perencanaan PP&P -->
+            <article class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+                <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#0054A6]"></div>
+
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3 pt-1 min-h-[2.25rem]">
+                        {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERENCANAAN, 'sm') !!}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD]">
+                            2 AVP
+                        </span>
+                    </div>
+
+                    <p class="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {{ __('Menyusun perencanaan kebutuhan material dan jasa mulai dari analisis stok, verifikasi MR/SR, penyusunan spesifikasi dan HPS/OE, penerbitan PR, hingga klarifikasi teknis dengan user.') }}
+                    </p>
+
+                    <div class="space-y-2">
+                        <div class="pkt-bento-tile px-3.5 py-2.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">{{ __('Perencanaan Spareparts') }}</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ __('ROP, ABC Analysis, MR/MCR & PR Suku Cadang') }}</span>
+                        </div>
+                        <div class="pkt-bento-tile px-3.5 py-2.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">{{ __('Perencanaan Non-Spareparts & Jasa') }}</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ __('PR Komoditas & Jasa, HPS/OE, Desentralisasi PKT & Sentralisasi PI') }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+                    <a
+                        href="{{ $planningPortalUrl }}"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-[#0054A6] dark:text-[#93C5FD] hover:text-[#F47920] transition-colors"
+                    >
+                        <span>{{ __('Buka Portal Perencanaan') }}</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                    <a
+                        href="{{ route('frontend.planning.clarifications') }}"
+                        class="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-[#0054A6]/12 hover:text-[#0054A6] dark:hover:text-[#93C5FD] transition-colors"
+                    >
+                        {{ __('Klarifikasi User') }}
+                    </a>
+                </div>
+            </article>
+
+            <!-- Card 2: Receiving PP&P -->
+            <article class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+                <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#F47920]"></div>
+
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3 pt-1 min-h-[2.25rem]">
+                        {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_RECEIVING, 'sm') !!}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F47920]/12 text-[#C95B0C] dark:text-orange-300">
+                            1 AVP
+                        </span>
+                    </div>
+
+                    <p class="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {{ __('Melaksanakan penerimaan fisik barang dan dokumen sesuai PO, pengajuan QC ke ISTEK 2, Lab, dan PPE, penerbitan GRS atau RDTV, invoicing barang via Mitraku, serta Service Acceptance (SA) jasa.') }}
+                    </p>
+
+                    <div class="space-y-2">
+                        <div class="pkt-bento-tile px-3.5 py-2.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">{{ __('Penerimaan & Pengendalian Mutu') }}</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ __('MIGO SAP 103, QC ISTEK 2 / Lab / PPE, GRS 105 & RDTV') }}</span>
+                        </div>
+                        <div class="pkt-bento-tile px-3.5 py-2.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">{{ __('Invoicing Barang & Penerimaan Jasa') }}</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ __('Verifikasi 16 berkas penagihan Mitraku & Service Acceptance SAP') }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+                    <a
+                        href="{{ $receivingPortalUrl }}"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-[#F47920] dark:text-orange-300 hover:opacity-80 transition-opacity"
+                    >
+                        <span>{{ __('Buka Portal Receiving') }}</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                    <a
+                        href="{{ route('frontend.vendor.tracking') }}"
+                        wire:navigate
+                        class="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-[#F47920]/12 hover:text-[#F47920] transition-colors"
+                    >
+                        {{ __('Lacak PO Vendor') }}
+                    </a>
+                </div>
+            </article>
+
+            <!-- Card 3: Pergudangan PP&P -->
+            <article class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+                <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-emerald-600 dark:bg-emerald-500"></div>
+
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3 pt-1 min-h-[2.25rem]">
+                        {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERGUDANGAN, 'sm') !!}
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                            2 AVP
+                        </span>
+                    </div>
+
+                    <p class="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {{ __('Mengelola penyimpanan fisik dan administrasi SAP untuk gudang spareparts, bahan baku, dan bahan penolong, layanan reservasi dan Good Issued (MIR), peminjaman pihak ketiga, hingga refurbishment.') }}
+                    </p>
+
+                    <div class="space-y-2">
+                        <div class="pkt-bento-tile px-3.5 py-2.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">{{ __('Pergudangan Spareparts') }}</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ __('Penyimpanan, Pengeluaran Reservasi, Peminjaman Anper & PI') }}</span>
+                        </div>
+                        <div class="pkt-bento-tile px-3.5 py-2.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">{{ __('Bahan Baku & Bahan Penolong') }}</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ __('Storage Bahan Kimia/Kemasan, Good Issued (MIR) & Refurbishment') }}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+                    <a
+                        href="{{ route('frontend.mir.create') }}"
+                        wire:navigate
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:text-[#F47920] transition-colors"
+                    >
+                        <span>{{ __('Ajukan Pengambilan (MIR)') }}</span>
+                        <span aria-hidden="true">&rarr;</span>
+                    </a>
+                    <a
+                        href="{{ route('frontend.list-material') }}"
+                        wire:navigate
+                        class="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-emerald-500/12 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
+                    >
+                        {{ __('Katalog Material') }}
+                    </a>
+                </div>
+            </article>
+        </div>
+
+        <!-- Row 2: 2 Complementary Horizontal Bento Tiles (ISM & Vendor Management) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- ISM Card -->
+            <div class="lg:col-span-6 pkt-bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4">
+                <div class="w-11 h-11 rounded-2xl bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm sm:text-base font-extrabold text-[#10141A] dark:text-white">
+                            {{ __('Identifikasi & Standarisasi Material (ISM)') }}
+                        </h3>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">
+                            {{ __('Material Master SAP') }}
+                        </span>
+                    </div>
+                    <p class="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {{ __('Mengelola pembakuan kode material, spesifikasi teknis, dan katalogisasi master item SAP agar data transaksi di Perencanaan, Receiving, dan Pergudangan seragam tanpa duplikasi.') }}
+                    </p>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {{-- Unit 01: Perencanaan --}}
-                <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-[#0054A6]/25 dark:border-sky-400/20 flex flex-col justify-between gap-5 relative overflow-hidden group hover:shadow-xl transition-all duration-300">
-                    <div class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#0054A6]/12 blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
-                    <div class="relative z-10 space-y-3.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#0054A6]/10 text-[#0054A6] dark:text-sky-300 border border-[#0054A6]/20">
-                                {{ __('Unit 01 • Perencanaan') }}
-                            </span>
-                            <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
-                                {{ __('Non-SP Aktif') }}
-                            </span>
-                        </div>
-
-                        <div class="pt-0.5">
-                            {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERENCANAAN, 'sm') !!}
-                        </div>
-                        <h3 class="sr-only">{{ __('Perencanaan') }}</h3>
-
-                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {{ __('Perencanaan Non-Sparepart & Jasa (evaluasi stok 6 komoditas & ROP, Pusat PR & OE, monitoring MR/SR & PR-U PI, Klarifikasi User) serta Perencanaan Sparepart.') }}
-                        </p>
-
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">Perencanaan Sparepart</span>
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-[#0054A6]/10 dark:bg-sky-500/15 text-[#0054A6] dark:text-sky-300">Perencanaan Non-SP &amp; Jasa</span>
-                        </div>
-
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            SOP: P-TEKNIK-02 &middot; P-TEKNIK-03 &middot; EX P-SMA-23
-                        </div>
-                    </div>
-
-                    <div class="relative z-10 flex flex-col gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
-                        <a href="{{ route('frontend.planning.clarifications') }}"
-                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-[#0054A6] text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors">
-                            <span>{{ __('Klarifikasi User Departemen') }}</span>
-                            <span>&rarr;</span>
-                        </a>
-                        <a href="{{ url('/perencanaan-non-sp') }}"
-                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-[#0054A6] text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
-                            <span>{{ __('Portal Internal Non-SP & Jasa') }}</span>
-                            <span>&rarr;</span>
-                        </a>
-                    </div>
+            <!-- Vendor Management Card -->
+            <div class="lg:col-span-6 pkt-bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4">
+                <div class="w-11 h-11 rounded-2xl bg-[#F47920]/12 dark:bg-[#F47920]/20 text-[#F47920] dark:text-orange-300 inline-flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
                 </div>
-
-                {{-- Unit 02: Penerimaan (Receiving) --}}
-                <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-[#F47920]/35 dark:border-[#F47920]/25 flex flex-col justify-between gap-5 relative overflow-hidden group hover:shadow-xl transition-all duration-300">
-                    <div class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#F47920]/14 blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
-                    <div class="relative z-10 space-y-3.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#F47920]/10 text-[#F47920] border border-[#F47920]/25">
-                                {{ __('Unit 02 • Penerimaan') }}
-                            </span>
-                            <span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
-                                {{ __('Aktif Penuh') }}
-                            </span>
-                        </div>
-
-                        <div class="pt-0.5">
-                            {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_RECEIVING, 'sm') !!}
-                        </div>
-                        <h3 class="sr-only">{{ __('Penerimaan (Receiving)') }}</h3>
-
-                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {{ __('Penerimaan fisik barang sesuai PO, koordinasi QC (ISTEK 2 / Lab COA & PPE), penerbitan GRS/RDTV, pelacakan PO vendor mandiri, Invoicing Barang (Mitraku), serta Service Acceptance (SA) Jasa.') }}
-                        </p>
-
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-[#F47920]/10 text-[#F47920] dark:text-orange-300">Penerimaan Barang</span>
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">Invoicing Barang</span>
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">SA Jasa</span>
-                        </div>
-
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            SOP: P-TEKNIK-08 &middot; P-TEKNIK-09
-                        </div>
+                <div class="min-w-0 flex-1 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-sm sm:text-base font-extrabold text-[#10141A] dark:text-white">
+                            {{ __('Vendor Management') }}
+                        </h3>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">
+                            {{ __('E-Procurement / ProcureX') }}
+                        </span>
                     </div>
-
-                    <div class="relative z-10 flex flex-col gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
-                        <div class="grid grid-cols-2 gap-2">
-                            <a href="{{ route('frontend.vendor.tracking') }}" wire:navigate
-                                class="inline-flex items-center justify-center px-3 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-[#F47920] text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors text-center">
-                                {{ __('Lacak PO Vendor') }}
-                            </a>
-                            <a href="{{ route('frontend.mir.create') }}" wire:navigate
-                                class="inline-flex items-center justify-center px-3 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-[#F47920] text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors text-center">
-                                {{ __('Pengambilan Barang (MIR)') }}
-                            </a>
-                        </div>
-                        <a href="{{ url('/receiving') }}"
-                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:border-[#F47920] text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors">
-                            <span>{{ __('Portal Internal Receiving') }}</span>
-                            <span>&rarr;</span>
+                    <p class="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {{ __('Pendaftaran dan kualifikasi rekanan serta evaluasi kinerja vendor (VPR) dan survei kepuasan (CSI) terintegrasi.') }}
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2 pt-0.5 text-xs">
+                        <a href="mailto:vendormgm@pupukkaltim.com" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] font-semibold text-[#0054A6] dark:text-[#93C5FD] hover:bg-[#0054A6]/12 transition-colors">
+                            <span>vendormgm@pupukkaltim.com</span>
                         </a>
-                    </div>
-                </div>
-
-                {{-- Unit 03: Pergudangan --}}
-                <div class="glass-panel p-6 sm:p-7 rounded-3xl border border-emerald-500/25 dark:border-emerald-400/20 flex flex-col justify-between gap-5 relative overflow-hidden group hover:shadow-xl transition-all duration-300">
-                    <div class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-emerald-500/12 blur-2xl group-hover:scale-125 transition-transform duration-500"></div>
-                    <div class="relative z-10 space-y-3.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                                {{ __('Unit 03 • Pergudangan') }}
-                            </span>
-                            <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-200/70 dark:bg-white/10 px-2.5 py-0.5 rounded-full">
-                                {{ __('Katalog & Transmittal') }}
-                            </span>
-                        </div>
-
-                        <div class="pt-0.5">
-                            {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERGUDANGAN, 'sm') !!}
-                        </div>
-                        <h3 class="sr-only">{{ __('Pergudangan') }}</h3>
-
-                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                            {{ __('Penerimaan & penempatan material lolos QC/GRS ke gudang penyimpanan, pembaruan stok SAP, pelayanan reservasi & Good Issued (GI) ke user, serta peminjaman material antar Anper/PI.') }}
-                        </p>
-
-                        <div class="flex flex-wrap gap-1.5 pt-1">
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">Gudang Sparepart</span>
-                            <span class="px-2.5 py-1 rounded-lg text-[10.5px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300">Gudang Bahan Baku &amp; Penolong</span>
-                        </div>
-
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            SOP: PKT-TEKNIK-10 &middot; P-TEKNIK-23 &middot; P-DAN-07
-                        </div>
-                    </div>
-
-                    <div class="relative z-10 flex flex-col gap-2 pt-3 border-t border-slate-200/70 dark:border-white/10">
-                        <a href="{{ route('frontend.list-material') }}" wire:navigate
-                            class="inline-flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-900/5 dark:bg-white/5 hover:bg-emerald-600 text-slate-800 dark:text-white hover:text-white text-xs font-bold transition-colors">
-                            <span>{{ __('Daftar PD & Non-Stock') }}</span>
-                            <span>&rarr;</span>
-                        </a>
-                        <span class="px-4 py-2 rounded-xl border border-dashed border-slate-300 dark:border-white/15 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            {{ __('Portal Reservasi & Gudang — Tahap Pengembangan Berikutnya') }}
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-white/[0.06] font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+                            Call Center: 0811-5802-572
                         </span>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
+</section>
 
-        {{-- B. Rantai Proses Bisnis End-to-End Manajemen Logistik PKT (Slide 8) --}}
-        <div class="glass-panel rounded-3xl border border-black/[0.06] dark:border-white/10 p-6 sm:p-7">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+<!-- 2. TATA KELOLA, ALUR BISNIS, STRUKTUR ORGANISASI & PEDOMAN KERJA (PROGRESSIVE DISCLOSURE BENTO CARD) -->
+<section id="alur-kerja-ppp" class="relative z-10 py-6 sm:py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div
+            x-data="{ activePanel: 'alur', unitFlow: 'perencanaan' }"
+            class="pkt-bento-card p-6 sm:p-8 space-y-6"
+        >
+            <!-- Top Header + Apple Segmented Control -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-black/[0.06] dark:border-white/[0.08]">
                 <div>
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#0054A6] dark:text-sky-300">
-                        {{ __('Proses Bisnis Manajemen Logistik PKT') }}
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                        {{ __('Tata Kelola & Proses Bisnis') }}
                     </span>
-                    <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                        {{ __('Rantai Kerja Terintegrasi: Planning to Storage & Pembayaran') }}
-                    </h3>
-                </div>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#F47920]/10 text-[#F47920] border border-[#F47920]/20 shrink-0 self-start sm:self-center">
-                    {{ __('Lintas Unit PP&P • Pengadaan • Inspeksi • Keuangan') }}
-                </span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                <div class="rounded-2xl p-4 bg-[#0054A6]/[0.06] dark:bg-[#0054A6]/15 border border-[#0054A6]/20">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#0054A6] dark:text-sky-300">Tahap 01 &bull; Perencanaan</div>
-                    <div class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Purchase Requisition</div>
-                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        MR/SR User &rarr; Reorder Level Report, Review Spesifikasi, Kalkulasi OE/Qty/ETA &rarr; Terbit PR.
-                    </p>
+                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white mt-1">
+                        {{ __('Alur Kerja, Organisasi & Pedoman Dept. PP&P') }}
+                    </h2>
                 </div>
 
-                <div class="rounded-2xl p-4 bg-amber-500/[0.07] dark:bg-amber-500/10 border border-amber-500/20">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">Tahap 02 &bull; Pengadaan</div>
-                    <div class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Tender, PO &amp; Expediting</div>
-                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Proses Tender PKT / PI &rarr; Penerbitan Purchase Order (PO) &rarr; Eksekusi Jasa / Pengiriman Barang.
-                    </p>
-                </div>
-
-                <div class="rounded-2xl p-4 bg-[#F47920]/[0.07] dark:bg-[#F47920]/12 border border-[#F47920]/25">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#F47920] dark:text-orange-300">Tahap 03 &bull; Receiving</div>
-                    <div class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Penerimaan &amp; QC / GRS</div>
-                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Goods Receipt (103) &rarr; Uji QC ISTEK 2 / Lab &amp; PPE &rarr; Terbit GRS (105) atau RDTV.
-                    </p>
-                </div>
-
-                <div class="rounded-2xl p-4 bg-emerald-500/[0.07] dark:bg-emerald-500/12 border border-emerald-500/25">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Tahap 04 &bull; Pergudangan</div>
-                    <div class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Penyimpanan &amp; Pengeluaran</div>
-                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Input &amp; Update Stok SAP &rarr; Penempatan Gudang &rarr; Reservasi, Good Issued &amp; Penyerahan Material.
-                    </p>
-                </div>
-
-                <div class="rounded-2xl p-4 bg-slate-100/90 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/10">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tahap 05 &bull; Tagihan &amp; Evaluasi</div>
-                    <div class="mt-1 text-sm font-bold text-slate-900 dark:text-white">Invoice, SA &amp; VPR</div>
-                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        Invoicing Barang / Service Acceptance &rarr; Pembayaran Keuangan &rarr; Evaluasi Kinerja Rekanan (VPR).
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        {{-- C. Ringkasan Alur Proses Bisnis Interaktif 3 Unit & Fungsi Pendukung (Slides 9–16) --}}
-        <div id="proses-ppnp" x-data="{ unitTab: 'perencanaan' }" class="glass-panel rounded-3xl border border-black/[0.06] dark:border-white/10 p-6 sm:p-8 space-y-6">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#F47920]">
-                        {{ __('Proses Bisnis Dept. PP&P • Maret 2026') }}
-                    </span>
-                    <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                        {{ __('Rincian Alur Kerja per Unit & Fungsi Pendukung') }}
-                    </h3>
-                </div>
-
-                <div class="flex flex-wrap gap-1.5 p-1 rounded-2xl bg-slate-100/90 dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/10">
-                    <button type="button" @click="unitTab = 'perencanaan'"
-                        :class="unitTab === 'perencanaan' ? 'bg-[#0054A6] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                        01. Perencanaan
+                <!-- Apple Segmented Switch (Progressive Disclosure — 1 view at a time, zero clutter) -->
+                <div class="apple-segmented-track self-start lg:self-auto flex-wrap gap-1">
+                    <button
+                        type="button"
+                        @click="activePanel = 'alur'"
+                        :class="activePanel === 'alur' ? 'apple-segmented-item-active' : 'apple-segmented-item-inactive'"
+                        class="apple-segmented-item cursor-pointer"
+                    >
+                        {{ __('Alur Bisnis') }}
                     </button>
-                    <button type="button" @click="unitTab = 'receiving'"
-                        :class="unitTab === 'receiving' ? 'bg-[#F47920] text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                        02. Receiving
+                    <button
+                        type="button"
+                        @click="activePanel = 'organisasi'"
+                        :class="activePanel === 'organisasi' ? 'apple-segmented-item-active' : 'apple-segmented-item-inactive'"
+                        class="apple-segmented-item cursor-pointer"
+                    >
+                        {{ __('Struktur Organisasi') }}
                     </button>
-                    <button type="button" @click="unitTab = 'pergudangan'"
-                        :class="unitTab === 'pergudangan' ? 'bg-emerald-600 text-white shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                        03. Pergudangan
-                    </button>
-                    <button type="button" @click="unitTab = 'pendukung'"
-                        :class="unitTab === 'pendukung' ? 'bg-slate-800 dark:bg-white text-white dark:text-slate-900 shadow-xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
-                        class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                        ISM &amp; Vendor Management
+                    <button
+                        type="button"
+                        @click="activePanel = 'pedoman'"
+                        :class="activePanel === 'pedoman' ? 'apple-segmented-item-active' : 'apple-segmented-item-inactive'"
+                        class="apple-segmented-item cursor-pointer"
+                    >
+                        {{ __('Pedoman Kerja') }}
                     </button>
                 </div>
             </div>
 
-            {{-- Tab 1: Perencanaan (Slides 9-12) --}}
-            <div x-show="unitTab === 'perencanaan'" x-transition.opacity class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/10">
-                        <span class="text-[10px] font-extrabold text-[#0054A6] dark:text-sky-300 uppercase">Langkah 1</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Penerimaan Kebutuhan</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Masukan dari MR/SR User, Material Code Request (MCR), Surat, atau Material Management Meeting.</p>
-                    </div>
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/10">
-                        <span class="text-[10px] font-extrabold text-[#0054A6] dark:text-sky-300 uppercase">Langkah 2</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Evaluasi Stok &amp; HPS/OE</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Evaluasi kelengkapan dokumen, spesifikasi, level stok (BOH/BOO/ROP), ketersediaan anggaran, dan penyusunan HPS/OE.</p>
-                    </div>
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/10">
-                        <span class="text-[10px] font-extrabold text-[#0054A6] dark:text-sky-300 uppercase">Langkah 3</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Evaluasi Scope of Supply</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Penentuan jalur <strong>Desentralisasi PKT</strong> atau <strong>Sentralisasi Pupuk Indonesia (PI)</strong> untuk barang Stock, Non-Stock, dan Jasa.</p>
-                    </div>
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/10">
-                        <span class="text-[10px] font-extrabold text-[#0054A6] dark:text-sky-300 uppercase">Langkah 4</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Penerbitan &amp; Rilis PR</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Review 4 titik (Spek, OE, Teks PR, TKDN &gt; Rp1M), persetujuan AVP/VP, rilis SAP, dan distribusi ke Pengadaan.</p>
-                    </div>
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/10">
-                        <span class="text-[10px] font-extrabold text-[#0054A6] dark:text-sky-300 uppercase">Langkah 5</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Klarifikasi Teknis/Komersil</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Koordinasi klarifikasi antara Pengadaan, User Departemen, dan Reviewer hingga revisi PR/HPS bila diperlukan.</p>
-                    </div>
+            <!-- PANEL 1: ALUR BISNIS TERPADU & DETAIL PER UNIT -->
+            <div x-show="activePanel === 'alur'" class="space-y-6">
+                <!-- End-to-End 5-Stage Chain -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    @foreach ([
+                        ['Perencanaan', 'MR/SR, ROP, spesifikasi teknis, HPS/OE, dan penerbitan PR', 'bg-[#0054A6]'],
+                        ['Pengadaan', 'Tender, negosiasi, penerbitan PO/kontrak, dan expediting', 'bg-slate-600 dark:bg-slate-400'],
+                        ['Penerimaan', 'Cek fisik & dokumen PO, QC ISTEK 2/Lab/PPE, GRS & RDTV', 'bg-[#F47920]'],
+                        ['Pergudangan', 'Penyimpanan SAP, reservasi material, Good Issued (MIR)', 'bg-emerald-600'],
+                        ['Invoicing & Evaluasi', 'Mitraku barang, SA jasa, pembayaran, serta evaluasi VPR/CSI', 'bg-[#0054A6]'],
+                    ] as $idx => [$stageTitle, $stageDesc, $dotColor])
+                        <div class="pkt-bento-tile p-4 flex flex-col justify-between gap-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-2 text-xs font-extrabold text-[#10141A] dark:text-white">
+                                    <span class="w-2 h-2 rounded-full {{ $dotColor }} shrink-0"></span>
+                                    <span>{{ __($stageTitle) }}</span>
+                                </span>
+                                <span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 tabular-nums">{{ $idx + 1 }}/5</span>
+                            </div>
+                            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                {{ __($stageDesc) }}
+                            </p>
+                        </div>
+                    @endforeach
                 </div>
-                <div class="rounded-2xl px-4 py-3 bg-[#0054A6]/[0.07] dark:bg-[#0054A6]/20 border border-[#0054A6]/20 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-200">
-                    <span><strong>Sentralisasi Pupuk Indonesia (PI):</strong> Mencakup proses Procure-to-Pay Barang Stock, Non-Stock, dan Jasa dengan konfirmasi komitmen pengadaan Anper maks. 1 hari kerja.</span>
-                    <a href="{{ url('/perencanaan-non-sp') }}" class="font-bold text-[#0054A6] dark:text-sky-300 hover:underline shrink-0">Buka Portal Perencanaan Non-SP &rarr;</a>
-                </div>
-            </div>
 
-            {{-- Tab 2: Receiving (Slide 13) --}}
-            <div x-show="unitTab === 'receiving'" x-cloak style="display: none;" class="space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-[#F47920]/25">
-                        <span class="text-[10px] font-extrabold text-[#F47920] uppercase">Pilar 1 &bull; Barang &amp; Mutu</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Penerimaan Fisik, QC, GRS &amp; RDTV</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Pemeriksaan kesesuaian PO &amp; lampiran vendor, uji QC Sparepart (ISTEK 2) atau Uji Lab COA &amp; PPE (Chemical/Bahan Baku), penerbitan GRS ke Gudang atau RDTV penolakan.</p>
+                <!-- Sub-Selector: Rincian Alur per Unit Kerja -->
+                <div class="pt-5 border-t border-black/[0.06] dark:border-white/[0.08] space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <span class="text-xs font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                            {{ __('Rincian Alur Per Unit') }}
+                        </span>
+
+                        <div class="inline-flex items-center gap-1 p-1 rounded-full bg-slate-100 dark:bg-white/[0.05] border border-black/[0.05] dark:border-white/[0.07] self-start sm:self-auto">
+                            <button
+                                type="button"
+                                @click="unitFlow = 'perencanaan'"
+                                :class="unitFlow === 'perencanaan' ? 'bg-white dark:bg-[#1E2735] border border-black/[0.06] dark:border-white/[0.12] text-[#0054A6] dark:text-[#93C5FD] shadow-2xs' : 'border border-transparent text-slate-500 dark:text-slate-400'"
+                                class="px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                            >{{ __('Perencanaan') }}</button>
+                            <button
+                                type="button"
+                                @click="unitFlow = 'receiving'"
+                                :class="unitFlow === 'receiving' ? 'bg-white dark:bg-[#1E2735] border border-black/[0.06] dark:border-white/[0.12] text-[#F47920] dark:text-orange-300 shadow-2xs' : 'border border-transparent text-slate-500 dark:text-slate-400'"
+                                class="px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                            >{{ __('Receiving') }}</button>
+                            <button
+                                type="button"
+                                @click="unitFlow = 'pergudangan'"
+                                :class="unitFlow === 'pergudangan' ? 'bg-white dark:bg-[#1E2735] border border-black/[0.06] dark:border-white/[0.12] text-emerald-700 dark:text-emerald-300 shadow-2xs' : 'border border-transparent text-slate-500 dark:text-slate-400'"
+                                class="px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer"
+                            >{{ __('Pergudangan') }}</button>
+                        </div>
                     </div>
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-[#0054A6]/25">
-                        <span class="text-[10px] font-extrabold text-[#0054A6] dark:text-sky-300 uppercase">Pilar 2 &bull; Tagihan Material</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Invoicing Barang (16 Berkas &amp; Mitraku)</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Penyampaian GRS ke penyedia, verifikasi 16 kelengkapan berkas penagihan sebelum tanggal 20, input &amp; approval Mitraku hingga pembayaran di Keuangan PKT.</p>
+
+                    <!-- Unit Flow: Perencanaan -->
+                    <div x-show="unitFlow === 'perencanaan'" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        @foreach ([
+                            ['Identifikasi Kebutuhan', 'Analisis ROP & stok gudang atau penerimaan MR/SR dari unit kerja peminta.'],
+                            ['Verifikasi & Spesifikasi', 'Pengecekan spesifikasi teknis, kode material ISM, dan kelengkapan dokumen user.'],
+                            ['HPS/OE & Penerbitan PR', 'Penyusunan estimasi harga (OE) serta rilis Purchase Requisition ke Pengadaan PKT atau PI.'],
+                            ['Klarifikasi Teknis & Biaya', 'Koordinasi surat klarifikasi antara Pengadaan, Perencanaan PP&P, dan User Departemen.'],
+                        ] as [$t, $d])
+                            <div class="pkt-bento-tile p-4 space-y-1">
+                                <h4 class="text-xs font-bold text-[#10141A] dark:text-white">{{ __($t) }}</h4>
+                                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __($d) }}</p>
+                            </div>
+                        @endforeach
                     </div>
-                    <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-teal-500/25">
-                        <span class="text-[10px] font-extrabold text-teal-700 dark:text-teal-300 uppercase">Pilar 3 &bull; Pekerjaan Jasa</span>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-1">Penerimaan &amp; Service Acceptance (SA)</h4>
-                        <p class="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">Verifikasi berkas jasa (BAPP, SIK, BATE, Order Kerja, Invoice) dan input SAP hingga terbit Service Acceptance (SA).</p>
-                    </div>
-                </div>
-                <div class="rounded-2xl px-4 py-3 bg-[#F47920]/[0.08] border border-[#F47920]/25 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-200">
-                    <span>Seluruh flowchart interaktif 7-swimlane, alur klarifikasi RDTV, dan checklist 16 berkas penagihan Receiving tersedia lengkap di bawah.</span>
-                    <div class="flex items-center gap-3 shrink-0">
-                        <a href="{{ route('frontend.vendor.tracking') }}" wire:navigate class="font-bold text-[#F47920] hover:underline">Lacak PO Vendor &rarr;</a>
+
+                    <!-- Unit Flow: Receiving -->
+                    <div x-show="unitFlow === 'receiving'" x-cloak class="space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            @foreach ([
+                                ['Penerimaan Fisik & DO', 'Verifikasi barang datang sesuai PO dan pencatatan MIGO SAP 103 di pos Receiving.'],
+                                ['Quality Control (QC)', 'Pengajuan inspeksi sparepart ke ISTEK 2 serta uji Lab/COA & evaluasi PPE untuk bahan kimia.'],
+                                ['GRS / RDTV & Transmittal', 'Penerbitan GRS (SAP 105) untuk barang lolos QC, atau RDTV bila ditolak, lalu serah terima ke Gudang.'],
+                                ['Invoicing & Service Acceptance', 'Verifikasi 16 berkas penagihan barang (Mitraku) serta penerbitan SA pekerjaan jasa di SAP.'],
+                            ] as [$t, $d])
+                                <div class="pkt-bento-tile p-4 space-y-1">
+                                    <h4 class="text-xs font-bold text-[#10141A] dark:text-white">{{ __($t) }}</h4>
+                                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __($d) }}</p>
+                                </div>
+                            @endforeach
+                        </div>
                         @auth
-                            <a href="#alur-proses" class="font-bold text-[#0054A6] dark:text-sky-300 hover:underline">Lihat Flowchart Lengkap &darr;</a>
+                            <div class="flex justify-end">
+                                <a href="#alur-proses" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#F47920] hover:underline">
+                                    <span>{{ __('Lihat Diagram Swimlane Detail Receiving (7 Unit & 16 Berkas)') }}</span>
+                                    <span aria-hidden="true">&darr;</span>
+                                </a>
+                            </div>
                         @endauth
                     </div>
-                </div>
-            </div>
 
-            {{-- Tab 3: Pergudangan (Slide 14) --}}
-            <div x-show="unitTab === 'pergudangan'" x-cloak style="display: none;" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-[#F47920]/25">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/12 text-[#F47920]">Alur 1 &bull; Penerimaan Barang</span>
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-2">Serah Terima Receiving &rarr; Gudang</h4>
-                    <ol class="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside leading-relaxed">
-                        <li>Material masuk dari Receiving beserta pemeriksaan kelengkapan dokumen.</li>
-                        <li>Input sistem SAP &amp; pembaruan stok sistem secara akurat.</li>
-                        <li>Penempatan fisik material di rak/lokasi gudang penyimpanan.</li>
-                    </ol>
-                </div>
-
-                <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-emerald-500/25">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">Alur 2 &bull; Gudang ke User</span>
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-2">Reservasi &amp; Pengeluaran Material</h4>
-                    <ol class="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside leading-relaxed">
-                        <li>User mengajukan permintaan material dan membuat nomor Reservasi.</li>
-                        <li>Gudang menerima permintaan reservasi &amp; memproses Good Issued di SAP.</li>
-                        <li>Pengambilan dan penyerahan fisik material kepada unit kerja peminta.</li>
-                    </ol>
-                </div>
-
-                <div class="rounded-2xl p-4 bg-white/80 dark:bg-white/[0.03] border border-[#0054A6]/25">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0054A6]/12 text-[#0054A6] dark:text-sky-300">Alur 3 &bull; Gudang ke Anper / PI</span>
-                    <h4 class="text-sm font-bold text-slate-900 dark:text-white mt-2">Peminjaman Material Antar Anak Perusahaan</h4>
-                    <ol class="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300 list-decimal list-inside leading-relaxed">
-                        <li>Anper / PI mengajukan permohonan peminjaman material (P-TEKNIK-12 / P-TEKNIK-04).</li>
-                        <li>Gudang memeriksa ketersediaan stok aktual pada sistem.</li>
-                        <li>Jika tersedia dilakukan pengambilan &amp; penyerahan; jika tidak tersedia diterbitkan surat balasan.</li>
-                    </ol>
-                </div>
-            </div>
-
-            {{-- Tab 4: ISM & Vendor Management (Slides 15-16) --}}
-            <div x-show="unitTab === 'pendukung'" x-cloak style="display: none;" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                <div class="rounded-2xl p-5 bg-white/80 dark:bg-white/[0.03] border border-[#0054A6]/25 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#0054A6] dark:text-sky-300">Fungsi Pendukung 01</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0054A6]/10 text-[#0054A6] dark:text-sky-300">ISM</span>
-                    </div>
-                    <h4 class="text-base font-extrabold text-slate-900 dark:text-white">Identifikasi &amp; Standarisasi Material</h4>
-                    <ul class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        <li>&bull; <strong>Permintaan Item Baru (MCR):</strong> Kataloging material hingga penerbitan Material Code bersama Pupuk Indonesia.</li>
-                        <li>&bull; <strong>Identifikasi Material (PIM) &amp; Duplikasi:</strong> Verifikasi master data, konsolidasi fisik &amp; kode material, serta penghapusan kode tidak terpakai.</li>
-                        <li>&bull; <strong>Evaluasi Spesifikasi Draft PR:</strong> Revisi spesifikasi master data dan klarifikasi teknis hasil tender barang stock.</li>
-                        <li>&bull; <strong>Evaluasi Strategi Material:</strong> Pembahasan Stock Holding Policy dan penentuan MRP Type.</li>
-                    </ul>
-                </div>
-
-                <div class="rounded-2xl p-5 bg-white/80 dark:bg-white/[0.03] border border-[#F47920]/25 space-y-3">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#F47920]">Fungsi Pendukung 02</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/10 text-[#F47920]">PKT-TEKNIK-16</span>
-                    </div>
-                    <h4 class="text-base font-extrabold text-slate-900 dark:text-white">Vendor Management</h4>
-                    <ul class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        <li>&bull; Verifikasi pendaftaran rekanan baru, pembaruan data, &amp; migrasi E-Procurement ke ProcureX.</li>
-                        <li>&bull; Pengelolaan data rekanan, fasilitasi presentasi/pengenalan produk ke user, dan <em>Due Diligence</em> Bahan Baku, Batubara, Jasa &amp; Sparepart.</li>
-                        <li>&bull; Evaluasi Penilaian Rekanan (VPR) via SAP/ProcureX, Coaching rekanan, Survei CSI, Vendor Gathering, dan Compliance.</li>
-                    </ul>
-                    <div class="pt-2 border-t border-black/[0.05] dark:border-white/10 flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                        <span>Email: <a href="mailto:vendormgm@pupukkaltim.com" class="text-[#0054A6] dark:text-sky-300 hover:underline">vendormgm@pupukkaltim.com</a></span>
-                        <span>&bull;</span>
-                        <span>Call Center: <strong>0811-5802-572</strong></span>
+                    <!-- Unit Flow: Pergudangan -->
+                    <div x-show="unitFlow === 'pergudangan'" x-cloak class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                        @foreach ([
+                            ['Penerimaan & Penyimpanan', 'Penempatan material lolos GRS ke gudang spareparts, bahan baku, atau laydown sesuai lokasi rak.'],
+                            ['Reservasi & Validasi Stok', 'Verifikasi reservasi SAP atau permohonan MIR dari unit peminta terhadap ketersediaan BOH.'],
+                            ['Good Issued & Distribusi', 'Serah terima fisik barang kepada unit kerja lengkap dengan bukti pengeluaran tercatat.'],
+                            ['Peminjaman & Refurbishment', 'Pengelolaan peminjaman material Anak Perusahaan/PI serta proses perbaikan material (refurbishment).'],
+                        ] as [$t, $d])
+                            <div class="pkt-bento-tile p-4 space-y-1">
+                                <h4 class="text-xs font-bold text-[#10141A] dark:text-white">{{ __($t) }}</h4>
+                                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ __($d) }}</p>
+                            </div>
+                        @endforeach
                     </div>
                 </div>
             </div>
-        </div>
 
-        {{-- D. Struktur Organisasi (SKD No. 55/DIR/X.24) & Pedoman Kerja Dept. PP&P (Slides 4 & 6) --}}
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {{-- Struktur Organisasi (7 cols) --}}
-            <div class="lg:col-span-7 glass-panel rounded-3xl border border-black/[0.06] dark:border-white/10 p-6 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- PANEL 2: STRUKTUR ORGANISASI (SKD No. 55/DIR/X.24) -->
+            <div x-show="activePanel === 'organisasi'" x-cloak class="space-y-5">
+                <!-- VP Top Card -->
+                <div class="pkt-bento-tile p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#0054A6] dark:text-sky-300">SKD No. 55/DIR/X.24</span>
-                        <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Struktur Organisasi Departemen PP&amp;P</h3>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0054A6] dark:text-[#93C5FD]">
+                            {{ __('Kompartemen Manajemen Logistik') }}
+                        </span>
+                        <h3 class="text-base sm:text-lg font-extrabold text-[#10141A] dark:text-white mt-0.5">
+                            VP Perencanaan, Penerimaan &amp; Pergudangan — Ryco Maruly P.
+                        </h3>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full text-[10.5px] font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
-                        Kompartemen Manajemen Logistik
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] self-start sm:self-center">
+                        SKD No. 55/DIR/X.24
                     </span>
                 </div>
 
-                <div class="rounded-2xl p-3.5 bg-gradient-to-r from-[#0054A6] to-[#0B67C2] text-white flex flex-wrap items-center justify-between gap-2 shadow-sm">
-                    <div>
-                        <div class="text-[10px] uppercase tracking-wider text-sky-200 font-bold">Pimpinan Departemen</div>
-                        <div class="text-sm font-extrabold">VP Perencanaan, Penerimaan &amp; Pergudangan</div>
+                <!-- 5 AVP Grouped Cleanly Under 3 Units -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[#0054A6] dark:text-[#93C5FD] px-1">
+                            <span class="w-2 h-2 rounded-full bg-[#0054A6]"></span>
+                            <span>{{ __('Perencanaan') }}</span>
+                        </div>
+                        <div class="pkt-bento-tile p-3.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Perencanaan Spareparts</span>
+                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Andi Aulia Nurmita</span>
+                        </div>
+                        <div class="pkt-bento-tile p-3.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Perencanaan Non Spareparts &amp; Jasa</span>
+                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Qurotul Uyun</span>
+                        </div>
                     </div>
-                    <span class="px-3 py-1 rounded-full bg-white/15 text-xs font-bold">5 Bagian AVP + 4 Fungsi Pendukung</span>
+
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[#F47920] px-1">
+                            <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
+                            <span>{{ __('Penerimaan (Receiving)') }}</span>
+                        </div>
+                        <div class="pkt-bento-tile p-3.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Receiving</span>
+                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">M. Nury, R.A.W</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-300 px-1">
+                            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                            <span>{{ __('Pergudangan') }}</span>
+                        </div>
+                        <div class="pkt-bento-tile p-3.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Pergudangan Spareparts</span>
+                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Aulia Rakhman</span>
+                        </div>
+                        <div class="pkt-bento-tile p-3.5">
+                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Pergudangan Bahan Baku &amp; Bahan Penolong</span>
+                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Adityo Dwi Marhendro</span>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    <div class="rounded-2xl p-3 bg-white/80 dark:bg-white/[0.03] border border-[#0054A6]/20">
-                        <div class="text-[10px] font-bold uppercase text-[#0054A6] dark:text-sky-300">Perencanaan</div>
-                        <div class="text-xs font-bold text-slate-900 dark:text-white mt-0.5">AVP Perencanaan Spareparts</div>
-                    </div>
-                    <div class="rounded-2xl p-3 bg-white/80 dark:bg-white/[0.03] border border-[#0054A6]/20">
-                        <div class="text-[10px] font-bold uppercase text-[#0054A6] dark:text-sky-300">Perencanaan</div>
-                        <div class="text-xs font-bold text-slate-900 dark:text-white mt-0.5">AVP Perencanaan Non Spareparts &amp; Jasa</div>
-                    </div>
-                    <div class="rounded-2xl p-3 bg-white/80 dark:bg-white/[0.03] border border-[#F47920]/25">
-                        <div class="text-[10px] font-bold uppercase text-[#F47920]">Penerimaan</div>
-                        <div class="text-xs font-bold text-slate-900 dark:text-white mt-0.5">AVP Receiving</div>
-                    </div>
-                    <div class="rounded-2xl p-3 bg-white/80 dark:bg-white/[0.03] border border-emerald-500/25">
-                        <div class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Pergudangan</div>
-                        <div class="text-xs font-bold text-slate-900 dark:text-white mt-0.5">AVP Pergudangan Spareparts</div>
-                    </div>
-                    <div class="rounded-2xl p-3 bg-white/80 dark:bg-white/[0.03] border border-emerald-500/25">
-                        <div class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Pergudangan</div>
-                        <div class="text-xs font-bold text-slate-900 dark:text-white mt-0.5">AVP Pergudangan Bahan Baku &amp; Penolong</div>
-                    </div>
-                    <div class="rounded-2xl p-3 bg-slate-50 dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/10">
-                        <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Pendukung VP</div>
-                        <div class="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-0.5">Sekretaris, Administrasi, ISM &amp; Vendor Management</div>
-                    </div>
+                <!-- Fungsi Pendukung Departemen -->
+                <div class="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">{{ __('Fungsi Pendukung:') }}</span>
+                    @foreach (['Sekretaris', 'Staff Administrasi', 'Staff Identifikasi & Standarisasi Material (ISM)', 'Staff Vendor Management'] as $supportRole)
+                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200">
+                            {{ $supportRole }}
+                        </span>
+                    @endforeach
                 </div>
             </div>
 
-            {{-- Pedoman Kerja (5 cols) --}}
-            <div class="lg:col-span-5 glass-panel rounded-3xl border border-black/[0.06] dark:border-white/10 p-6 space-y-4">
-                <div>
-                    <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#F47920]">SK DIR 67/DIR/XII.24</span>
-                    <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Pedoman Kerja Dept. PP&amp;P</h3>
+            <!-- PANEL 3: PEDOMAN KERJA / SOP RESMI (SK DIR 67/DIR/XII.24) -->
+            <div x-show="activePanel === 'pedoman'" x-cloak class="space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                        {{ __('Acuan prosedur kerja resmi Departemen Perencanaan, Penerimaan & Pergudangan.') }}
+                    </p>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#F47920]/12 text-[#C95B0C] dark:text-orange-300">
+                        SK DIR 67/DIR/XII.24
+                    </span>
                 </div>
 
-                <div class="space-y-2.5 text-xs">
-                    <div class="rounded-xl p-3 bg-white/80 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/10">
-                        <div class="font-bold text-[#0054A6] dark:text-sky-300 mb-1">Perencanaan &amp; Inventori</div>
-                        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
-                            <span class="font-mono font-semibold">P-TEKNIK-02</span> (Pengadaan Barang) &middot;
-                            <span class="font-mono font-semibold">P-TEKNIK-03</span> (Pengadaan Jasa) &middot;
-                            <span class="font-mono font-semibold">EX P-SMA-23</span> (ABC Analysis &amp; Inventory) &middot;
-                            <span class="font-mono font-semibold">DRAFT</span> (MR &amp; MCR)
-                        </p>
-                    </div>
-                    <div class="rounded-xl p-3 bg-white/80 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/10">
-                        <div class="font-bold text-[#F47920] mb-1">Penerimaan (Receiving)</div>
-                        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
-                            <span class="font-mono font-semibold">P-TEKNIK-08</span> (Penerimaan Non Raw Material) &middot;
-                            <span class="font-mono font-semibold">P-TEKNIK-09</span> (Penerimaan Raw Material)
-                        </p>
-                    </div>
-                    <div class="rounded-xl p-3 bg-white/80 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/10">
-                        <div class="font-bold text-emerald-700 dark:text-emerald-300 mb-1">Pergudangan &amp; Rekanan</div>
-                        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
-                            <span class="font-mono font-semibold">PKT-TEKNIK-10</span> &amp; <span class="font-mono font-semibold">P-TEKNIK-23</span> (Pengeluaran Barang) &middot;
-                            <span class="font-mono font-semibold">P-TEKNIK-04 / 12</span> (Peminjaman Pihak Ketiga) &middot;
-                            <span class="font-mono font-semibold">P-DAN-07</span> (Refurbishment) &middot;
-                            <span class="font-mono font-semibold">PKT-TEKNIK-16</span> (Evaluasi Rekanan)
-                        </p>
-                    </div>
+                <div class="overflow-x-auto rounded-2xl border border-black/[0.06] dark:border-white/[0.08]">
+                    <table class="w-full text-left border-collapse text-xs sm:text-[13px]">
+                        <thead>
+                            <tr class="bg-slate-50 dark:bg-white/[0.04] border-b border-black/[0.06] dark:border-white/[0.08] text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <th class="px-4 py-3">{{ __('Unit / Fungsi') }}</th>
+                                <th class="px-4 py-3">{{ __('Nomor Pedoman') }}</th>
+                                <th class="px-4 py-3">{{ __('Ruang Lingkup') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-black/[0.05] dark:divide-white/[0.06] text-slate-700 dark:text-slate-200">
+                            <tr>
+                                <td class="px-4 py-3 font-bold text-[#0054A6] dark:text-[#93C5FD] whitespace-nowrap">{{ __('Perencanaan') }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">P-TEKNIK-02, P-TEKNIK-03, EX P-SMA-23, DRAFT</td>
+                                <td class="px-4 py-3">{{ __('Pengadaan Barang & Jasa, ABC Analysis & Inventory, serta MR & MCR.') }}</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-3 font-bold text-[#F47920] dark:text-orange-300 whitespace-nowrap">{{ __('Receiving') }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">P-TEKNIK-08, P-TEKNIK-09</td>
+                                <td class="px-4 py-3">{{ __('Penerimaan Non Raw Material (Sparepart & Jasa) dan Penerimaan Raw Material.') }}</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-3 font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">{{ __('Pergudangan') }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">PKT-TEKNIK-10, P-TEKNIK-23, P-TEKNIK-04/12, P-DAN-07</td>
+                                <td class="px-4 py-3">{{ __('Pengeluaran Barang, Peminjaman Pihak Ketiga / Anper & PI, serta Refurbishment.') }}</td>
+                            </tr>
+                            <tr>
+                                <td class="px-4 py-3 font-bold text-[#10141A] dark:text-white whitespace-nowrap">{{ __('Vendor Management') }}</td>
+                                <td class="px-4 py-3 font-mono text-xs whitespace-nowrap">PKT-TEKNIK-16</td>
+                                <td class="px-4 py-3">{{ __('Pendaftaran, Kualifikasi, dan Evaluasi Kinerja Rekanan (VPR & CSI).') }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
