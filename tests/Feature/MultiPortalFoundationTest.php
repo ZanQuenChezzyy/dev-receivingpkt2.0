@@ -213,7 +213,7 @@ test('Non-Developer Non-SP staff can browse cross-unit Daftar Pengguna in read-o
         ->assertForbidden();
 });
 
-test('Home page preserves all existing Receiving features while presenting the 3 PP&P unit services', function (): void {
+test('Home page preserves all existing Receiving features while presenting the 3 PP&P unit services, business chain, org structure, and SOP index', function (): void {
     $response = $this->get('/');
 
     $response->assertOk()
@@ -221,9 +221,14 @@ test('Home page preserves all existing Receiving features while presenting the 3
         ->assertSee('Perencanaan')
         ->assertSee('Penerimaan')
         ->assertSee('Pergudangan')
+        ->assertSee('SKD No. 55/DIR/X.24')
+        ->assertSee('SK DIR 67/DIR/XII.24')
+        ->assertSee('Identifikasi & Standarisasi Material')
+        ->assertSee('vendormgm@pupukkaltim.com')
         ->assertSee('Daftar PD & Non-Stock')
         ->assertSee('Lacak PO Vendor')
-        ->assertSee('Pengambilan Barang (MIR)');
+        ->assertSee('Pengambilan Barang (MIR)')
+        ->assertSee('Klarifikasi User Departemen');
 });
 
 test('Single unified login lives at /portal/login with neutral PP&P branding and all legacy/guest entry points redirect to it', function (): void {

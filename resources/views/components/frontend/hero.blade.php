@@ -3,6 +3,9 @@
     $totalItemsCount = 0;
     $grsCount = 0;
     $pendingQcCount = 0;
+    $planningActivePrCount = 0;
+    $planningMaterialCount = 0;
+    $warehouseTransmittalCount = 0;
 
     try {
         $setting = \App\Models\Setting::where('key', 'ai_system_active')->first();
@@ -12,15 +15,35 @@
     }
 
     try {
-        $totalItemsCount = \App\Models\DeliveryOrderReceiptDetail::count();
-        $grsCount = \App\Models\DeliveryOrderReceipt::where('status', 'GRS')->count();
-        $pendingQcCount = \App\Models\DeliveryOrderReceipt::whereNotIn('status', ['GRS', 'RDTV'])
-            ->whereNotNull('post_103')
-            ->count();
+        if (\Illuminate\Support\Facades\Schema::hasTable('delivery_order_receipt_details')) {
+            $totalItemsCount = \App\Models\DeliveryOrderReceiptDetail::count();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('delivery_order_receipts')) {
+            $grsCount = \App\Models\DeliveryOrderReceipt::where('status', 'GRS')->count();
+            $pendingQcCount = \App\Models\DeliveryOrderReceipt::whereNotIn('status', ['GRS', 'RDTV'])
+                ->whereNotNull('post_103')
+                ->count();
+        }
     } catch (\Throwable $e) {
         $totalItemsCount = 0;
         $grsCount = 0;
         $pendingQcCount = 0;
+    }
+
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('planning_purchase_requisitions')) {
+            $planningActivePrCount = \App\Models\PlanningPurchaseRequisition::where('current_stage', '<', 8)->count();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('planning_materials')) {
+            $planningMaterialCount = \App\Models\PlanningMaterial::count();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('warehouse_transmittals')) {
+            $warehouseTransmittalCount = \App\Models\WarehouseTransmittal::count();
+        }
+    } catch (\Throwable $e) {
+        $planningActivePrCount = 0;
+        $planningMaterialCount = 0;
+        $warehouseTransmittalCount = 0;
     }
 @endphp
 
@@ -43,42 +66,40 @@
             <!-- Left Column: Text & CTA -->
             <div class="w-full lg:w-5/12 flex flex-col items-start text-left mt-6 lg:mt-0">
                 <!-- Apple-Style Pill Status Badge -->
-                <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] backdrop-blur-xl text-xs font-semibold text-slate-800 dark:text-slate-200 mb-6 sm:mb-8 shadow-xs">
+                <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-black/[0.04] dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] backdrop-blur-xl text-xs font-semibold text-slate-800 dark:text-slate-200 mb-6 sm:mb-7 shadow-xs">
                     <span class="relative flex w-2 h-2">
                         <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#F47920] opacity-75"></span>
                         <span class="relative inline-flex rounded-full w-2 h-2 bg-[#F47920]"></span>
                     </span>
-                    <span class="tracking-tight">{{ __('Departemen PP&P • PT Pupuk Kalimantan Timur') }}</span>
+                    <span class="tracking-tight">{{ __('Kompartemen Manajemen Logistik • PT Pupuk Kalimantan Timur') }}</span>
                 </div>
 
-                <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold leading-[1.08] text-slate-900 dark:text-white mb-6 tracking-[-0.035em]">
+                <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold leading-[1.08] text-slate-900 dark:text-white mb-5 tracking-[-0.035em]">
                     {{ __('Pusat Layanan') }} <br class="hidden sm:block">
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F47920] to-[#ff9b52] relative inline-block">
-                        {{ __('Unit Receiving') }}
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#0054A6] via-[#0A66C2] to-[#F47920] dark:from-[#60A5FA] dark:via-[#F47920] dark:to-[#ff9b52] relative inline-block">
+                        {{ __('Departemen PP&P') }}
                     </span>
                 </h1>
 
                 <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 mb-6 max-w-lg leading-relaxed font-normal">
-                    {!! __('hero.description') !!}
+                    {{ __('Layanan terpadu tiga unit kerja — Perencanaan, Penerimaan (Receiving), dan Pergudangan — beserta Identifikasi & Standarisasi Material (ISM) dan Vendor Management.') }}
                 </p>
 
-                @auth
-                    <!-- 3 Pilar Proses Kerja Receiving Pills (Apple Segmented Style) -->
-                    <div class="flex flex-wrap items-center gap-2 mb-8">
-                        <a href="#alur-proses" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all duration-200 active:scale-95">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            <span>1. {{ __('Penerimaan Barang') }}</span>
-                        </a>
-                        <a href="#alur-proses" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-500/10 text-[#0A4F86] dark:text-sky-300 border border-blue-500/20 hover:bg-blue-500/20 transition-all duration-200 active:scale-95">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#0A4F86] dark:bg-sky-400"></span>
-                            <span>2. {{ __('Invoicing Barang') }}</span>
-                        </a>
-                        <a href="#alur-proses" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 hover:bg-teal-500/20 transition-all duration-200 active:scale-95">
-                            <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-                            <span>3. {{ __('SA Jasa') }}</span>
-                        </a>
-                    </div>
-                @endauth
+                <!-- 3 Unit Kerja Departemen PP&P Quick Pills -->
+                <div class="flex flex-wrap items-center gap-2 mb-7">
+                    <a href="#unit-ppp" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0054A6]/10 text-[#0054A6] dark:text-sky-300 border border-[#0054A6]/20 hover:bg-[#0054A6]/20 transition-all duration-200 active:scale-95">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#0054A6] dark:bg-sky-400"></span>
+                        <span>01. {{ __('Perencanaan') }}</span>
+                    </a>
+                    <a href="#unit-ppp" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#F47920]/10 text-[#F47920] dark:text-orange-300 border border-[#F47920]/25 hover:bg-[#F47920]/20 transition-all duration-200 active:scale-95">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                        <span>02. {{ __('Unit Receiving') }}</span>
+                    </a>
+                    <a href="#unit-ppp" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all duration-200 active:scale-95">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <span>03. {{ __('Pergudangan') }}</span>
+                    </a>
+                </div>
 
                 <!-- Uiverse-Enhanced Primary & Secondary Actions -->
                 @php
@@ -213,23 +234,67 @@
                                 </div>
                             </div>
 
-                            <!-- Main Chart Area -->
-                            <div class="flex-1 glass-panel p-5 sm:p-6 flex flex-col min-h-36 sm:min-h-0 relative overflow-hidden pointer-events-none select-none">
-                                <div class="absolute bottom-0 left-0 w-full h-1/2 bg-linear-to-t from-[#0A4F86]/20 to-transparent"></div>
-                                
-                                <div class="flex justify-between items-center mb-6 relative z-10">
-                                    <div class="w-24 sm:w-32 h-3 sm:h-4 bg-white/10 rounded-full"></div>
-                                    <div class="w-12 sm:w-16 h-5 sm:h-6 bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-md"></div>
+                            <!-- 3-Unit Operational Pulse Strip (Perencanaan, Receiving, Pergudangan) -->
+                            <div class="flex-1 glass-panel p-4 sm:p-5 flex flex-col justify-between gap-3.5 relative overflow-hidden select-none">
+                                <div class="absolute bottom-0 left-0 w-full h-1/2 bg-linear-to-t from-[#0A4F86]/15 to-transparent pointer-events-none"></div>
+
+                                <div class="flex items-center justify-between gap-2 relative z-10">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                                        {{ __('Rantai Operasional 3 Unit PP&P') }}
+                                    </span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#0054A6]/10 dark:bg-sky-400/15 text-[#0054A6] dark:text-sky-300 border border-[#0054A6]/20">
+                                        {{ __('Terintegrasi SAP') }}
+                                    </span>
                                 </div>
-                                
-                                <!-- Mock Bars -->
-                                <div class="flex items-end gap-2 sm:gap-4 lg:gap-5 h-24 sm:h-36 lg:h-44 mt-auto relative z-10">
-                                    <div class="w-full bg-white/10 rounded-t-md h-[40%]"></div>
-                                    <div class="w-full bg-white/20 rounded-t-md h-[70%]"></div>
-                                    <div class="w-full bg-[#0A4F86]/80 rounded-t-md h-[50%] border-t border-[#0A4F86]/50"></div>
-                                    <div class="w-full bg-linear-to-t from-[#BE5A27] to-[#F47920] rounded-t-md h-[90%] shadow-[0_0_15px_rgba(244,121,32,0.6)] relative"></div>
-                                    <div class="w-full bg-[#0A4F86]/60 rounded-t-md h-[60%]"></div>
-                                    <div class="w-full bg-white/10 rounded-t-md h-[30%]"></div>
+
+                                <div class="grid grid-cols-3 gap-2.5 relative z-10">
+                                    <div class="rounded-xl p-3 bg-white/80 dark:bg-white/[0.04] border border-[#0054A6]/20">
+                                        <div class="flex items-center gap-1.5 mb-1">
+                                            <span class="w-2 h-2 rounded-full bg-[#0054A6] dark:bg-sky-400"></span>
+                                            <span class="text-[10px] font-bold uppercase text-[#0054A6] dark:text-sky-300 truncate">{{ __('Perencanaan') }}</span>
+                                        </div>
+                                        <div class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white tabular-nums">
+                                            {{ number_format($planningActivePrCount) }}
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                            {{ __('PR Aktif') }} &middot; {{ number_format($planningMaterialCount) }} {{ __('Komoditas') }}
+                                        </div>
+                                    </div>
+
+                                    <div class="rounded-xl p-3 bg-white/80 dark:bg-white/[0.04] border border-[#F47920]/25">
+                                        <div class="flex items-center gap-1.5 mb-1">
+                                            <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
+                                            <span class="text-[10px] font-bold uppercase text-[#F47920] truncate">{{ __('Receiving') }}</span>
+                                        </div>
+                                        <div class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white tabular-nums">
+                                            {{ number_format($grsCount) }}
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                            {{ __('GRS Terbit & QC Aktif') }}
+                                        </div>
+                                    </div>
+
+                                    <div class="rounded-xl p-3 bg-white/80 dark:bg-white/[0.04] border border-emerald-500/25">
+                                        <div class="flex items-center gap-1.5 mb-1">
+                                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                            <span class="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300 truncate">{{ __('Pergudangan') }}</span>
+                                        </div>
+                                        <div class="text-base sm:text-lg font-extrabold text-slate-800 dark:text-white tabular-nums">
+                                            {{ number_format($warehouseTransmittalCount) }}
+                                        </div>
+                                        <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                            {{ __('Transmittal ke Gudang') }}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- End-to-End Flow Mini Bar -->
+                                <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-200/70 dark:border-white/10 text-[10px] font-semibold text-slate-500 dark:text-slate-400 relative z-10">
+                                    <span class="truncate text-[#0054A6] dark:text-sky-300">MR/SR &rarr; OE &rarr; PR</span>
+                                    <span>&bull;</span>
+                                    <span class="truncate text-[#F47920]">PO &rarr; QC &rarr; GRS/SA</span>
+                                    <span>&bull;</span>
+                                    <span class="truncate text-emerald-600 dark:text-emerald-400">Storage &rarr; GI/MIR</span>
                                 </div>
                             </div>
                         </div>
@@ -243,15 +308,15 @@
                             </svg>
                         </div>
                         <div class="pr-1 sm:pr-2">
-                            <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 tracking-wide">{{ __('Support SAP') }}</p>
-                            <p class="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Update Data Bertahap') }}</p>
+                            <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 tracking-wide">{{ __('SAP & ProcureX') }}</p>
+                            <p class="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">{{ __('Sinkronisasi Data Logistik') }}</p>
                         </div>
                     </div>
 
                     <!-- Floating Glass Widget 2 (Informational Badge) -->
                     <div class="absolute -top-5 right-2 sm:top-8 sm:-right-8 glass-panel px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-2xl flex items-center gap-2.5 z-20 pointer-events-none select-none opacity-95">
                         <div class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-500/80"></div>
-                        <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 tracking-wide">{{ __('Data Receiving Terpusat') }}</p>
+                        <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 tracking-wide">{{ __('Data 3 Unit PP&P Terpusat') }}</p>
                     </div>
 
                 </div>

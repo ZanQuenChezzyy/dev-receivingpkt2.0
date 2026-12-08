@@ -11,51 +11,58 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 pb-12 border-b border-black/[0.06] dark:border-white/[0.06]">
             <!-- Brand Info (Col 5) -->
             <div class="lg:col-span-5 space-y-4">
-                <a href="/" wire:navigate class="inline-block transition-opacity hover:opacity-85">
-                    <img :src="isDark ? '{{ asset('images/logo/receiving_white.png') }}' : '{{ asset('images/logo/receiving_dark.png') }}'" 
-                        alt="Receiving Pupuk Kalimantan Timur Logo"
-                        class="h-8 md:h-9 w-auto object-contain">
+                <a href="/" wire:navigate class="inline-flex items-center gap-3 transition-opacity hover:opacity-85">
+                    {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PORTAL, 'md') !!}
                 </a>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm leading-relaxed font-normal">
-                    {{ __('Sistem Informasi Proses Kerja Bagian Receiving, Departemen Perencanaan, Penerimaan & Pergudangan (Dept. PP&P) PT Pupuk Kalimantan Timur: Penerimaan Barang, Invoicing Barang, serta Penerimaan & Invoicing Jasa.') }}
+                    {{ __('Sistem Informasi Terpadu Departemen Perencanaan, Penerimaan & Pergudangan (Dept. PP&P) — Kompartemen Manajemen Logistik PT Pupuk Kalimantan Timur.') }}
                 </p>
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>{{ __('Semua Layanan Sistem Beroperasi Normal') }}</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span>{{ __('Semua Layanan Sistem Beroperasi Normal') }}</span>
+                    </div>
                 </div>
             </div>
 
             <!-- Quick Links (Col 4) -->
             <div class="lg:col-span-4 space-y-3">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">{{ __('Navigasi Cepat') }}</h4>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">{{ __('Navigasi 3 Unit & Layanan') }}</h4>
                 <div class="grid grid-cols-2 gap-2 text-xs font-medium">
-                    @auth
-                        <a href="/#alur-proses" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Alur Material') }}</a>
-                    @endauth
-                    <a href="{{ route('frontend.list-material') }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Material PD') }}</a>
-                    @auth
-                        <a href="/#fitur-layanan" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Ekosistem Layanan') }}</a>
-                    @endauth
-                    <a href="{{ route('frontend.list-material', ['activeTab' => 'NONSTOCK']) }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Material Non-Stock') }}</a>
+                    <a href="/#unit-ppp" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Gerbang 3 Unit PP&P') }}</a>
+                    <a href="{{ route('frontend.planning.clarifications') }}" class="text-slate-500 dark:text-slate-400 hover:text-[#0054A6] dark:hover:text-white transition-colors">{{ __('Klarifikasi User') }}</a>
+                    <a href="{{ route('frontend.vendor.tracking') }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Lacak PO Vendor') }}</a>
                     <a href="{{ route('frontend.mir.create') }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Pengambilan (MIR)') }}</a>
+                    <a href="{{ route('frontend.list-material') }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Material PD') }}</a>
+                    <a href="{{ route('frontend.list-material', ['activeTab' => 'NONSTOCK']) }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Material Non-Stock') }}</a>
+                    @auth
+                        <a href="/#alur-proses" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('SOP Receiving') }}</a>
+                    @endauth
                     <a href="{{ auth()->check() ? app(\App\Services\PortalAccessService::class)->resolvePostLoginUrl(auth()->user()) : url('/portal/login') }}" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ auth()->check() ? __('Dashboard Portal') : __('Login Portal PP&P') }}</a>
                 </div>
             </div>
 
-            <!-- Unit Kerja Info (Col 3) -->
+            <!-- Unit Kerja & Kontak Resmi (Col 3) -->
             <div class="lg:col-span-3 space-y-3">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">{{ __('Bagian Receiving • Dept. PP&P') }}</h4>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">{{ __('Departemen PP&P • PKT') }}</h4>
                 <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
-                    {{ __('Department Perencanaan, Penerimaan & Pergudangan') }}<br>
+                    {{ __('Kompartemen Manajemen Logistik') }}<br>
                     PT Pupuk Kalimantan Timur<br>
-                    Kota Bontang, Kalimantan Timur, Indonesia
+                    Kota Bontang, Kalimantan Timur
                 </p>
-                @auth
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5 pt-1">
-                        <div>{{ __('Konfirmasi SA Jasa:') }} <a href="https://wa.me/6285752451225" target="_blank" rel="noopener" class="font-bold text-slate-700 dark:text-slate-200 hover:text-[#F47920]">+62 857-5245-1225</a></div>
-                        <div>Email: <a href="mailto:receiving.jasa@pupukkaltim.com" class="font-bold text-slate-700 dark:text-slate-200 hover:text-[#F47920]">receiving.jasa@pupukkaltim.com</a></div>
+                <div class="text-[11px] text-slate-500 dark:text-slate-400 space-y-1 pt-1">
+                    <div>
+                        <span class="font-semibold text-slate-600 dark:text-slate-300">{{ __('Vendor Management:') }}</span>
+                        <a href="mailto:vendormgm@pupukkaltim.com" class="font-bold text-slate-700 dark:text-slate-200 hover:text-[#0054A6] dark:hover:text-sky-300">vendormgm@pupukkaltim.com</a>
+                        <span class="block text-[10.5px]">Call Center: <strong class="text-slate-700 dark:text-slate-200">0811-5802-572</strong></span>
                     </div>
-                @endauth
+                    @auth
+                        <div class="pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
+                            <div>{{ __('Konfirmasi SA Jasa:') }} <a href="https://wa.me/6285752451225" target="_blank" rel="noopener" class="font-bold text-slate-700 dark:text-slate-200 hover:text-[#F47920]">+62 857-5245-1225</a></div>
+                            <div>Email: <a href="mailto:receiving.jasa@pupukkaltim.com" class="font-bold text-slate-700 dark:text-slate-200 hover:text-[#F47920]">receiving.jasa@pupukkaltim.com</a></div>
+                        </div>
+                    @endauth
+                </div>
                 @php
                     $footerAiActive = false;
                     try {
@@ -84,10 +91,10 @@
         <!-- Bottom Copyright -->
         <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 dark:text-slate-500">
             <p>
-                &copy; {{ date('Y') }} Receiving Pupuk Kalimantan Timur v2.0 • PT Pupuk Kalimantan Timur. Developed by Andereyan Muhammat.
+                &copy; {{ date('Y') }} Departemen Perencanaan, Penerimaan &amp; Pergudangan (PP&amp;P) • PT Pupuk Kalimantan Timur.
             </p>
             <div class="flex items-center gap-6 font-medium">
-                <span>{{ __('Versi 2.0.4 (Enterprise)') }}</span>
+                <span>{{ __('Portal Terpadu Dept. PP&P v2.0') }}</span>
             </div>
         </div>
     </div>

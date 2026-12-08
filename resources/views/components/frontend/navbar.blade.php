@@ -3,9 +3,11 @@
 
         <div class="flex justify-between items-center w-full max-w-7xl mx-auto gap-3">
             @php
-                $navUnit = request()->routeIs('frontend.planning.*')
-                    ? \App\Support\UnitBrandCatalog::UNIT_PERENCANAAN
-                    : \App\Support\UnitBrandCatalog::UNIT_RECEIVING;
+                $navUnit = match (true) {
+                    request()->routeIs('home') => \App\Support\UnitBrandCatalog::UNIT_PORTAL,
+                    request()->routeIs('frontend.planning.*') => \App\Support\UnitBrandCatalog::UNIT_PERENCANAAN,
+                    default => \App\Support\UnitBrandCatalog::UNIT_RECEIVING,
+                };
                 $navHasLogo = \App\Support\UnitBrandCatalog::hasLogoImage($navUnit);
                 $navLightLogo = \App\Support\UnitBrandCatalog::logoAssetPath($navUnit, dark: false);
                 $navDarkLogo = \App\Support\UnitBrandCatalog::logoAssetPath($navUnit, dark: true) ?? $navLightLogo;
@@ -100,6 +102,13 @@
                      style="opacity: 0; width: 0px; transform: translateX(0px) scale(0.92);">
                 </div>
 
+                <!-- Link 0: 3 Unit PP&P -->
+                <a href="/#unit-ppp"
+                   data-nav-item="true"
+                   class="relative z-10 px-3.5 py-1.5 rounded-full text-[13px] font-semibold text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors duration-150 select-none active:scale-[0.97]">
+                    {{ __('3 Unit PP&P') }}
+                </a>
+
                 <!-- Dropdown 1: Daftar Material -->
                 <div x-data="{ open: false }" 
                      @mouseenter="open = true" 
@@ -164,6 +173,14 @@
                     </svg>
                     <span>{{ __('Lacak PO Vendor') }}</span>
                     <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-[#F47920]/12 text-[#F47920] border border-[#F47920]/25">{{ __('Rekanan') }}</span>
+                </a>
+
+                <!-- Link 3b: Klarifikasi User (Unit Perencanaan) -->
+                <a href="{{ route('frontend.planning.clarifications') }}"
+                   data-nav-item="true"
+                   {{ request()->routeIs('frontend.planning.*') ? 'data-nav-active=true' : '' }}
+                   class="relative z-10 px-3.5 py-1.5 rounded-full text-[13px] font-semibold transition-colors duration-150 select-none active:scale-[0.97] {{ request()->routeIs('frontend.planning.*') ? 'text-[#0054A6] dark:text-sky-300 font-bold' : 'text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white' }}">
+                    {{ __('Klarifikasi User') }}
                 </a>
 
                 <!-- Link 4: Pengambilan Barang -->
@@ -261,7 +278,7 @@
                 @else
                     <a href="{{ $navDefaultUrl }}"
                         class="uiverse-cta-btn px-3.5 py-1.5 sm:px-5 sm:py-2 text-xs sm:text-sm rounded-full shrink-0">
-                        <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Dashboard')) : __('Login PP&P') }}</span>
+                        <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Dashboard')) : __('Login') }}</span>
                         <svg class="uiverse-arrow w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                         </svg>
@@ -397,6 +414,19 @@
                     </div>
                 </div>
 
+                <a @click="mobileMenuOpen = false" href="/#unit-ppp" class="flex items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04]">
+                    <svg class="w-4 h-4 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    <span>{{ __('3 Unit PP&P') }}</span>
+                </a>
+
+                <a href="{{ route('frontend.planning.clarifications') }}" class="flex items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] hover:bg-black/[0.06] dark:hover:bg-white/[0.08] transition-colors">
+                    <span class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                        <span>{{ __('Klarifikasi User') }}</span>
+                    </span>
+                    <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-[#0054A6]/12 text-[#0054A6] dark:text-sky-300">{{ __('Perencanaan') }}</span>
+                </a>
+
                 <div x-data="{ accOpen: false }" class="rounded-2xl bg-black/[0.03] dark:bg-white/[0.04] overflow-hidden">
                     <button @click="accOpen = !accOpen" class="w-full flex justify-between items-center px-4 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
                         <span class="flex items-center gap-2">
@@ -451,7 +481,7 @@
                 @else
                     <a href="{{ $navDefaultUrl }}"
                         class="apple-btn-primary w-full py-3.5 text-sm font-semibold rounded-2xl flex items-center justify-center gap-2">
-                        <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Buka Dashboard')) : __('Login PP&P') }}</span>
+                        <span>{{ auth()->check() ? ($navIsDeptUser ? __('Klarifikasi Bagian') : __('Buka Dashboard')) : __('Login') }}</span>
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"></path>
                         </svg>
