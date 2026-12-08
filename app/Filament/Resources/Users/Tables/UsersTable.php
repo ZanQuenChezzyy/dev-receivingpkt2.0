@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\Users\Tables;
 
-use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
+use App\Services\PortalAccessService;
 use App\Services\UserBadgeRenderer;
 use App\Services\UserImpersonationService;
 use App\Support\DeveloperBadgeRenderer;
@@ -148,7 +148,7 @@ class UsersTable
                                 ->warning()
                                 ->send();
 
-                            return redirect()->to(Dashboard::getUrl());
+                            return redirect()->to(app(PortalAccessService::class)->resolveImpersonationLandingUrl($record));
                         }),
                     EditAction::make()
                         ->label(__('user.edit_user'))

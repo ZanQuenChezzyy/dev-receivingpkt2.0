@@ -200,6 +200,17 @@ class UserForm
                                             ->label('Unit Kerja Peminta (Khusus User Departemen)')
                                             ->helperText('Ikatkan akun User Departemen ke unit kerja agar hanya melihat klarifikasi bagiannya.')
                                             ->relationship('requestingUnit', 'name')
+                                            ->createOptionForm([
+                                                TextInput::make('name')
+                                                    ->label('Nama Unit Kerja / Bagian')
+                                                    ->placeholder('Contoh: RENDALHAR P1A')
+                                                    ->required()
+                                                    ->maxLength(120),
+                                                TextInput::make('pic_email')
+                                                    ->label('Email PIC Unit (opsional)')
+                                                    ->email()
+                                                    ->maxLength(180),
+                                            ])
                                             ->native(false)
                                             ->searchable()
                                             ->preload()
@@ -441,7 +452,19 @@ class UserForm
 
                                 Select::make('requesting_unit_id')
                                     ->label('Unit Kerja Peminta (Khusus User Departemen)')
+                                    ->helperText('Wajib dipilih bila membuat akun User Departemen (klik + jika unit belum terdaftar).')
                                     ->relationship('requestingUnit', 'name')
+                                    ->createOptionForm([
+                                        TextInput::make('name')
+                                            ->label('Nama Unit Kerja / Bagian')
+                                            ->placeholder('Contoh: RENDALHAR P1A')
+                                            ->required()
+                                            ->maxLength(120),
+                                        TextInput::make('pic_email')
+                                            ->label('Email PIC Unit (opsional)')
+                                            ->email()
+                                            ->maxLength(180),
+                                    ])
                                     ->native(false)
                                     ->searchable()
                                     ->preload()

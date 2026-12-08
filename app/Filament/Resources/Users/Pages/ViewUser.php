@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\Users\Pages;
 
-use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
+use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -50,7 +50,7 @@ class ViewUser extends ViewRecord
                         ->warning()
                         ->send();
 
-                    return redirect()->to(Dashboard::getUrl());
+                    return redirect()->to(app(PortalAccessService::class)->resolveImpersonationLandingUrl($target));
                 }),
             EditAction::make()
                 ->label(__('user.edit_user'))

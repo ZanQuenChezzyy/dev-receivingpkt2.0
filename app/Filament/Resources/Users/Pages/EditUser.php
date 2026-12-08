@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\Users\Pages;
 
-use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
+use App\Services\PortalAccessService;
 use App\Services\ProfileCoverOptimizer;
 use App\Services\UserBadgeRenderer;
 use App\Services\UserImpersonationService;
@@ -60,7 +60,7 @@ class EditUser extends EditRecord
                         ->warning()
                         ->send();
 
-                    return redirect()->to(Dashboard::getUrl());
+                    return redirect()->to(app(PortalAccessService::class)->resolveImpersonationLandingUrl($target));
                 }),
             Action::make('view_public_profile')
                 ->label('Lihat Profil & Aktivitas')

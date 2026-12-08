@@ -96,6 +96,13 @@ class PlanningNonSpPanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_RECEIVING))
                     ->sort(2),
+                'manage_users' => Action::make('manage_users')
+                    ->label(__('Kelola Pengguna (PP&P)'))
+                    ->url(fn (): string => url('/receiving/users'))
+                    ->icon(Heroicon::OutlinedUserGroup)
+                    ->visible(fn (): bool => auth()->user() instanceof User
+                        && auth()->user()->hasRole(PortalAccessService::ROLE_DEVELOPER))
+                    ->sort(5),
                 'customize_left_rail' => Action::make('customize_left_rail')
                     ->label(__('Atur Navigasi Kiri'))
                     ->icon(Heroicon::OutlinedAdjustmentsHorizontal)

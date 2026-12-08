@@ -89,9 +89,11 @@ class PlanningRolePermissionSeeder extends Seeder
             ]);
         }
 
-        // 1. Developer — Pengelola tunggal seluruh sistem, akun, role, dan seluruh portal
+        // 1. Developer — Pengelola tunggal seluruh sistem, akun, role, dan seluruh portal (pertahankan seluruh izin di DB)
         $developer = Role::firstOrCreate(['name' => PortalAccessService::ROLE_DEVELOPER, 'guard_name' => 'web']);
-        $developer->syncPermissions($allPermissions);
+        $developer->syncPermissions(
+            Permission::query()->where('guard_name', 'web')->pluck('name')->all()
+        );
 
         // 2. Pastikan seluruh Role Receiving eksisting otomatis memegang Access Portal Receiving (tanpa putus akses)
         $existingReceivingRoles = Role::query()
