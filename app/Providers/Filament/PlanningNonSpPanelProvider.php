@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Livewire\LeftIconRail;
 use App\Filament\Livewire\MegaMenuTopbar;
+use App\Filament\Pages\DepartmentStructureSettings;
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\PlanningNonSp\GlobalSearch\PlanningGlobalSearchProvider;
@@ -154,6 +155,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->pages([
                 PlanningDashboard::class,
                 MemberProfile::class,
+                DepartmentStructureSettings::class,
             ])
             ->navigationGroups([
                 NavigationGroup::make(fn (): string => __('Ringkasan')),

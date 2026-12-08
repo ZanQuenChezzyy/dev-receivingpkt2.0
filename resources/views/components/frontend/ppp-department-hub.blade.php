@@ -6,6 +6,18 @@
 
     $planningPortalUrl = $canAccessPlanning ? url('/perencanaan-non-sp') : url('/portal/login');
     $receivingPortalUrl = $canAccessReceiving ? url('/receiving') : url('/portal/login');
+
+    $org = \App\Support\DepartmentStructureCatalog::get();
+    $showOfficialNames = (bool) ($org['show_official_names'] ?? false);
+    $canManageOrgStructure = $hubUser instanceof \App\Models\User
+        && \App\Filament\Pages\DepartmentStructureSettings::canAccess();
+    $manageOrgStructureUrl = $canAccessReceiving
+        ? url('/receiving/pengaturan-struktur-ppp')
+        : url('/perencanaan-non-sp/pengaturan-struktur-ppp');
+
+    $perencanaanAvpCount = count($org['units']['perencanaan'] ?? []);
+    $receivingAvpCount = count($org['units']['receiving'] ?? []);
+    $pergudanganAvpCount = count($org['units']['pergudangan'] ?? []);
 @endphp
 
 <!-- 1. BENTO GRID 3 UNIT KERJA & FUNGSI PENDUKUNG DEPARTEMEN PP&P -->
@@ -38,8 +50,8 @@
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-3 pt-1 min-h-[2.25rem]">
                         {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERENCANAAN, 'sm') !!}
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD]">
-                            2 AVP
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] tabular-nums">
+                            {{ $perencanaanAvpCount }} AVP
                         </span>
                     </div>
 
@@ -83,8 +95,8 @@
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-3 pt-1 min-h-[2.25rem]">
                         {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_RECEIVING, 'sm') !!}
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F47920]/12 text-[#C95B0C] dark:text-orange-300">
-                            1 AVP
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F47920]/12 text-[#C95B0C] dark:text-orange-300 tabular-nums">
+                            {{ $receivingAvpCount }} AVP
                         </span>
                     </div>
 
@@ -129,8 +141,8 @@
                 <div class="space-y-4">
                     <div class="flex items-center justify-between gap-3 pt-1 min-h-[2.25rem]">
                         {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERGUDANGAN, 'sm') !!}
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
-                            2 AVP
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 tabular-nums">
+                            {{ $pergudanganAvpCount }} AVP
                         </span>
                     </div>
 
@@ -387,71 +399,96 @@
                 </div>
             </div>
 
-            <!-- PANEL 2: STRUKTUR ORGANISASI (SKD No. 55/DIR/X.24) -->
+            <!-- PANEL 2: STRUKTUR ORGANISASI DINAMIS (BERBASIS JABATAN + DAPAT DIKELOLA DARI DASHBOARD) -->
             <div x-show="activePanel === 'organisasi'" x-cloak class="space-y-5">
                 <!-- VP Top Card -->
                 <div class="pkt-bento-tile p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <span class="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0054A6] dark:text-[#93C5FD]">
-                            {{ __('Kompartemen Manajemen Logistik') }}
+                            {{ $org['compartment'] }}
                         </span>
                         <h3 class="text-base sm:text-lg font-extrabold text-[#10141A] dark:text-white mt-0.5">
-                            VP Perencanaan, Penerimaan &amp; Pergudangan — Ryco Maruly P.
+                            {{ $org['department_title'] }}
                         </h3>
+                        @if ($showOfficialNames && filled($org['vp_name']))
+                            <p class="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
+                                {{ $org['vp_name'] }}
+                            </p>
+                        @endif
                     </div>
-                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] self-start sm:self-center">
-                        SKD No. 55/DIR/X.24
-                    </span>
+
+                    <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                        @if (filled($org['skd_number']))
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD]">
+                                {{ $org['skd_number'] }}
+                            </span>
+                        @endif
+
+                        @if ($canManageOrgStructure)
+                            <a
+                                href="{{ $manageOrgStructureUrl }}"
+                                class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] text-slate-700 dark:text-slate-200 hover:border-[#F47920]/45 hover:text-[#F47920] transition-colors"
+                            >
+                                <span>{{ __('Ubah Struktur') }}</span>
+                                <span aria-hidden="true">&rarr;</span>
+                            </a>
+                        @endif
+                    </div>
                 </div>
 
-                <!-- 5 AVP Grouped Cleanly Under 3 Units -->
+                <!-- Susunan AVP Dinamis per 3 Unit -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[#0054A6] dark:text-[#93C5FD] px-1">
-                            <span class="w-2 h-2 rounded-full bg-[#0054A6]"></span>
-                            <span>{{ __('Perencanaan') }}</span>
-                        </div>
-                        <div class="pkt-bento-tile p-3.5">
-                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Perencanaan Spareparts</span>
-                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Andi Aulia Nurmita</span>
-                        </div>
-                        <div class="pkt-bento-tile p-3.5">
-                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Perencanaan Non Spareparts &amp; Jasa</span>
-                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Qurotul Uyun</span>
-                        </div>
-                    </div>
+                    @foreach ([
+                        [
+                            'key' => 'perencanaan',
+                            'label' => __('Perencanaan'),
+                            'dot' => 'bg-[#0054A6]',
+                            'text' => 'text-[#0054A6] dark:text-[#93C5FD]',
+                        ],
+                        [
+                            'key' => 'receiving',
+                            'label' => __('Penerimaan (Receiving)'),
+                            'dot' => 'bg-[#F47920]',
+                            'text' => 'text-[#F47920]',
+                        ],
+                        [
+                            'key' => 'pergudangan',
+                            'label' => __('Pergudangan'),
+                            'dot' => 'bg-emerald-600',
+                            'text' => 'text-emerald-700 dark:text-emerald-300',
+                        ],
+                    ] as $unitCol)
+                        <div class="space-y-2.5">
+                            <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] {{ $unitCol['text'] }} px-1">
+                                <span class="w-2 h-2 rounded-full {{ $unitCol['dot'] }}"></span>
+                                <span>{{ $unitCol['label'] }}</span>
+                            </div>
 
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-[#F47920] px-1">
-                            <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
-                            <span>{{ __('Penerimaan (Receiving)') }}</span>
+                            @foreach ($org['units'][$unitCol['key']] ?? [] as $position)
+                                <div class="pkt-bento-tile p-3.5 space-y-1">
+                                    <span class="block text-xs font-bold text-[#10141A] dark:text-white leading-snug">
+                                        {{ $position['title'] }}
+                                    </span>
+                                    @if ($showOfficialNames && filled($position['official_name']))
+                                        <span class="block text-xs font-semibold {{ $unitCol['text'] }}">
+                                            {{ $position['official_name'] }}
+                                        </span>
+                                    @endif
+                                    @if (filled($position['scope']))
+                                        <span class="block text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                            {{ $position['scope'] }}
+                                        </span>
+                                    @endif
+                                </div>
+                            @endforeach
                         </div>
-                        <div class="pkt-bento-tile p-3.5">
-                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Receiving</span>
-                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">M. Nury, R.A.W</span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2.5">
-                        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-300 px-1">
-                            <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-                            <span>{{ __('Pergudangan') }}</span>
-                        </div>
-                        <div class="pkt-bento-tile p-3.5">
-                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Pergudangan Spareparts</span>
-                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Aulia Rakhman</span>
-                        </div>
-                        <div class="pkt-bento-tile p-3.5">
-                            <span class="block text-xs font-bold text-[#10141A] dark:text-white">AVP Pergudangan Bahan Baku &amp; Bahan Penolong</span>
-                            <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">Adityo Dwi Marhendro</span>
-                        </div>
-                    </div>
+                    @endforeach
                 </div>
 
                 <!-- Fungsi Pendukung Departemen -->
                 <div class="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">{{ __('Fungsi Pendukung:') }}</span>
-                    @foreach (['Sekretaris', 'Staff Administrasi', 'Staff Identifikasi & Standarisasi Material (ISM)', 'Staff Vendor Management'] as $supportRole)
+                    @foreach ($org['support_roles'] ?? [] as $supportRole)
                         <span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200">
                             {{ $supportRole }}
                         </span>

@@ -230,7 +230,7 @@
                                     </span>
                                     <span class="flex-1 min-w-0">
                                         <span class="block truncate">{{ __('Alur, Organisasi & SOP') }}</span>
-                                        <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate">{{ __('SKD 55/DIR/X.24 & SK DIR 67/DIR/XII.24') }}</span>
+                                        <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate">{{ __('Rantai bisnis, struktur jabatan & SOP') }}</span>
                                     </span>
                                 </a>
                             </div>
