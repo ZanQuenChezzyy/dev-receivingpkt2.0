@@ -4326,22 +4326,40 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
     align-items: center;
 }
 
-/* Phone Breakpoint (< 640px): Crisp Tactile Mobile Layout (Logo Left + 3 Clean Circles Right) */
+/* Phone Breakpoint (< 640px): Crisp Tactile Mobile Layout (Logo Left + Compact Utilities Right) */
 @media (max-width: 639px) {
     .pkt-topbar {
         min-height: 4rem !important;
-        padding-inline: 1rem !important;
+        padding-inline: 0.75rem !important;
         justify-content: space-between !important;
-        gap: 0.75rem !important;
+        gap: 0.5rem !important;
     }
 
     .pkt-topbar-brand {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
         margin-inline-end: auto !important;
+        gap: 0.25rem !important;
+    }
+
+    .pkt-topbar-brand .pkt-brand-link {
+        min-width: 0 !important;
+        max-width: 100% !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        overflow: hidden !important;
+    }
+
+    .pkt-topbar-brand .fi-logo {
+        min-width: 0 !important;
+        max-width: 100% !important;
     }
 
     .pkt-topbar-brand img {
-        max-height: 1.85rem !important;
+        max-height: 1.65rem !important;
+        max-width: 7.75rem !important;
         width: auto !important;
+        object-fit: contain !important;
     }
 
     /* Hide secondary topbar utilities on phone (moved cleanly into mobile drawer footer) */
@@ -4351,13 +4369,23 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
     .pkt-topbar-end {
         flex: 0 0 auto !important;
-        gap: 0.5rem !important;
+        gap: 0.375rem !important;
         margin-inline-start: auto !important;
     }
 
+    .pkt-mobile-search-toggle,
     .pkt-topbar-end .fi-topbar-database-notifications-btn {
-        width: 2.375rem !important;
-        height: 2.375rem !important;
+        width: 2.25rem !important;
+        height: 2.25rem !important;
+    }
+
+    .pkt-topbar-end .fi-user-menu-trigger {
+        flex-shrink: 0 !important;
+    }
+
+    .pkt-topbar-end .fi-user-menu-trigger .fi-avatar {
+        width: 2rem !important;
+        height: 2rem !important;
     }
 
     /* Collapse global search into clean drop bar on phones so logo stays uncrowded */

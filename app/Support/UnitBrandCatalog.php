@@ -142,9 +142,9 @@ class UnitBrandCatalog
         $textColorClass = $dark ? 'text-white' : 'text-[#10141A]';
 
         return new HtmlString(
-            '<span class="inline-flex items-center gap-2 select-none whitespace-nowrap leading-none h-full">'
-            .'<span class="w-1.5 h-5 rounded-full shrink-0" style="background: linear-gradient(180deg, '.$barFrom.' 0%, '.$barTo.' 100%);"></span>'
-            .'<span class="text-[15px] sm:text-base font-extrabold tracking-tight '.$textColorClass.'">'
+            '<span class="inline-flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-full select-none whitespace-nowrap leading-none h-full">'
+            .'<span class="w-1 sm:w-1.5 h-4 sm:h-5 rounded-full shrink-0" style="background: linear-gradient(180deg, '.$barFrom.' 0%, '.$barTo.' 100%);"></span>'
+            .'<span class="text-[13px] sm:text-base font-extrabold tracking-tight truncate '.$textColorClass.'">'
             .e($meta['prefix']).' <span class="text-[#F47920]">PP&amp;P</span>'
             .'</span>'
             .'</span>'
