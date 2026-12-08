@@ -17,6 +17,7 @@ use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
+use App\Support\UnitBrandCatalog;
 use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use Caresome\FilamentAuthDesigner\View\AuthDesignerRenderHook;
@@ -42,6 +43,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class PlanningNonSpPanelProvider extends PanelProvider
@@ -61,9 +63,9 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 route('filament.admin.impersonate.leave'),
             ])
             ->font('Plus Jakarta Sans')
-            ->brandName('Perencanaan Non-SP & Jasa • PP&P')
-            ->brandLogo('/images/logo/receiving_dark.png')
-            ->darkModeBrandLogo('/images/logo/receiving_white.png')
+            ->brandName(UnitBrandCatalog::brandText(UnitBrandCatalog::UNIT_PERENCANAAN))
+            ->brandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PERENCANAAN, dark: false))
+            ->darkModeBrandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PERENCANAAN, dark: true))
             ->brandLogoHeight('2.25rem')
             ->topNavigation()
             ->topbarLivewireComponent(MegaMenuTopbar::class)

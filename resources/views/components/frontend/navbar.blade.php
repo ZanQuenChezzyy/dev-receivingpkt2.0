@@ -2,12 +2,25 @@
         class="glass-nav fixed top-0 w-full z-50 transition-all duration-300 px-4 py-3 sm:px-6 sm:py-3.5 md:px-12 lg:px-24">
 
         <div class="flex justify-between items-center w-full max-w-7xl mx-auto gap-3">
+            @php
+                $navUnit = request()->routeIs('frontend.planning.*')
+                    ? \App\Support\UnitBrandCatalog::UNIT_PERENCANAAN
+                    : \App\Support\UnitBrandCatalog::UNIT_RECEIVING;
+                $navHasLogo = \App\Support\UnitBrandCatalog::hasLogoImage($navUnit);
+                $navLightLogo = \App\Support\UnitBrandCatalog::logoAssetPath($navUnit, dark: false);
+                $navDarkLogo = \App\Support\UnitBrandCatalog::logoAssetPath($navUnit, dark: true) ?? $navLightLogo;
+                $navBrandText = \App\Support\UnitBrandCatalog::brandText($navUnit);
+            @endphp
             <div class="flex items-center shrink-0">
                 <a href="/" wire:navigate class="block shrink-0 transition-opacity hover:opacity-85 active:scale-[0.98] duration-200">
-                    <!-- Gunakan logo putih untuk tema gelap -->
-                    <img src="{{ request()->cookie('theme') === 'dark' ? asset('images/logo/receiving_white.png') : asset('images/logo/receiving_dark.png') }}"
-                        :src="isDark ? '{{ asset('images/logo/receiving_white.png') }}' : '{{ asset('images/logo/receiving_dark.png') }}'" alt="Receiving Pupuk Kalimantan Timur Logo"
-                        class="h-7 sm:h-8 md:h-9 w-auto shrink-0 object-contain drop-shadow-sm">
+                    @if ($navHasLogo)
+                        <!-- Gunakan logo putih untuk tema gelap -->
+                        <img src="{{ request()->cookie('theme') === 'dark' ? asset(ltrim((string) $navDarkLogo, '/')) : asset(ltrim((string) $navLightLogo, '/')) }}"
+                            :src="isDark ? '{{ asset(ltrim((string) $navDarkLogo, '/')) }}' : '{{ asset(ltrim((string) $navLightLogo, '/')) }}'" alt="{{ $navBrandText }}"
+                            class="h-7 sm:h-8 md:h-9 w-auto shrink-0 object-contain drop-shadow-sm">
+                    @else
+                        {!! \App\Support\UnitBrandCatalog::renderBrandMark($navUnit, 'md') !!}
+                    @endif
                 </a>
             </div>
 
@@ -277,8 +290,12 @@
             class="lg:hidden fixed top-0 right-0 z-50 w-[85%] sm:w-80 h-screen bg-white/95 dark:bg-[#0c1626]/95 backdrop-blur-2xl border-l border-black/[0.06] dark:border-white/[0.08] shadow-2xl overflow-y-auto flex flex-col">
             
             <div class="px-6 py-5 flex items-center justify-between sticky top-0 bg-white/80 dark:bg-[#0c1626]/80 backdrop-blur-xl border-b border-black/[0.06] dark:border-white/[0.08] z-10">
-                <img src="{{ request()->cookie('theme') === 'dark' ? asset('images/logo/receiving_white.png') : asset('images/logo/receiving_dark.png') }}"
-                    :src="isDark ? '{{ asset('images/logo/receiving_white.png') }}' : '{{ asset('images/logo/receiving_dark.png') }}'" alt="Receiving Pupuk Kalimantan Timur Logo" class="h-6 w-auto object-contain">
+                @if ($navHasLogo)
+                    <img src="{{ request()->cookie('theme') === 'dark' ? asset(ltrim((string) $navDarkLogo, '/')) : asset(ltrim((string) $navLightLogo, '/')) }}"
+                        :src="isDark ? '{{ asset(ltrim((string) $navDarkLogo, '/')) }}' : '{{ asset(ltrim((string) $navLightLogo, '/')) }}'" alt="{{ $navBrandText }}" class="h-6 w-auto object-contain">
+                @else
+                    {!! \App\Support\UnitBrandCatalog::renderBrandMark($navUnit, 'xs') !!}
+                @endif
                 <button @click="mobileMenuOpen = false" class="p-2 text-slate-400 hover:text-slate-800 dark:hover:text-white rounded-full hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-all">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>

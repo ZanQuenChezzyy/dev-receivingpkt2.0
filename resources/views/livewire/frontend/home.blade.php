@@ -27,7 +27,10 @@
                                 {{ __('Unit 01 • Perencanaan') }}
                             </span>
                         </div>
-                        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+                        <div class="mb-3">
+                            {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERENCANAAN, 'sm') !!}
+                        </div>
+                        <h3 class="sr-only">
                             {{ __('Perencanaan') }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -56,7 +59,10 @@
                                 {{ __('Unit 02 • Penerimaan') }}
                             </span>
                         </div>
-                        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+                        <div class="mb-3">
+                            {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_RECEIVING, 'sm') !!}
+                        </div>
+                        <h3 class="sr-only">
                             {{ __('Penerimaan (Receiving)') }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -90,7 +96,10 @@
                                 {{ __('Unit 03 • Pergudangan') }}
                             </span>
                         </div>
-                        <h3 class="text-xl font-extrabold text-slate-900 dark:text-white mb-2">
+                        <div class="mb-3">
+                            {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERGUDANGAN, 'sm') !!}
+                        </div>
+                        <h3 class="sr-only">
                             {{ __('Pergudangan') }}
                         </h3>
                         <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">

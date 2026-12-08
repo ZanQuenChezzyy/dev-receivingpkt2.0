@@ -4320,6 +4320,7 @@ body.has-filament-modal-open .pkt-mobile-shortcuts-sheet {
 
 .pkt-topbar-brand .fi-logo {
     margin-inline-start: 0 !important;
+    align-items: center;
 }
 
 /* Phone Breakpoint (< 640px): Crisp Tactile Mobile Layout (Logo Left + 3 Clean Circles Right) */

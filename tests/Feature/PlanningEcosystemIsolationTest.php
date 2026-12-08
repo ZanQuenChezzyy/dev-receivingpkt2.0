@@ -16,10 +16,12 @@ use App\Models\Vendor;
 use App\Services\UserActivityLogService;
 use App\Services\UserProfileGamificationService;
 use App\Support\ProfileRewardCatalog;
+use App\Support\UnitBrandCatalog;
 use Database\Seeders\PlanningRolePermissionSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\HtmlString;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
@@ -427,4 +429,44 @@ test('Upgraded Non-SP Material, MR/SR, and Clarification create forms render liv
         ->get('/perencanaan-non-sp/planning-clarifications/create')
         ->assertOk()
         ->assertSee('Alur Klarifikasi User (9 Langkah)');
+});
+
+test('Each PP&P unit resolves its own logo image or falls back to designated brand text', function (): void {
+    expect(UnitBrandCatalog::brandText('perencanaan_sparepart'))->toBe('Perencanaan PP&P')
+        ->and(UnitBrandCatalog::brandText('planning_non_sp'))->toBe('Perencanaan PP&P')
+        ->and(UnitBrandCatalog::brandText('receiving'))->toBe('Receiving PP&P')
+        ->and(UnitBrandCatalog::brandText('pergudangan'))->toBe('Pergudangan PP&P');
+
+    expect(UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_RECEIVING, dark: false))
+        ->toBe('/images/logo/receiving_dark.png')
+        ->and(UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_RECEIVING, dark: true))
+        ->toBe('/images/logo/receiving_white.png');
+
+    $planningBrand = UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PERENCANAAN, dark: false);
+    expect($planningBrand)->toBeInstanceOf(HtmlString::class)
+        ->and((string) $planningBrand)->toContain('Perencanaan')
+        ->and((string) $planningBrand)->toContain('PP&amp;P');
+
+    $warehouseBrand = UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PERGUDANGAN, dark: false);
+    expect($warehouseBrand)->toBeInstanceOf(HtmlString::class)
+        ->and((string) $warehouseBrand)->toContain('Pergudangan')
+        ->and((string) $warehouseBrand)->toContain('PP&amp;P');
+
+    $drafter = User::factory()->create(['npk' => '2200109', 'is_active' => true]);
+    $drafter->assignRole('Drafter Non-SP & Jasa');
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp')
+        ->assertOk()
+        ->assertSee('Perencanaan')
+        ->assertSee('PP&P')
+        ->assertSee('Menyiapkan ruang kerja Perencanaan PP&P')
+        ->assertDontSee('receiving_dark.png')
+        ->assertDontSee('receiving_white.png');
+
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('Perencanaan')
+        ->assertSee('Pergudangan')
+        ->assertSee('PP&P');
 });

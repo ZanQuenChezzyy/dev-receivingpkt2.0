@@ -33,6 +33,8 @@
             $hour >= 15 && $hour < 19 => 'Selamat Sore',
             default => 'Selamat Malam',
         };
+        $brandUnit = \App\Support\UnitBrandCatalog::resolveUnit(filament()->getCurrentPanel()?->getId());
+        $brandLabel = \App\Support\UnitBrandCatalog::brandText($brandUnit);
     @endphp
 
     <div
@@ -41,7 +43,7 @@
         data-curtain-token="{{ e($token) }}"
         role="status"
         aria-live="polite"
-        aria-label="Memuat ruang kerja Receiving PKT"
+        aria-label="Memuat ruang kerja {{ $brandLabel }}"
     >
         {{-- Secondary Accent Trail Curtain (PKT gradient + white PKT pattern sweep) --}}
         <div class="pkt-curtain-trail" aria-hidden="true"></div>
@@ -78,16 +80,7 @@
             <div class="pkt-curtain-content">
                 {{-- Brand Mark --}}
                 <div class="pkt-curtain-brand">
-                    <img
-                        src="{{ asset('images/logo/receiving_dark.png') }}"
-                        alt="Receiving PKT"
-                        class="h-10 sm:h-11 w-auto object-contain dark:hidden"
-                    />
-                    <img
-                        src="{{ asset('images/logo/receiving_white.png') }}"
-                        alt="Receiving PKT"
-                        class="h-10 sm:h-11 w-auto object-contain hidden dark:block"
-                    />
+                    {!! \App\Support\UnitBrandCatalog::renderBrandMark($brandUnit, 'lg') !!}
                 </div>
 
                 {{-- Personalized User Identity Pill --}}
@@ -122,7 +115,7 @@
                         <div class="pkt-curtain-progress-bar"></div>
                     </div>
                     <div class="pkt-curtain-status">
-                        Menyiapkan ruang kerja Receiving PKT...
+                        Menyiapkan ruang kerja {{ $brandLabel }}...
                     </div>
                 </div>
             </div>

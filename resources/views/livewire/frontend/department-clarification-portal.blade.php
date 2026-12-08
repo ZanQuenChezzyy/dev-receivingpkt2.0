@@ -4,10 +4,13 @@
             <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(10,79,134,0.08),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.09),transparent_48%)]"></div>
             <div class="relative z-10 flex flex-wrap items-center justify-between gap-4">
                 <div>
-                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#F47920]/12 text-[#F47920] border border-[#F47920]/25 mb-2.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
-                        Layanan Unit Perencanaan &bull; Departemen PP&amp;P
-                    </span>
+                    <div class="flex flex-wrap items-center gap-3 mb-2.5">
+                        {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PERENCANAAN, 'sm') !!}
+                        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#F47920]/12 text-[#F47920] border border-[#F47920]/25">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                            Layanan Unit Perencanaan &bull; Departemen PP&amp;P
+                        </span>
+                    </div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
                         Klarifikasi User Departemen
                     </h1>
