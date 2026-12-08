@@ -35,6 +35,6 @@ class Home extends Component
 
         return view('livewire.frontend.home', [
             'aiSettingActive' => $aiSettingActive,
-        ])->layout('components.layouts.frontend')->title(__('Departemen PP&P — PT Pupuk Kalimantan Timur'));
+        ])->layout('components.layouts.frontend')->title(__('Departemen PP&P - PT Pupuk Kalimantan Timur'));
     }
 }
