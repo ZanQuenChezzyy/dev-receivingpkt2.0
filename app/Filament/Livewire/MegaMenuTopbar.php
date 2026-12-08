@@ -493,6 +493,38 @@ class MegaMenuTopbar extends Topbar
             }
         }
 
+        // 4. Kelola Pengguna (Khusus Developer — Pengguna, Role, dan Permission langsung di portal ini)
+        $userMgmtKey = strtolower(trim((string) __('Kelola Pengguna')));
+        $userMgmtGroup = $groupsByNormalized['kelola pengguna'] ?? ($groupsByNormalized[$userMgmtKey] ?? null);
+        if ($userMgmtGroup !== null) {
+            $mgmtItems = [];
+            $mgmtActive = false;
+            foreach ($userMgmtGroup->getItems() as $item) {
+                $serialized = $serializeItem($item);
+                if ($serialized['is_active']) {
+                    $mgmtActive = true;
+                }
+                $mgmtItems[] = $serialized;
+            }
+
+            if ($mgmtItems !== []) {
+                $menu[] = [
+                    'key' => 'master',
+                    'label' => __('Kelola Pengguna'),
+                    'type' => 'mega',
+                    'is_active' => $mgmtActive,
+                    'icon' => 'heroicon-o-user-group',
+                    'columns' => [
+                        [
+                            'title' => __('Pengguna & Hak Akses'),
+                            'accent' => 'orange',
+                            'items' => $mgmtItems,
+                        ],
+                    ],
+                ];
+            }
+        }
+
         return $menu;
     }
 

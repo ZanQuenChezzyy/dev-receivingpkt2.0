@@ -60,6 +60,26 @@ beforeEach(function (): void {
         $permissionMigration->up();
     }
 
+    if (! Schema::hasTable('notifications')) {
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('settings')) {
+        Schema::create('settings', function (Blueprint $table): void {
+            $table->id();
+            $table->string('key')->unique();
+            $table->text('value')->nullable();
+            $table->timestamps();
+        });
+    }
+
     Role::firstOrCreate(['name' => 'Staff Invoice', 'guard_name' => 'web']);
     $this->seed(PlanningRolePermissionSeeder::class);
 });
@@ -144,6 +164,39 @@ test('PortalAccessService exposes Portal Switcher only for multi-portal users an
     $this->actingAs($developer)
         ->post(route('filament.admin.impersonate.start', $drafter))
         ->assertRedirect(url('/perencanaan-non-sp'));
+});
+
+test('Developer can manage Users and Roles directly inside /perencanaan-non-sp without switching to /receiving, while non-Developer Non-SP staff are blocked', function (): void {
+    $developer = User::factory()->create(['npk' => '2100888', 'is_active' => true]);
+    $developer->assignRole('Developer');
+
+    $this->actingAs($developer)
+        ->get('/perencanaan-non-sp/users')
+        ->assertOk()
+        ->assertSee('Daftar Pengguna')
+        ->assertSee('Kelola Pengguna');
+
+    $this->actingAs($developer)
+        ->get('/perencanaan-non-sp/users/create')
+        ->assertOk()
+        ->assertSee('Unit Kerja Peminta (Khusus User Departemen)');
+
+    $this->actingAs($developer)
+        ->get('/perencanaan-non-sp/role-permission/roles')
+        ->assertOk();
+});
+
+test('Non-Developer Non-SP staff cannot access /perencanaan-non-sp/users management pages', function (): void {
+    $drafter = User::factory()->create(['npk' => '2100889', 'is_active' => true]);
+    $drafter->assignRole('Drafter Non-SP & Jasa');
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp/users')
+        ->assertForbidden();
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp/users/create')
+        ->assertForbidden();
 });
 
 test('Home page preserves all existing Receiving features while presenting the 3 PP&P unit services', function (): void {

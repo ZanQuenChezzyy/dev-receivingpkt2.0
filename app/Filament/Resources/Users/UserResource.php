@@ -11,6 +11,7 @@ use App\Filament\Resources\Users\Schemas\UserForm;
 use App\Filament\Resources\Users\Schemas\UserInfolist;
 use App\Filament\Resources\Users\Tables\UsersTable;
 use App\Models\User;
+use App\Services\PortalAccessService;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -33,7 +34,15 @@ class UserResource extends Resource
 
     public static function canAccess(): bool
     {
-        return filament()->auth()->check();
+        if (! filament()->auth()->check()) {
+            return false;
+        }
+
+        if (filament()->getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_NON_SP) {
+            return static::canManageUsers();
+        }
+
+        return true;
     }
 
     /**

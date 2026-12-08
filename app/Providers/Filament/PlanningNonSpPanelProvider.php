@@ -8,6 +8,9 @@ use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\Login;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
+use App\Filament\Resources\Permissions\PermissionResource;
+use App\Filament\Resources\Roles\RoleResource;
+use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
@@ -97,8 +100,8 @@ class PlanningNonSpPanelProvider extends PanelProvider
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_RECEIVING))
                     ->sort(2),
                 'manage_users' => Action::make('manage_users')
-                    ->label(__('Kelola Pengguna (PP&P)'))
-                    ->url(fn (): string => url('/receiving/users'))
+                    ->label(__('Daftar Pengguna'))
+                    ->url(fn (): string => UserResource::getUrl('index'))
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && auth()->user()->hasRole(PortalAccessService::ROLE_DEVELOPER))
@@ -149,6 +152,12 @@ class PlanningNonSpPanelProvider extends PanelProvider
                     .view('filament.components.framer-motion-effects')->render()
             )
             ->discoverResources(in: app_path('Filament/PlanningNonSp/Resources'), for: 'App\\Filament\\PlanningNonSp\\Resources')
+            ->resources([
+                UserResource::class,
+                RoleResource::class,
+                PermissionResource::class,
+            ])
+            ->discoverClusters(in: app_path('Filament/Clusters/RolePermission'), for: 'App\\Filament\\Clusters\\RolePermission')
             ->discoverPages(in: app_path('Filament/PlanningNonSp/Pages'), for: 'App\\Filament\\PlanningNonSp\\Pages')
             ->discoverWidgets(in: app_path('Filament/PlanningNonSp/Widgets'), for: 'App\\Filament\\PlanningNonSp\\Widgets')
             ->pages([
@@ -159,6 +168,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('Ringkasan')),
                 NavigationGroup::make(fn (): string => __('Operasional')),
                 NavigationGroup::make(fn (): string => __('Dokumen & Kontrol')),
+                NavigationGroup::make(fn (): string => __('Kelola Pengguna')),
             ])
             ->when(
                 $themePlugin,

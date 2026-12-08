@@ -58,6 +58,7 @@ class LeftRailMenuService
                 'planning_materials',
                 'planning_mr_srs',
                 'planning_clarifications',
+                'planning_users',
             ];
         }
 
@@ -559,6 +560,7 @@ class LeftRailMenuService
             'planning_materials' => __('Stok ROP'),
             'planning_mr_srs' => __('MR / SR'),
             'planning_clarifications' => __('Klarifikasi'),
+            'planning_users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
     }
@@ -666,6 +668,15 @@ class LeftRailMenuService
                 'group' => __('Dokumen & Kontrol'),
                 'class' => PlanningClarificationResource::class,
                 'icon' => 'heroicon-o-envelope-open',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'planning_users',
+                'label' => __('Daftar Pengguna'),
+                'group' => __('Kelola Pengguna'),
+                'class' => UserResource::class,
+                'icon' => 'heroicon-o-user-group',
                 'exact' => false,
                 'locked' => false,
             ],
