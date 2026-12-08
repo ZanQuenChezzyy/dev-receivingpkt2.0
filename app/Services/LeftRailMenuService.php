@@ -15,7 +15,10 @@ use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
 use App\Filament\PlanningNonSp\Resources\PlanningClarifications\PlanningClarificationResource;
 use App\Filament\PlanningNonSp\Resources\PlanningMaterials\PlanningMaterialResource;
 use App\Filament\PlanningNonSp\Resources\PlanningMrSrRequests\PlanningMrSrRequestResource;
+use App\Filament\PlanningNonSp\Resources\PlanningPoReferences\PlanningPoReferenceResource;
 use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\PlanningPurchaseRequisitionResource;
+use App\Filament\PlanningNonSp\Resources\PlanningUnitPemintas\PlanningUnitPemintaResource;
+use App\Filament\PlanningNonSp\Resources\PlanningVendors\PlanningVendorResource;
 use App\Filament\Resources\CalendarNotes\CalendarNoteResource;
 use App\Filament\Resources\CashierTransmittals\CashierTransmittalResource;
 use App\Filament\Resources\DeliveryOrderReceiptDetails\DeliveryOrderReceiptDetailResource;
@@ -560,6 +563,9 @@ class LeftRailMenuService
             'planning_materials' => __('Stok ROP'),
             'planning_mr_srs' => __('MR / SR'),
             'planning_clarifications' => __('Klarifikasi'),
+            'planning_units' => __('Unit Kerja'),
+            'planning_vendors' => __('Rekanan'),
+            'planning_po_refs' => __('Ref. PO'),
             'planning_users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
@@ -672,9 +678,36 @@ class LeftRailMenuService
                 'locked' => false,
             ],
             [
+                'key' => 'planning_units',
+                'label' => __('Unit Kerja Peminta & PIC'),
+                'group' => __('Data Master'),
+                'class' => PlanningUnitPemintaResource::class,
+                'icon' => 'heroicon-o-building-office-2',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'planning_vendors',
+                'label' => __('Data Rekanan / Vendor'),
+                'group' => __('Data Master'),
+                'class' => PlanningVendorResource::class,
+                'icon' => 'heroicon-o-building-storefront',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'planning_po_refs',
+                'label' => __('Referensi PO Terakhir (SAP)'),
+                'group' => __('Data Master'),
+                'class' => PlanningPoReferenceResource::class,
+                'icon' => 'heroicon-o-document-duplicate',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
                 'key' => 'planning_users',
                 'label' => __('Daftar Pengguna'),
-                'group' => __('Kelola Pengguna'),
+                'group' => __('Pengguna & Profil'),
                 'class' => UserResource::class,
                 'icon' => 'heroicon-o-user-group',
                 'exact' => false,

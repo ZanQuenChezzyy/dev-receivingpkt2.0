@@ -493,36 +493,61 @@ class MegaMenuTopbar extends Topbar
             }
         }
 
-        // 4. Kelola Pengguna (Khusus Developer — Pengguna, Role, dan Permission langsung di portal ini)
+        // 4. Master & Pengguna (2 Kolom selaras Receiving: Data Master Perencanaan + Pengguna & Hak Akses)
+        $masterColumns = [];
+        $masterActive = false;
+
+        $dataMasterKey = strtolower(trim((string) __('Data Master')));
+        $dataMasterGroup = $groupsByNormalized['data master'] ?? ($groupsByNormalized[$dataMasterKey] ?? null);
+        if ($dataMasterGroup !== null) {
+            $dmItems = [];
+            foreach ($dataMasterGroup->getItems() as $item) {
+                $serialized = $serializeItem($item);
+                if ($serialized['is_active']) {
+                    $masterActive = true;
+                }
+                $dmItems[] = $serialized;
+            }
+
+            if ($dmItems !== []) {
+                $masterColumns[] = [
+                    'title' => __('Data Master Perencanaan'),
+                    'accent' => 'blue',
+                    'items' => $dmItems,
+                ];
+            }
+        }
+
         $userMgmtKey = strtolower(trim((string) __('Kelola Pengguna')));
         $userMgmtGroup = $groupsByNormalized['kelola pengguna'] ?? ($groupsByNormalized[$userMgmtKey] ?? null);
         if ($userMgmtGroup !== null) {
             $mgmtItems = [];
-            $mgmtActive = false;
             foreach ($userMgmtGroup->getItems() as $item) {
                 $serialized = $serializeItem($item);
                 if ($serialized['is_active']) {
-                    $mgmtActive = true;
+                    $masterActive = true;
                 }
                 $mgmtItems[] = $serialized;
             }
 
             if ($mgmtItems !== []) {
-                $menu[] = [
-                    'key' => 'master',
-                    'label' => __('Kelola Pengguna'),
-                    'type' => 'mega',
-                    'is_active' => $mgmtActive,
-                    'icon' => 'heroicon-o-user-group',
-                    'columns' => [
-                        [
-                            'title' => __('Pengguna & Hak Akses'),
-                            'accent' => 'orange',
-                            'items' => $mgmtItems,
-                        ],
-                    ],
+                $masterColumns[] = [
+                    'title' => __('Pengguna & Sistem'),
+                    'accent' => 'orange',
+                    'items' => $mgmtItems,
                 ];
             }
+        }
+
+        if ($masterColumns !== []) {
+            $menu[] = [
+                'key' => 'master',
+                'label' => __('Master & Pengguna'),
+                'type' => 'mega',
+                'is_active' => $masterActive,
+                'icon' => 'heroicon-o-squares-2x2',
+                'columns' => $masterColumns,
+            ];
         }
 
         return $menu;

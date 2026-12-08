@@ -303,6 +303,28 @@ class BadgeMilestoneService
     {
         $summary = app(UserActivityLogService::class)->getSummaryCounts($user);
         $total = (int) ($summary['total'] ?? 0);
+
+        if (($summary['scope'] ?? 'receiving') === 'planning_non_sp') {
+            $planningPr = (int) ($summary['planning_pr'] ?? 0);
+            $planningMrSr = (int) ($summary['planning_mr_sr'] ?? 0);
+            $planningClarifStock = (int) ($summary['planning_clarification_stock'] ?? 0);
+
+            return [
+                'total' => $total,
+                'receiving_grs_count' => 0,
+                'warehouse_mir_count' => 0,
+                'invoice_monitoring_count' => 0,
+                'do_count' => $planningPr,
+                'grs_count' => 0,
+                'invoice_count' => $planningClarifStock,
+                'warehouse_count' => $planningMrSr,
+                'npk_count' => 0,
+                'breakdown_text' => number_format($planningPr, 0, ',', '.').' Pusat PR & Approval • '
+                    .number_format($planningMrSr, 0, ',', '.').' MR/SR & PI • '
+                    .number_format($planningClarifStock, 0, ',', '.').' Klarifikasi & Stok',
+            ];
+        }
+
         $receivingGrs = (int) ($summary['receiving_grs'] ?? 0);
         $warehouseMir = (int) ($summary['warehouse_mir'] ?? 0);
         $invoiceMonitoring = (int) ($summary['invoice_monitoring'] ?? 0);
@@ -562,7 +584,7 @@ class BadgeMilestoneService
             : [];
 
         $newlyNotified = [];
-        $profileUrl = $this->resolveProfileUrl();
+        $profileUrl = $this->resolveProfileUrl($user);
 
         $exclusiveCostFormatted = number_format(self::EXCLUSIVE_BADGE_COST, 0, ',', '.');
         $mythicCostFormatted = number_format(self::MYTHIC_BADGE_COST, 0, ',', '.');
@@ -691,9 +713,21 @@ class BadgeMilestoneService
         }
     }
 
-    protected function resolveProfileUrl(): string
+    protected function resolveProfileUrl(?User $user = null): string
     {
         try {
+            if ($user instanceof User) {
+                $portalAccess = app(PortalAccessService::class);
+                $isPlanningOnly = $portalAccess->canAccessPanel($user, PortalAccessService::PANEL_PLANNING_NON_SP)
+                    && ! $portalAccess->canAccessPanel($user, PortalAccessService::PANEL_RECEIVING);
+
+                if ($isPlanningOnly) {
+                    $base = url('/perencanaan-non-sp/profile');
+
+                    return $base.(str_contains($base, '?') ? '&' : '?').'tab=gaya-badge';
+                }
+            }
+
             $base = filament()->getProfileUrl() ?? EditProfile::getUrl();
         } catch (\Throwable) {
             $base = url('/receiving/profile');

@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\Schema;
 class UserProfileGamificationService
 {
     /**
-     * Daftar sumber tabel aktivitas bulanan & harian (sinkron dengan UserActivityLogService).
+     * Sumber tabel aktivitas unit Receiving.
      *
      * @var list<array{table: string, columns: list<string>}>
      */
-    private const ACTIVITY_SOURCES = [
+    private const RECEIVING_ACTIVITY_SOURCES = [
         ['table' => 'delivery_order_receipts', 'columns' => ['created_by', 'received_by']],
         ['table' => 'grs_rdtvs', 'columns' => ['created_by']],
         ['table' => 'qc_histories', 'columns' => ['created_by']],
@@ -37,6 +37,32 @@ class UserProfileGamificationService
         ['table' => 'monitoring_npks', 'columns' => ['created_by']],
         ['table' => 'nonstock_aging_logs', 'columns' => ['created_by']],
     ];
+
+    /**
+     * Sumber tabel aktivitas unit Perencanaan Non-Sparepart & Jasa.
+     *
+     * @var list<array{table: string, columns: list<string>}>
+     */
+    private const PLANNING_ACTIVITY_SOURCES = [
+        ['table' => 'planning_pr_histories', 'columns' => ['actor_id']],
+        ['table' => 'planning_mr_sr_requests', 'columns' => ['registered_by', 'pic_user_id']],
+        ['table' => 'planning_clarifications', 'columns' => ['responded_by', 'reviewed_by']],
+        ['table' => 'planning_clarifications', 'columns' => ['sap_processed_by', 'sap_checked_by']],
+        ['table' => 'planning_clarifications', 'columns' => ['avp_signed_by', 'avp_initialed_by']],
+        ['table' => 'planning_materials', 'columns' => ['pic_user_id']],
+    ];
+
+    /**
+     * @return list<array{table: string, columns: list<string>}>
+     */
+    private function activitySourcesForScope(?string $scope = null): array
+    {
+        return match ($scope) {
+            'planning_non_sp' => self::PLANNING_ACTIVITY_SOURCES,
+            'receiving' => self::RECEIVING_ACTIVITY_SOURCES,
+            default => [...self::RECEIVING_ACTIVITY_SOURCES, ...self::PLANNING_ACTIVITY_SOURCES],
+        };
+    }
 
     /**
      * Cache per-request keberadaan tabel & kolom.
@@ -68,7 +94,7 @@ class UserProfileGamificationService
         $builder = function (): array {
             $totals = [];
 
-            foreach (self::ACTIVITY_SOURCES as $source) {
+            foreach ($this->activitySourcesForScope() as $source) {
                 $table = $source['table'];
                 if (! $this->hasTable($table)) {
                     continue;
@@ -136,7 +162,7 @@ class UserProfileGamificationService
             return $builder();
         }
 
-        return Cache::remember('pkt_all_time_activity_totals_v1', $cacheSeconds, $builder);
+        return Cache::remember('pkt_all_time_activity_totals_v2', $cacheSeconds, $builder);
     }
 
     /**
@@ -149,7 +175,7 @@ class UserProfileGamificationService
     {
         $tz = config('app.timezone', 'Asia/Makassar');
         $today = now()->timezone($tz);
-        $cacheKey = 'pkt_today_activity_totals_v1_'.$today->toDateString();
+        $cacheKey = 'pkt_today_activity_totals_v2_'.$today->toDateString();
 
         $builder = function () use ($today): array {
             $start = (clone $today)->startOfDay();
@@ -217,7 +243,7 @@ class UserProfileGamificationService
     public function getMonthlyLeaderboard(int $year, int $month, int $cacheSeconds = 300): array
     {
         $tz = config('app.timezone', 'Asia/Makassar');
-        $cacheKey = sprintf('pkt_monthly_leaderboard_v1_%04d_%02d', $year, $month);
+        $cacheKey = sprintf('pkt_monthly_leaderboard_v2_%04d_%02d', $year, $month);
 
         $builder = function () use ($year, $month, $tz): array {
             $start = Carbon::create($year, $month, 1, 0, 0, 0, $tz)->startOfMonth();
@@ -288,7 +314,7 @@ class UserProfileGamificationService
             ];
         };
 
-        if ($cacheSeconds <= 0) {
+        if ($cacheSeconds <= 0 || app()->runningUnitTests()) {
             return $builder();
         }
 
@@ -370,7 +396,7 @@ class UserProfileGamificationService
             return self::$lastMonthWinnerMemo[$memoKey];
         }
 
-        $cacheKey = 'pkt_last_month_top_contributor_v1_'.$memoKey;
+        $cacheKey = 'pkt_last_month_top_contributor_v2_'.$memoKey;
 
         $winner = Cache::remember($cacheKey, 3600, function () use ($prev): ?array {
             $board = $this->getMonthlyLeaderboard((int) $prev->year, (int) $prev->month, cacheSeconds: 3600);
@@ -423,19 +449,20 @@ class UserProfileGamificationService
      *     best_day_label: ?string
      * }
      */
-    public function getActivityHeatmap(User $user, int $days = 90): array
+    public function getActivityHeatmap(User $user, int $days = 90, ?string $scope = null): array
     {
         $uid = (int) $user->getKey();
+        $resolvedScope = $scope ?? app(PortalAccessService::class)->resolveUserActivityScope($user);
         $tz = config('app.timezone', 'Asia/Makassar');
         $today = now()->timezone($tz)->startOfDay();
-        $cacheKey = sprintf('pkt_activity_heatmap_v1_%d_%s_%d', $uid, $today->toDateString(), $days);
+        $cacheKey = sprintf('pkt_activity_heatmap_v2_%d_%s_%s_%d', $uid, $resolvedScope, $today->toDateString(), $days);
 
-        return Cache::remember($cacheKey, 300, function () use ($uid, $today, $days): array {
+        $builder = function () use ($uid, $today, $days, $resolvedScope): array {
             $rangeStart = (clone $today)->subDays($days - 1)->startOfDay();
             $gridStart = (clone $rangeStart)->startOfWeek(Carbon::MONDAY);
             $gridEnd = (clone $today)->endOfWeek(Carbon::SUNDAY);
 
-            $dailyCounts = $this->aggregateDailyCountsForUser($uid, $rangeStart, (clone $today)->endOfDay());
+            $dailyCounts = $this->aggregateDailyCountsForUser($uid, $rangeStart, (clone $today)->endOfDay(), $resolvedScope);
 
             $shortMonths = [
                 1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
@@ -533,7 +560,13 @@ class UserProfileGamificationService
                 'best_day_count' => $bestCount,
                 'best_day_label' => $bestDateLabel,
             ];
-        });
+        };
+
+        if (app()->runningUnitTests()) {
+            return $builder();
+        }
+
+        return Cache::remember($cacheKey, 300, $builder);
     }
 
     /**
@@ -629,7 +662,12 @@ class UserProfileGamificationService
 
         try {
             if ($this->hasTable('notifications')) {
-                $profileUrl = MemberProfile::getUrl(['user' => $recipient->getKey()]);
+                $targetPanel = app(PortalAccessService::class)->canAccessPanel($recipient, PortalAccessService::PANEL_PLANNING_NON_SP)
+                    && ! app(PortalAccessService::class)->canAccessPanel($recipient, PortalAccessService::PANEL_RECEIVING)
+                    ? PortalAccessService::PANEL_PLANNING_NON_SP
+                    : PortalAccessService::PANEL_RECEIVING;
+
+                $profileUrl = MemberProfile::getUrl(['user' => $recipient->getKey()], panel: $targetPanel);
 
                 Notification::make()
                     ->title('Apresiasi Rekan Kerja')
@@ -661,7 +699,7 @@ class UserProfileGamificationService
         $startStr = $start->toDateTimeString();
         $endStr = $end->toDateTimeString();
 
-        foreach (self::ACTIVITY_SOURCES as $source) {
+        foreach ($this->activitySourcesForScope() as $source) {
             $table = $source['table'];
             if (! $this->hasTable($table)) {
                 continue;
@@ -732,7 +770,7 @@ class UserProfileGamificationService
     /**
      * @return array<string, int>
      */
-    private function aggregateDailyCountsForUser(int $userId, Carbon $start, Carbon $end): array
+    private function aggregateDailyCountsForUser(int $userId, Carbon $start, Carbon $end, ?string $scope = null): array
     {
         if ($userId <= 0) {
             return [];
@@ -742,7 +780,7 @@ class UserProfileGamificationService
         $startStr = $start->toDateTimeString();
         $endStr = $end->toDateTimeString();
 
-        foreach (self::ACTIVITY_SOURCES as $source) {
+        foreach ($this->activitySourcesForScope($scope) as $source) {
             $table = $source['table'];
             if (! $this->hasTable($table)) {
                 continue;

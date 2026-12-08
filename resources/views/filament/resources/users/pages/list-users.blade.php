@@ -31,8 +31,8 @@
                             </h1>
                             <p class="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                                 {{ $canManage
-                                    ? 'Lihat profil rekan kerja dan kelola akun, peran, serta status pengguna sistem Receiving PKT.'
-                                    : 'Lihat profil, peran, koleksi badge, dan aktivitas rekan kerja di sistem Receiving PKT.' }}
+                                    ? 'Lihat profil rekan kerja lintas unit dan kelola akun, peran, serta status pengguna Departemen PP&P PKT.'
+                                    : 'Lihat profil, peran, koleksi badge, apresiasi, dan aktivitas rekan kerja lintas unit Departemen PP&P PKT.' }}
                             </p>
                         </div>
                     </div>

@@ -166,7 +166,7 @@ test('PortalAccessService exposes Portal Switcher only for multi-portal users an
         ->assertRedirect(url('/perencanaan-non-sp'));
 });
 
-test('Developer can manage Users and Roles directly inside /perencanaan-non-sp without switching to /receiving, while non-Developer Non-SP staff are blocked', function (): void {
+test('Developer can manage Users and Roles directly inside /perencanaan-non-sp without switching to /receiving', function (): void {
     $developer = User::factory()->create(['npk' => '2100888', 'is_active' => true]);
     $developer->assignRole('Developer');
 
@@ -174,7 +174,8 @@ test('Developer can manage Users and Roles directly inside /perencanaan-non-sp w
         ->get('/perencanaan-non-sp/users')
         ->assertOk()
         ->assertSee('Daftar Pengguna')
-        ->assertSee('Kelola Pengguna');
+        ->assertSee('Tabel Kelola')
+        ->assertSee('Master & Pengguna');
 
     $this->actingAs($developer)
         ->get('/perencanaan-non-sp/users/create')
@@ -186,16 +187,27 @@ test('Developer can manage Users and Roles directly inside /perencanaan-non-sp w
         ->assertOk();
 });
 
-test('Non-Developer Non-SP staff cannot access /perencanaan-non-sp/users management pages', function (): void {
+test('Non-Developer Non-SP staff can browse cross-unit Daftar Pengguna in read-only card mode while management and Developer tools are blocked', function (): void {
     $drafter = User::factory()->create(['npk' => '2100889', 'is_active' => true]);
     $drafter->assignRole('Drafter Non-SP & Jasa');
 
     $this->actingAs($drafter)
         ->get('/perencanaan-non-sp/users')
-        ->assertForbidden();
+        ->assertOk()
+        ->assertSee('Daftar Pengguna')
+        ->assertDontSee('Tabel Kelola')
+        ->assertDontSee('Akses dan Perizinan');
 
     $this->actingAs($drafter)
         ->get('/perencanaan-non-sp/users/create')
+        ->assertForbidden();
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp/users/'.$drafter->id.'/edit')
+        ->assertForbidden();
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp/role-permission/roles')
         ->assertForbidden();
 });
 

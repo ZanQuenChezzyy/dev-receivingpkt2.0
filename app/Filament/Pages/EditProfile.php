@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\User;
 use App\Services\BadgeMilestoneService;
+use App\Services\PortalAccessService;
 use App\Services\ProfileCoverOptimizer;
 use App\Services\UserBadgeRenderer;
 use App\Support\ProfileRewardCatalog;
@@ -283,7 +284,17 @@ class EditProfile extends BaseEditProfile
 
                                         TextInput::make('profile_title')
                                             ->label('Judul / Gelar Singkat')
-                                            ->placeholder('Contoh: Senior Receiving atau motto kerja singkat')
+                                            ->placeholder(function (): string {
+                                                /** @var ?User $user */
+                                                $user = filament()->auth()->user();
+                                                $scope = $user instanceof User
+                                                    ? app(PortalAccessService::class)->resolveUserActivityScope($user)
+                                                    : 'receiving';
+
+                                                return $scope === 'planning_non_sp'
+                                                    ? 'Contoh: Senior Perencanaan Non-SP atau motto kerja singkat'
+                                                    : 'Contoh: Senior Receiving atau motto kerja singkat';
+                                            })
                                             ->prefixIcon('heroicon-o-sparkles')
                                             ->maxLength(60)
                                             ->datalist(function (): array {

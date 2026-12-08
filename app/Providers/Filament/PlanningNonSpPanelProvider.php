@@ -7,6 +7,7 @@ use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\Login;
 use App\Filament\Pages\MemberProfile;
+use App\Filament\PlanningNonSp\GlobalSearch\PlanningGlobalSearchProvider;
 use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
 use App\Filament\Resources\Permissions\PermissionResource;
 use App\Filament\Resources\Roles\RoleResource;
@@ -66,6 +67,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->brandLogoHeight('2.25rem')
             ->topNavigation()
             ->topbarLivewireComponent(MegaMenuTopbar::class)
+            ->globalSearch(PlanningGlobalSearchProvider::class)
             ->globalSearchDebounce('350ms')
             ->globalSearchKeyBindings(['mod+k'])
             ->globalSearchFieldKeyBindingSuffix()
@@ -99,12 +101,11 @@ class PlanningNonSpPanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_RECEIVING))
                     ->sort(2),
-                'manage_users' => Action::make('manage_users')
+                'member_directory' => Action::make('member_directory')
                     ->label(__('Daftar Pengguna'))
                     ->url(fn (): string => UserResource::getUrl('index'))
                     ->icon(Heroicon::OutlinedUserGroup)
-                    ->visible(fn (): bool => auth()->user() instanceof User
-                        && auth()->user()->hasRole(PortalAccessService::ROLE_DEVELOPER))
+                    ->visible(fn (): bool => auth()->check())
                     ->sort(5),
                 'customize_left_rail' => Action::make('customize_left_rail')
                     ->label(__('Atur Navigasi Kiri'))
@@ -168,6 +169,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('Ringkasan')),
                 NavigationGroup::make(fn (): string => __('Operasional')),
                 NavigationGroup::make(fn (): string => __('Dokumen & Kontrol')),
+                NavigationGroup::make(fn (): string => __('Data Master')),
                 NavigationGroup::make(fn (): string => __('Kelola Pengguna')),
             ])
             ->when(

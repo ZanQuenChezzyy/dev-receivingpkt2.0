@@ -12,6 +12,13 @@
         $profileTitle = filled($member->profile_title) ? trim((string) $member->profile_title) : null;
         $isOnline = $member->isOnline();
         $summary = $this->summaryCounts;
+        $summaryCards = $this->summaryCards;
+        $activityScope = $this->activityScope;
+        $isPlanningScope = $activityScope === 'planning_non_sp';
+        $unitSystemLabel = $isPlanningScope ? 'Perencanaan Non-SP & Jasa PKT' : 'Receiving PKT';
+        $activitySearchPlaceholder = $isPlanningScope
+            ? 'Cari no. PR, MR/SR, Klarifikasi, Material...'
+            : 'Cari no. DO, PO, GRS, Transmittal...';
         $feed = $this->activityFeed;
         $badgeProgress = $this->badgeProgress;
         $standing = $this->monthlyStanding;
@@ -231,39 +238,21 @@
             </div>
         </div>
 
-        {{-- 2. Summary KPI Cards --}}
+        {{-- 2. Summary KPI Cards (Unit-Aware: Receiving vs Perencanaan Non-SP) --}}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="p-4 sm:p-5 rounded-[20px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Total Aktivitas</div>
-                <div class="mt-1.5 text-2xl font-extrabold text-[#10141A] dark:text-white tabular-nums">
-                    {{ number_format($summary['total'], 0, ',', '.') }}
+            @foreach ($summaryCards as $card)
+                <div class="p-4 sm:p-5 rounded-[20px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
+                    <div class="text-[11px] font-bold uppercase tracking-wider {{ $card['label_class'] }}">
+                        {{ $card['label'] }}
+                    </div>
+                    <div class="mt-1.5 text-2xl font-extrabold text-[#10141A] dark:text-white tabular-nums">
+                        {{ number_format($card['value'], 0, ',', '.') }}
+                    </div>
+                    <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        {{ $card['subtitle'] }}
+                    </div>
                 </div>
-                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Tercatat di seluruh modul</div>
-            </div>
-
-            <div class="p-4 sm:p-5 rounded-[20px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#F47920]">Penerimaan &amp; GRS</div>
-                <div class="mt-1.5 text-2xl font-extrabold text-[#10141A] dark:text-white tabular-nums">
-                    {{ number_format($summary['receiving_grs'], 0, ',', '.') }}
-                </div>
-                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">DO, GRS/RDTV, &amp; QC</div>
-            </div>
-
-            <div class="p-4 sm:p-5 rounded-[20px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#0054A6] dark:text-[#83A2DB]">Gudang &amp; MIR</div>
-                <div class="mt-1.5 text-2xl font-extrabold text-[#10141A] dark:text-white tabular-nums">
-                    {{ number_format($summary['warehouse_mir'], 0, ',', '.') }}
-                </div>
-                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Transmittal, MB51, &amp; MIR</div>
-            </div>
-
-            <div class="p-4 sm:p-5 rounded-[20px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Invoice &amp; Monitoring</div>
-                <div class="mt-1.5 text-2xl font-extrabold text-[#10141A] dark:text-white tabular-nums">
-                    {{ number_format($summary['invoice_monitoring'], 0, ',', '.') }}
-                </div>
-                <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Invoice, Kasir, &amp; Monitoring</div>
-            </div>
+            @endforeach
         </div>
 
         {{-- 3. Bento Row: Etalase Koleksi Badge & Progres Misi (Left) + Peringkat Kontributor Bulanan & Apresiasi (Right) --}}
@@ -526,7 +515,7 @@
                             Kalender Intensitas Aktivitas (90 Hari Terakhir)
                         </h2>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                            Konsistensi kontribusi harian di sistem Receiving PKT
+                            Konsistensi kontribusi harian di sistem {{ $unitSystemLabel }}
                         </p>
                     </div>
                 </div>
@@ -631,7 +620,7 @@
                             Log Aktivitas Sistem
                         </h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Riwayat tindakan terbaru yang dilakukan oleh {{ $member->name }} di sistem Receiving PKT.
+                            Riwayat tindakan terbaru yang dilakukan oleh {{ $member->name }} di sistem {{ $unitSystemLabel }}.
                         </p>
                     </div>
 
@@ -641,7 +630,7 @@
                         <input
                             type="search"
                             wire:model.live.debounce.300ms="search"
-                            placeholder="Cari no. DO, PO, GRS, Transmittal..."
+                            placeholder="{{ $activitySearchPlaceholder }}"
                             class="w-full pl-9 pr-4 py-2 text-xs rounded-full bg-slate-50 dark:bg-[#0F141C] border border-black/[0.09] dark:border-white/[0.1] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:border-[#F47920] focus:ring-2 focus:ring-[#F47920]/20 focus:outline-none"
                         />
                     </div>

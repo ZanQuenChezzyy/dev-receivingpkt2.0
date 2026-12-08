@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\User;
 use App\Services\BadgeMilestoneService;
+use App\Services\PortalAccessService;
 use App\Services\UserActivityLogService;
 use App\Services\UserProfileGamificationService;
 use Filament\Notifications\Notification;
@@ -54,7 +55,7 @@ class MemberProfile extends Page
 
     public function setCategory(string $category): void
     {
-        if (array_key_exists($category, UserActivityLogService::categories())) {
+        if (array_key_exists($category, $this->categoryOptions)) {
             $this->category = $category;
             $this->limit = 25;
             unset($this->activityFeed);
@@ -114,13 +115,28 @@ class MemberProfile extends Page
         return User::query()->with('roles')->findOrFail($this->profileUserId);
     }
 
+    #[Computed]
+    public function activityScope(): string
+    {
+        return app(PortalAccessService::class)->resolveUserActivityScope($this->profileUser);
+    }
+
     /**
-     * @return array{total: int, receiving_grs: int, warehouse_mir: int, invoice_monitoring: int}
+     * @return array<string, mixed>
      */
     #[Computed]
     public function summaryCounts(): array
     {
-        return app(UserActivityLogService::class)->getSummaryCounts($this->profileUser);
+        return app(UserActivityLogService::class)->getSummaryCounts($this->profileUser, $this->activityScope);
+    }
+
+    /**
+     * @return list<array{label: string, value: int, subtitle: string, label_class: string}>
+     */
+    #[Computed]
+    public function summaryCards(): array
+    {
+        return app(UserActivityLogService::class)->summaryCardsForUser($this->profileUser, $this->activityScope);
     }
 
     /**
@@ -150,7 +166,7 @@ class MemberProfile extends Page
     #[Computed]
     public function activityHeatmap(): array
     {
-        return app(UserProfileGamificationService::class)->getActivityHeatmap($this->profileUser, 90);
+        return app(UserProfileGamificationService::class)->getActivityHeatmap($this->profileUser, 90, $this->activityScope);
     }
 
     /**
@@ -185,6 +201,7 @@ class MemberProfile extends Page
             category: $this->category,
             search: $this->search,
             limit: $this->limit,
+            scope: $this->activityScope,
         );
     }
 
@@ -194,6 +211,6 @@ class MemberProfile extends Page
     #[Computed]
     public function categoryOptions(): array
     {
-        return UserActivityLogService::categories();
+        return UserActivityLogService::categoriesForScope($this->activityScope);
     }
 }

@@ -17,16 +17,20 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Schema as DbSchema;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 class PlanningMaterialResource extends Resource
@@ -76,17 +80,37 @@ class PlanningMaterialResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
+            TextEntry::make('rop_live_preview')
+                ->hiddenLabel()
+                ->columnSpanFull()
+                ->state(fn (Get $get): HtmlString => new HtmlString(
+                    view('filament.planning-non-sp.components.material-rop-banner', [
+                        'boh' => $get('boh'),
+                        'boo' => $get('boo'),
+                        'qcQty' => $get('qc_qty'),
+                        'rop' => $get('rop'),
+                        'safetyStock' => $get('safety_stock'),
+                        'monthlyUsage' => $get('monthly_usage'),
+                        'uom' => $get('uom'),
+                    ])->render()
+                )),
+
             Section::make('Identitas Material & Komoditas')
+                ->description('Kode SAP, nama material, kelompok 6 komoditas Non-SP, serta PIC Drafter penanggung jawab.')
+                ->icon('heroicon-o-beaker')
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 3])->schema([
                         TextInput::make('material_code')
                             ->label('Kode Material SAP')
+                            ->placeholder('Contoh: 10002345')
+                            ->prefixIcon('heroicon-o-hashtag')
                             ->required()
                             ->maxLength(30)
                             ->unique(ignoreRecord: true),
 
                         TextInput::make('name')
                             ->label('Nama Material')
+                            ->placeholder('Nama resmi material sesuai master SAP')
                             ->required()
                             ->maxLength(255),
 
@@ -110,6 +134,7 @@ class PlanningMaterialResource extends Resource
                             ->label('Satuan (UoM)')
                             ->default('Kg')
                             ->required()
+                            ->live(onBlur: true)
                             ->maxLength(20),
 
                         Select::make('pic_user_id')
@@ -122,29 +147,35 @@ class PlanningMaterialResource extends Resource
                 ]),
 
             Section::make('Parameter Stok, Pemakaian, & ROP')
+                ->description('Perubahan BOH, BOO, pemakaian bulanan, dan ROP langsung memperbarui pratinjau status stok di atas.')
+                ->icon('heroicon-o-chart-bar')
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 4])->schema([
                         TextInput::make('boh')
                             ->label('BOH (Stok Gudang)')
                             ->numeric()
                             ->default(0)
+                            ->live(onBlur: true)
                             ->required(),
 
                         TextInput::make('boo')
                             ->label('BOO (PR/PO Berjalan)')
                             ->numeric()
                             ->default(0)
+                            ->live(onBlur: true)
                             ->required(),
 
                         TextInput::make('qc_qty')
                             ->label('Qty Sedang QC (Receiving)')
                             ->numeric()
-                            ->default(0),
+                            ->default(0)
+                            ->live(onBlur: true),
 
                         TextInput::make('monthly_usage')
                             ->label('Pemakaian / Bulan')
                             ->numeric()
                             ->default(0)
+                            ->live(onBlur: true)
                             ->required(),
                     ]),
 
@@ -157,39 +188,59 @@ class PlanningMaterialResource extends Resource
                         TextInput::make('safety_stock')
                             ->label('Safety Stock')
                             ->numeric()
-                            ->default(0),
+                            ->default(0)
+                            ->live(onBlur: true),
 
                         TextInput::make('rop')
                             ->label('Reorder Point (ROP)')
                             ->numeric()
                             ->default(0)
+                            ->live(onBlur: true)
                             ->required(),
                     ]),
                 ]),
 
             Section::make('Konfigurasi Formula OE & Template Teks PR')
+                ->description('Pengaturan metode kalkulasi OE (Present Value CIF vs Impor × Kurs BI) serta template spesifikasi & teks PR SAP.')
+                ->icon('heroicon-o-calculator')
                 ->schema([
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
-                        Toggle::make('is_import')
-                            ->label('Material Impor')
-                            ->default(false),
-
-                        Select::make('last_oe_format')
+                    Grid::make(['default' => 1, 'md' => 12])->schema([
+                        ToggleButtons::make('last_oe_format')
                             ->label('Format Kalkulasi OE')
                             ->options([
-                                'cif_pv' => 'Non-Impor (Present Value CIF)',
-                                'import_mp' => 'Impor (Harga Pasar/Kontrak × Kurs BI)',
+                                'cif_pv' => 'Non-Impor (PV CIF)',
+                                'import_mp' => 'Impor (Harga Pasar × Kurs BI)',
                             ])
+                            ->icons([
+                                'cif_pv' => 'heroicon-o-calculator',
+                                'import_mp' => 'heroicon-o-globe-asia-australia',
+                            ])
+                            ->colors([
+                                'cif_pv' => 'info',
+                                'import_mp' => 'warning',
+                            ])
+                            ->inline()
                             ->default('cif_pv')
+                            ->live()
                             ->required()
-                            ->native(false),
+                            ->columnSpan(['default' => 1, 'md' => 8]),
 
+                        Toggle::make('is_import')
+                            ->label('Material Impor')
+                            ->inline(false)
+                            ->default(false)
+                            ->columnSpan(['default' => 1, 'md' => 4]),
+                    ]),
+
+                    Grid::make(['default' => 1, 'md' => 2])->schema([
                         TextInput::make('market_or_contract_price_usd')
                             ->label('Harga Pasar / Kontrak (USD)')
+                            ->prefix('USD')
                             ->numeric(),
 
                         TextInput::make('bi_exchange_rate')
                             ->label('Referensi Kurs BI (IDR)')
+                            ->prefix('Rp')
                             ->numeric(),
                     ]),
 

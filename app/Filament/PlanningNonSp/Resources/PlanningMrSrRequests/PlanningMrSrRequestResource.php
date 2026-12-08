@@ -19,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
@@ -78,45 +79,81 @@ class PlanningMrSrRequestResource extends Resource
     {
         return $schema->components([
             Section::make('Registrasi Permohonan MR / SR (PPBJ & Distribusi Drafter)')
+                ->description('Pencatatan permohonan masuk dari unit kerja, pengelompokan komoditas, serta jalur internal PKT atau sentralisasi PI.')
+                ->icon('heroicon-o-inbox-stack')
                 ->schema([
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
+                    Grid::make(['default' => 1, 'md' => 12])->schema([
                         TextInput::make('no_mr_sr')
                             ->label('Nomor MR / SR')
+                            ->placeholder('Contoh: MR-2026-0014')
+                            ->prefixIcon('heroicon-o-hashtag')
                             ->required()
                             ->maxLength(50)
-                            ->unique(ignoreRecord: true),
+                            ->unique(ignoreRecord: true)
+                            ->columnSpan(['default' => 1, 'md' => 4]),
 
-                        Select::make('request_type')
+                        ToggleButtons::make('request_type')
                             ->label('Jenis Permohonan')
                             ->options([
-                                'MR' => 'Material Requisition (MR)',
-                                'SR' => 'Service Requisition (SR)',
+                                'MR' => 'Material (MR)',
+                                'SR' => 'Jasa (SR)',
                             ])
+                            ->icons([
+                                'MR' => 'heroicon-o-cube',
+                                'SR' => 'heroicon-o-wrench-screwdriver',
+                            ])
+                            ->colors([
+                                'MR' => 'info',
+                                'SR' => 'warning',
+                            ])
+                            ->inline()
                             ->default('MR')
                             ->required()
-                            ->native(false),
-
-                        Select::make('status')
-                            ->label('Status Monitoring')
-                            ->options(PlanningMrSrRequest::STATUS_OPTIONS)
-                            ->default('IN PROGRESS')
-                            ->required()
-                            ->native(false),
+                            ->columnSpan(['default' => 1, 'md' => 4]),
 
                         DatePicker::make('received_at_ppbj')
                             ->label('Tanggal Masuk PPBJ')
-                            ->default(now()),
+                            ->default(now())
+                            ->columnSpan(['default' => 1, 'md' => 4]),
                     ]),
+
+                    ToggleButtons::make('status')
+                        ->label('Status Monitoring')
+                        ->options(PlanningMrSrRequest::STATUS_OPTIONS)
+                        ->colors([
+                            'IN PROGRESS' => 'primary',
+                            'HOLD' => 'warning',
+                            'PROCUREX' => 'info',
+                            'PR-U' => 'info',
+                            'OK' => 'success',
+                            'REALISASI' => 'success',
+                            'REJECT / BATAL' => 'danger',
+                        ])
+                        ->inline()
+                        ->default('IN PROGRESS')
+                        ->required(),
 
                     Grid::make(['default' => 1, 'md' => 2])->schema([
                         TextInput::make('title')
                             ->label('Uraian Permohonan Material / Jasa')
+                            ->placeholder('Ringkasan kebutuhan barang / jasa yang diminta unit')
                             ->required()
                             ->maxLength(255),
 
                         Select::make('requesting_unit_id')
                             ->label('Unit Kerja Pemohon')
                             ->relationship('requestingUnit', 'name')
+                            ->createOptionForm([
+                                TextInput::make('name')
+                                    ->label('Nama Unit Kerja / Bagian')
+                                    ->placeholder('Contoh: RENDALHAR P1A')
+                                    ->required()
+                                    ->maxLength(150),
+                                TextInput::make('pic_email')
+                                    ->label('Email PIC Unit (opsional)')
+                                    ->email()
+                                    ->maxLength(180),
+                            ])
                             ->searchable()
                             ->preload()
                             ->native(false),
@@ -132,6 +169,7 @@ class PlanningMrSrRequestResource extends Resource
 
                         TextInput::make('estimated_value_idr')
                             ->label('Estimasi Nilai (Rp)')
+                            ->prefix('Rp')
                             ->numeric()
                             ->default(0),
 
@@ -156,6 +194,8 @@ class PlanningMrSrRequestResource extends Resource
                 ]),
 
             Section::make('Berkas Folder 01 PR & MR')
+                ->description('Dokumen pendukung dari unit peminta dan catatan tindak lanjut atau alasan penolakan.')
+                ->icon('heroicon-o-folder-open')
                 ->schema([
                     FileUpload::make('folder_attachment_path')
                         ->label('Unggah Dokumen Pendukung (Folder 01 PR & MR)')

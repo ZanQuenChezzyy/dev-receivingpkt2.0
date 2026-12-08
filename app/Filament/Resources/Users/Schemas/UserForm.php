@@ -174,7 +174,7 @@ class UserForm
 
                                         TextInput::make('profile_title')
                                             ->label('Judul / Gelar Singkat')
-                                            ->placeholder('Contoh: Senior Receiving')
+                                            ->placeholder('Contoh: Senior Perencanaan / Receiving')
                                             ->prefixIcon('heroicon-o-sparkles')
                                             ->maxLength(60)
                                             ->datalist(fn (?User $record): array => ProfileRewardCatalog::unlockedTitlePresets($record))

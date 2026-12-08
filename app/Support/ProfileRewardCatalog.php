@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Services\PortalAccessService;
 use App\Services\UserActivityLogService;
 use App\Services\UserProfileGamificationService;
 
@@ -41,7 +42,7 @@ class ProfileRewardCatalog
         return [
             self::COVER_DEFAULT => [
                 'label' => 'Bawaan Sistem (PKT Biru–Oranye)',
-                'description' => 'Gradasi korporat standar Receiving PKT.',
+                'description' => 'Gradasi korporat standar Departemen PP&P PKT.',
                 'min_activities' => 0,
                 'top_contributor_unlock' => false,
                 'gradient' => 'linear-gradient(115deg, #0054A6 0%, #0B67C2 55%, #F47920 100%)',
@@ -99,12 +100,28 @@ class ProfileRewardCatalog
     }
 
     /**
-     * Daftar preset judul/gelar singkat beserta syarat pembukaannya.
+     * Daftar preset judul/gelar singkat sesuai unit kerja pengguna beserta syarat pembukaannya.
      *
      * @return list<array{label: string, min_activities: int, top_contributor_unlock: bool}>
      */
-    public static function titlePresets(): array
+    public static function titlePresets(?User $user = null): array
     {
+        $scope = $user instanceof User
+            ? app(PortalAccessService::class)->resolveUserActivityScope($user)
+            : 'receiving';
+
+        if ($scope === 'planning_non_sp') {
+            return [
+                ['label' => 'Tim Perencanaan Non-SP PKT', 'min_activities' => 0, 'top_contributor_unlock' => false],
+                ['label' => 'Fokus Akurasi & Ketepatan OE', 'min_activities' => 0, 'top_contributor_unlock' => false],
+                ['label' => 'Penggerak Perencanaan Pengadaan', 'min_activities' => 500, 'top_contributor_unlock' => false],
+                ['label' => 'Senior Perencanaan Non-SP', 'min_activities' => 1000, 'top_contributor_unlock' => false],
+                ['label' => 'Andalan Evaluasi Stok & PR', 'min_activities' => 2500, 'top_contributor_unlock' => false],
+                ['label' => 'Pilar Kinerja Perencanaan', 'min_activities' => 5000, 'top_contributor_unlock' => false],
+                ['label' => 'Top Kontributor PP&P', 'min_activities' => 10000, 'top_contributor_unlock' => true],
+            ];
+        }
+
         return [
             ['label' => 'Tim Receiving PKT', 'min_activities' => 0, 'top_contributor_unlock' => false],
             ['label' => 'Fokus Akurasi & Ketepatan', 'min_activities' => 0, 'top_contributor_unlock' => false],
@@ -226,16 +243,17 @@ class ProfileRewardCatalog
      */
     public static function unlockedTitlePresets(?User $user, ?int $activityCount = null, ?bool $isTopContributor = null): array
     {
+        $presets = self::titlePresets($user);
         $fullAccess = (bool) $user?->hasFullExclusiveBadgeAccess();
         if ($fullAccess) {
-            return array_values(array_map(static fn (array $item): string => $item['label'], self::titlePresets()));
+            return array_values(array_map(static fn (array $item): string => $item['label'], $presets));
         }
 
         $top = $isTopContributor ?? ($user ? (app(UserProfileGamificationService::class)->isLastMonthTopContributor((int) $user->getKey()) !== null) : false);
         $count = $activityCount ?? ($user ? (int) (app(UserActivityLogService::class)->getSummaryCounts($user)['total'] ?? 0) : 0);
 
         $unlocked = [];
-        foreach (self::titlePresets() as $item) {
+        foreach ($presets as $item) {
             if ($item['min_activities'] <= 0 || $count >= $item['min_activities'] || ($item['top_contributor_unlock'] && $top)) {
                 $unlocked[] = $item['label'];
             }

@@ -3,6 +3,10 @@
 namespace App\Services;
 
 use App\Filament\Pages\NonStockAgingMonitoring;
+use App\Filament\PlanningNonSp\Resources\PlanningClarifications\PlanningClarificationResource;
+use App\Filament\PlanningNonSp\Resources\PlanningMaterials\PlanningMaterialResource;
+use App\Filament\PlanningNonSp\Resources\PlanningMrSrRequests\PlanningMrSrRequestResource;
+use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\PlanningPurchaseRequisitionResource;
 use App\Filament\Resources\CashierTransmittals\CashierTransmittalResource;
 use App\Filament\Resources\DeliveryOrderReceipts\DeliveryOrderReceiptResource;
 use App\Filament\Resources\GrsRdtvs\GrsRdtvResource;
@@ -25,6 +29,11 @@ use App\Models\MonitoringChemical;
 use App\Models\MonitoringKarung;
 use App\Models\MonitoringNpk;
 use App\Models\NonStockAgingLog;
+use App\Models\PlanningClarification;
+use App\Models\PlanningMaterial;
+use App\Models\PlanningMrSrRequest;
+use App\Models\PlanningPrHistory;
+use App\Models\PlanningPurchaseRequisition;
 use App\Models\QcHistory;
 use App\Models\RdtvCompliance;
 use App\Models\Transmittal;
@@ -55,6 +64,14 @@ class UserActivityLogService
 
     public const CATEGORY_MONITORING = 'monitoring';
 
+    public const CATEGORY_PLANNING_PR = 'planning_pr';
+
+    public const CATEGORY_PLANNING_MR_SR = 'planning_mr_sr';
+
+    public const CATEGORY_PLANNING_CLARIFICATION = 'planning_clarification';
+
+    public const CATEGORY_PLANNING_STOCK = 'planning_stock';
+
     /**
      * Cache keberadaan tabel per instance untuk keamanan pada pengujian skema parsial.
      *
@@ -63,17 +80,19 @@ class UserActivityLogService
     private array $tableExistsCache = [];
 
     /**
-     * Cache per-request ringkasan aktivitas per user untuk mencegah query berulang dalam satu render.
+     * Cache per-request ringkasan aktivitas per user+scope untuk mencegah query berulang dalam satu render.
      *
-     * @var array<int, array{total: int, receiving_grs: int, warehouse_mir: int, invoice_monitoring: int}>
+     * @var array<string, array<string, mixed>>
      */
     private static array $summaryMemo = [];
 
     public static function flushSummaryCache(?int $userId = null): void
     {
         if ($userId !== null) {
-            unset(self::$summaryMemo[$userId]);
-            Cache::forget("pkt_user_activity_summary_v1_{$userId}");
+            foreach (['receiving', 'planning_non_sp', 'all'] as $sc) {
+                unset(self::$summaryMemo["{$userId}:{$sc}"]);
+                Cache::forget("pkt_user_activity_summary_v2_{$userId}_{$sc}");
+            }
 
             return;
         }
@@ -82,12 +101,32 @@ class UserActivityLogService
     }
 
     /**
-     * Daftar tab filter kategori aktivitas pengguna.
+     * Daftar tab filter kategori aktivitas pengguna (default Receiving untuk kompatibilitas).
      *
      * @return array<string, string>
      */
     public static function categories(): array
     {
+        return self::categoriesForScope('receiving');
+    }
+
+    /**
+     * Daftar tab filter kategori aktivitas pengguna sesuai unit kerja (Receiving vs Perencanaan Non-SP).
+     *
+     * @return array<string, string>
+     */
+    public static function categoriesForScope(string $scope): array
+    {
+        if ($scope === 'planning_non_sp') {
+            return [
+                self::CATEGORY_ALL => 'Semua',
+                self::CATEGORY_PLANNING_PR => 'Pusat PR & Persetujuan',
+                self::CATEGORY_PLANNING_MR_SR => 'MR / SR & PR ke PI',
+                self::CATEGORY_PLANNING_CLARIFICATION => 'Klarifikasi User',
+                self::CATEGORY_PLANNING_STOCK => 'Stok Komoditas & OE',
+            ];
+        }
+
         return [
             self::CATEGORY_ALL => 'Semua',
             self::CATEGORY_RECEIVING => 'Penerimaan DO',
@@ -100,34 +139,83 @@ class UserActivityLogService
     }
 
     /**
-     * Menghitung ringkasan jumlah aktivitas pengguna pada empat kelompok besar sistem.
+     * Menghitung ringkasan jumlah aktivitas pengguna sesuai unit kerjanya (Receiving vs Perencanaan Non-SP).
      *
      * @return array{
+     *     scope: string,
      *     total: int,
      *     receiving_grs: int,
      *     warehouse_mir: int,
-     *     invoice_monitoring: int
+     *     invoice_monitoring: int,
+     *     planning_pr: int,
+     *     planning_mr_sr: int,
+     *     planning_clarification_stock: int
      * }
      */
-    public function getSummaryCounts(User $user): array
+    public function getSummaryCounts(User $user, ?string $scope = null): array
     {
+        $resolvedScope = $scope ?? app(PortalAccessService::class)->resolveUserActivityScope($user);
         $userId = (int) $user->getKey();
         if ($userId <= 0) {
             return [
+                'scope' => $resolvedScope,
                 'total' => 0,
                 'receiving_grs' => 0,
                 'warehouse_mir' => 0,
                 'invoice_monitoring' => 0,
+                'planning_pr' => 0,
+                'planning_mr_sr' => 0,
+                'planning_clarification_stock' => 0,
             ];
         }
 
+        $memoKey = "{$userId}:{$resolvedScope}";
         $useCache = ! app()->runningUnitTests();
 
-        if ($useCache && array_key_exists($userId, self::$summaryMemo)) {
-            return self::$summaryMemo[$userId];
+        if ($useCache && array_key_exists($memoKey, self::$summaryMemo)) {
+            return self::$summaryMemo[$memoKey];
         }
 
-        $compute = function () use ($userId): array {
+        $compute = function () use ($userId, $resolvedScope): array {
+            if ($resolvedScope === 'planning_non_sp') {
+                $prHistoryCount = $this->safeCount('planning_pr_histories', fn (): int => PlanningPrHistory::query()
+                    ->where('actor_id', $userId)
+                    ->count());
+                $prDraftCount = $this->safeCount('planning_purchase_requisitions', fn (): int => PlanningPurchaseRequisition::query()
+                    ->where('pic_user_id', $userId)
+                    ->whereDoesntHave('histories', fn ($q) => $q->where('actor_id', $userId))
+                    ->count());
+                $mrSrCount = $this->safeCount('planning_mr_sr_requests', fn (): int => PlanningMrSrRequest::query()
+                    ->where(fn ($q) => $q->where('registered_by', $userId)->orWhere('pic_user_id', $userId))
+                    ->count());
+                $clarifCount = $this->safeCount('planning_clarifications', fn (): int => PlanningClarification::query()
+                    ->where(fn ($q) => $q
+                        ->where('responded_by', $userId)
+                        ->orWhere('reviewed_by', $userId)
+                        ->orWhere('sap_processed_by', $userId)
+                        ->orWhere('sap_checked_by', $userId)
+                        ->orWhere('avp_signed_by', $userId)
+                        ->orWhere('avp_initialed_by', $userId))
+                    ->count());
+                $stockCount = $this->safeCount('planning_materials', fn (): int => PlanningMaterial::query()
+                    ->where('pic_user_id', $userId)
+                    ->count());
+
+                $planningPr = $prHistoryCount + $prDraftCount;
+                $planningClarifStock = $clarifCount + $stockCount;
+
+                return [
+                    'scope' => 'planning_non_sp',
+                    'total' => $planningPr + $mrSrCount + $planningClarifStock,
+                    'receiving_grs' => 0,
+                    'warehouse_mir' => 0,
+                    'invoice_monitoring' => 0,
+                    'planning_pr' => $planningPr,
+                    'planning_mr_sr' => $mrSrCount,
+                    'planning_clarification_stock' => $planningClarifStock,
+                ];
+            }
+
             $doCount = $this->safeCount('delivery_order_receipts', fn (): int => DeliveryOrderReceipt::query()
                 ->where(fn ($q) => $q->where('created_by', $userId)->orWhere('received_by', $userId))
                 ->count());
@@ -159,10 +247,14 @@ class UserActivityLogService
             $invoiceMonitoring = $invPicCount + $emailLogCount + $cashierCount + $karungCount + $chemCount + $npkCount + $agingLogCount;
 
             return [
+                'scope' => 'receiving',
                 'total' => $receivingGrs + $warehouseMir + $invoiceMonitoring,
                 'receiving_grs' => $receivingGrs,
                 'warehouse_mir' => $warehouseMir,
                 'invoice_monitoring' => $invoiceMonitoring,
+                'planning_pr' => 0,
+                'planning_mr_sr' => 0,
+                'planning_clarification_stock' => 0,
             ];
         };
 
@@ -170,15 +262,81 @@ class UserActivityLogService
             return $compute();
         }
 
-        return self::$summaryMemo[$userId] = Cache::remember(
-            "pkt_user_activity_summary_v1_{$userId}",
+        return self::$summaryMemo[$memoKey] = Cache::remember(
+            "pkt_user_activity_summary_v2_{$userId}_{$resolvedScope}",
             60,
             $compute,
         );
     }
 
     /**
-     * Mengambil lini masa aktivitas terbaru milik pengguna lintas seluruh modul.
+     * Menyusun 4 kartu ringkasan KPI untuk halaman Profil Pengguna sesuai ruang lingkup kerjanya.
+     *
+     * @return list<array{label: string, value: int, subtitle: string, label_class: string}>
+     */
+    public function summaryCardsForUser(User $user, ?string $scope = null): array
+    {
+        $summary = $this->getSummaryCounts($user, $scope);
+
+        if ($summary['scope'] === 'planning_non_sp') {
+            return [
+                [
+                    'label' => 'Total Aktivitas',
+                    'value' => (int) $summary['total'],
+                    'subtitle' => 'Tercatat di Perencanaan Non-SP',
+                    'label_class' => 'text-slate-400 dark:text-slate-500',
+                ],
+                [
+                    'label' => 'Pusat PR & Approval',
+                    'value' => (int) $summary['planning_pr'],
+                    'subtitle' => 'Draft OE, Review, AVP, & VP',
+                    'label_class' => 'text-[#F47920]',
+                ],
+                [
+                    'label' => 'MR / SR & PR ke PI',
+                    'value' => (int) $summary['planning_mr_sr'],
+                    'subtitle' => 'Registrasi PPBJ & PR-U',
+                    'label_class' => 'text-[#0054A6] dark:text-[#83A2DB]',
+                ],
+                [
+                    'label' => 'Klarifikasi & Stok',
+                    'value' => (int) $summary['planning_clarification_stock'],
+                    'subtitle' => 'Klarifikasi User & 6 Komoditas',
+                    'label_class' => 'text-emerald-600 dark:text-emerald-400',
+                ],
+            ];
+        }
+
+        return [
+            [
+                'label' => 'Total Aktivitas',
+                'value' => (int) $summary['total'],
+                'subtitle' => 'Tercatat di modul Receiving',
+                'label_class' => 'text-slate-400 dark:text-slate-500',
+            ],
+            [
+                'label' => 'Penerimaan & GRS',
+                'value' => (int) $summary['receiving_grs'],
+                'subtitle' => 'DO, GRS/RDTV, & QC',
+                'label_class' => 'text-[#F47920]',
+            ],
+            [
+                'label' => 'Gudang & MIR',
+                'value' => (int) $summary['warehouse_mir'],
+                'subtitle' => 'Transmittal, MB51, & MIR',
+                'label_class' => 'text-[#0054A6] dark:text-[#83A2DB]',
+            ],
+            [
+                'label' => 'Invoice & Monitoring',
+                'value' => (int) $summary['invoice_monitoring'],
+                'subtitle' => 'Invoice, Kasir, & Monitoring',
+                'label_class' => 'text-emerald-600 dark:text-emerald-400',
+            ],
+        ];
+    }
+
+    /**
+     * Mengambil lini masa aktivitas terbaru milik pengguna sesuai unit kerjanya.
      *
      * @return array{
      *     items: list<array{
@@ -197,25 +355,31 @@ class UserActivityLogService
      *     total_fetched: int
      * }
      */
-    public function getActivities(User $user, string $category = self::CATEGORY_ALL, string $search = '', int $limit = 25): array
-    {
+    public function getActivities(
+        User $user,
+        string $category = self::CATEGORY_ALL,
+        string $search = '',
+        int $limit = 25,
+        ?string $scope = null,
+    ): array {
+        $resolvedScope = $scope ?? app(PortalAccessService::class)->resolveUserActivityScope($user);
         $userId = (int) $user->getKey();
         $cleanSearch = Str::lower(trim($search));
 
         if (! app()->runningUnitTests() && $category === self::CATEGORY_ALL && $cleanSearch === '' && $limit === 25) {
             $viewerId = (int) (Auth::id() ?? 0);
-            $cacheKey = "pkt_user_activity_feed_v2_{$userId}_v{$viewerId}";
+            $cacheKey = "pkt_user_activity_feed_v3_{$userId}_{$resolvedScope}_v{$viewerId}";
 
             $cached = Cache::remember(
                 $cacheKey,
                 30,
-                fn (): array => $this->dehydrateFeedForCache($this->buildActivities($userId, $category, '', $limit)),
+                fn (): array => $this->dehydrateFeedForCache($this->buildActivities($userId, $category, '', $limit, $resolvedScope)),
             );
 
             return $this->rehydrateFeedFromCache($cached);
         }
 
-        return $this->buildActivities($userId, $category, $cleanSearch, $limit);
+        return $this->buildActivities($userId, $category, $cleanSearch, $limit, $resolvedScope);
     }
 
     /**
@@ -287,45 +451,69 @@ class UserActivityLogService
      *     total_fetched: int
      * }
      */
-    private function buildActivities(int $userId, string $category, string $cleanSearch, int $limit): array
-    {
+    private function buildActivities(
+        int $userId,
+        string $category,
+        string $cleanSearch,
+        int $limit,
+        string $scope = 'receiving',
+    ): array {
         $perSourceLimit = min(max($limit + 15, 40), 150);
         $entries = [];
 
         $include = fn (string $cat): bool => $category === self::CATEGORY_ALL || $category === $cat;
 
-        if ($include(self::CATEGORY_RECEIVING)) {
-            $entries = array_merge($entries, $this->fetchDeliveryOrderActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchDelayLogActivities($userId, $perSourceLimit));
-        }
+        if ($scope === 'planning_non_sp') {
+            if ($include(self::CATEGORY_PLANNING_PR)) {
+                $entries = array_merge($entries, $this->fetchPlanningPrHistoryActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchPlanningPrPicActivities($userId, $perSourceLimit));
+            }
 
-        if ($include(self::CATEGORY_GRS_RDTV)) {
-            $entries = array_merge($entries, $this->fetchGrsRdtvActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchRdtvComplianceActivities($userId, $perSourceLimit));
-        }
+            if ($include(self::CATEGORY_PLANNING_MR_SR)) {
+                $entries = array_merge($entries, $this->fetchPlanningMrSrActivities($userId, $perSourceLimit));
+            }
 
-        if ($include(self::CATEGORY_INVOICING)) {
-            $entries = array_merge($entries, $this->fetchInvoicingEmailActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchCashierTransmittalActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchInvoicingPicActivities($userId, $perSourceLimit));
-        }
+            if ($include(self::CATEGORY_PLANNING_CLARIFICATION)) {
+                $entries = array_merge($entries, $this->fetchPlanningClarificationActivities($userId, $perSourceLimit));
+            }
 
-        if ($include(self::CATEGORY_WAREHOUSE)) {
-            $entries = array_merge($entries, $this->fetchWarehouseTransmittalActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchWarehouseBatchActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchTransmittalActivities($userId, $perSourceLimit));
-        }
+            if ($include(self::CATEGORY_PLANNING_STOCK)) {
+                $entries = array_merge($entries, $this->fetchPlanningMaterialActivities($userId, $perSourceLimit));
+            }
+        } else {
+            if ($include(self::CATEGORY_RECEIVING)) {
+                $entries = array_merge($entries, $this->fetchDeliveryOrderActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchDelayLogActivities($userId, $perSourceLimit));
+            }
 
-        if ($include(self::CATEGORY_MATERIAL_ISSUE)) {
-            $entries = array_merge($entries, $this->fetchMaterialIssueActivities($userId, $perSourceLimit));
-        }
+            if ($include(self::CATEGORY_GRS_RDTV)) {
+                $entries = array_merge($entries, $this->fetchGrsRdtvActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchRdtvComplianceActivities($userId, $perSourceLimit));
+            }
 
-        if ($include(self::CATEGORY_MONITORING)) {
-            $entries = array_merge($entries, $this->fetchQcHistoryActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchMonitoringKarungActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchMonitoringChemicalActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchMonitoringNpkActivities($userId, $perSourceLimit));
-            $entries = array_merge($entries, $this->fetchNonStockAgingLogActivities($userId, $perSourceLimit));
+            if ($include(self::CATEGORY_INVOICING)) {
+                $entries = array_merge($entries, $this->fetchInvoicingEmailActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchCashierTransmittalActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchInvoicingPicActivities($userId, $perSourceLimit));
+            }
+
+            if ($include(self::CATEGORY_WAREHOUSE)) {
+                $entries = array_merge($entries, $this->fetchWarehouseTransmittalActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchWarehouseBatchActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchTransmittalActivities($userId, $perSourceLimit));
+            }
+
+            if ($include(self::CATEGORY_MATERIAL_ISSUE)) {
+                $entries = array_merge($entries, $this->fetchMaterialIssueActivities($userId, $perSourceLimit));
+            }
+
+            if ($include(self::CATEGORY_MONITORING)) {
+                $entries = array_merge($entries, $this->fetchQcHistoryActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchMonitoringKarungActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchMonitoringChemicalActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchMonitoringNpkActivities($userId, $perSourceLimit));
+                $entries = array_merge($entries, $this->fetchNonStockAgingLogActivities($userId, $perSourceLimit));
+            }
         }
 
         if ($cleanSearch !== '') {
@@ -981,21 +1169,257 @@ class UserActivityLogService
     }
 
     /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetchPlanningPrHistoryActivities(int $userId, int $limit): array
+    {
+        if (! $this->tableExists('planning_pr_histories')) {
+            return [];
+        }
+
+        try {
+            return PlanningPrHistory::query()
+                ->with('purchaseRequisition:id,pr_number,title,procurement_channel,status')
+                ->where('actor_id', $userId)
+                ->latest('created_at')
+                ->limit($limit)
+                ->get()
+                ->map(function (PlanningPrHistory $h): array {
+                    $pr = $h->purchaseRequisition;
+                    $prRef = filled($pr?->pr_number) ? "PR {$pr->pr_number}" : ('Draft PR #'.$h->planning_purchase_requisition_id);
+                    $actionLabel = match ($h->action) {
+                        'assist_update_draft' => 'Memperbarui draft',
+                        'submit_review' => 'Mengajukan ke Reviewer',
+                        'approve_review' => 'Menyetujui Review',
+                        'approve_avp' => 'Menyetujui tahap AVP',
+                        'release_vp' => 'Merilis PR (VP PP&P)',
+                        'hold' => 'Menahan (Hold)',
+                        'resume_hold' => 'Membuka Hold',
+                        'return_to_drafter' => 'Mengembalikan ke Drafter',
+                        default => Str::headline($h->action),
+                    };
+
+                    return [
+                        'id' => "plan-pr-hist-{$h->id}",
+                        'category' => self::CATEGORY_PLANNING_PR,
+                        'category_label' => 'Pusat PR & Persetujuan',
+                        'accent' => 'orange',
+                        'icon' => 'heroicon-o-clipboard-document-list',
+                        'title' => "{$actionLabel} {$prRef}",
+                        'subtitle' => Str::limit(trim((string) ($h->notes ?: $pr?->title ?: 'Aktivitas alur kerja Pusat PR.')), 110),
+                        'meta' => array_values(array_filter([
+                            $pr?->procurement_channel ? "Jalur: {$pr->procurement_channel}" : null,
+                            $h->to_stage ? "Tahap {$h->to_stage}" : null,
+                            $pr?->status ? "Status: {$pr->status}" : null,
+                        ])),
+                        'timestamp' => $h->created_at ?? now(),
+                        'url' => $pr ? $this->resolveResourceUrl(PlanningPurchaseRequisitionResource::class, $pr, PortalAccessService::PANEL_PLANNING_NON_SP) : null,
+                    ];
+                })
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetchPlanningPrPicActivities(int $userId, int $limit): array
+    {
+        if (! $this->tableExists('planning_purchase_requisitions')) {
+            return [];
+        }
+
+        try {
+            return PlanningPurchaseRequisition::query()
+                ->where('pic_user_id', $userId)
+                ->whereDoesntHave('histories', fn ($q) => $q->where('actor_id', $userId))
+                ->latest('updated_at')
+                ->limit($limit)
+                ->get()
+                ->map(function (PlanningPurchaseRequisition $pr): array {
+                    $prRef = filled($pr->pr_number) ? "PR {$pr->pr_number}" : "Draft PR #{$pr->id}";
+
+                    return [
+                        'id' => "plan-pr-pic-{$pr->id}",
+                        'category' => self::CATEGORY_PLANNING_PR,
+                        'category_label' => 'Draft PR & OE',
+                        'accent' => 'orange',
+                        'icon' => 'heroicon-o-document-plus',
+                        'title' => "Menyusun {$prRef}",
+                        'subtitle' => Str::limit(trim((string) $pr->title), 100),
+                        'meta' => array_values(array_filter([
+                            "Jalur: {$pr->procurement_channel}",
+                            $pr->stageLabel(),
+                            "Status: {$pr->status}",
+                        ])),
+                        'timestamp' => $pr->updated_at ?? $pr->created_at ?? now(),
+                        'url' => $this->resolveResourceUrl(PlanningPurchaseRequisitionResource::class, $pr, PortalAccessService::PANEL_PLANNING_NON_SP),
+                    ];
+                })
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetchPlanningMrSrActivities(int $userId, int $limit): array
+    {
+        if (! $this->tableExists('planning_mr_sr_requests')) {
+            return [];
+        }
+
+        try {
+            return PlanningMrSrRequest::query()
+                ->where(fn ($q) => $q->where('registered_by', $userId)->orWhere('pic_user_id', $userId))
+                ->latest('updated_at')
+                ->limit($limit)
+                ->get()
+                ->map(function (PlanningMrSrRequest $r) use ($userId): array {
+                    $verb = ((int) $r->registered_by === $userId) ? 'Meregistrasi' : 'Menangani';
+
+                    return [
+                        'id' => "plan-mrsr-{$r->id}",
+                        'category' => self::CATEGORY_PLANNING_MR_SR,
+                        'category_label' => 'MR / SR & PR ke PI',
+                        'accent' => 'blue',
+                        'icon' => 'heroicon-o-inbox-stack',
+                        'title' => "{$verb} {$r->request_type} {$r->no_mr_sr}",
+                        'subtitle' => Str::limit(trim((string) $r->title), 100),
+                        'meta' => array_values(array_filter([
+                            $r->is_pi_centralized ? 'Sentralisasi PI' : 'Internal PKT',
+                            $r->is_routine_service ? 'SR Jasa Rutin' : null,
+                            "Status: {$r->status}",
+                        ])),
+                        'timestamp' => $r->updated_at ?? $r->created_at ?? now(),
+                        'url' => $this->resolveResourceUrl(PlanningMrSrRequestResource::class, $r, PortalAccessService::PANEL_PLANNING_NON_SP),
+                    ];
+                })
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetchPlanningClarificationActivities(int $userId, int $limit): array
+    {
+        if (! $this->tableExists('planning_clarifications')) {
+            return [];
+        }
+
+        try {
+            return PlanningClarification::query()
+                ->where(fn ($q) => $q
+                    ->where('responded_by', $userId)
+                    ->orWhere('reviewed_by', $userId)
+                    ->orWhere('sap_processed_by', $userId)
+                    ->orWhere('sap_checked_by', $userId)
+                    ->orWhere('avp_signed_by', $userId)
+                    ->orWhere('avp_initialed_by', $userId))
+                ->latest('updated_at')
+                ->limit($limit)
+                ->get()
+                ->map(function (PlanningClarification $c) use ($userId): array {
+                    $ref = $c->reference_no ?: "KL-{$c->id}";
+                    $roleAct = match (true) {
+                        (int) $c->avp_initialed_by === $userId => 'Memaraf akhir klarifikasi',
+                        (int) $c->avp_signed_by === $userId => 'Menandatangani klarifikasi',
+                        (int) $c->sap_checked_by === $userId => 'Memverifikasi perubahan PR SAP',
+                        (int) $c->sap_processed_by === $userId => 'Memproses klarifikasi di SAP',
+                        (int) $c->reviewed_by === $userId => 'Menyusun kesimpulan klarifikasi',
+                        default => 'Menjawab klarifikasi',
+                    };
+
+                    return [
+                        'id' => "plan-clarif-{$c->id}",
+                        'category' => self::CATEGORY_PLANNING_CLARIFICATION,
+                        'category_label' => 'Klarifikasi User',
+                        'accent' => 'emerald',
+                        'icon' => 'heroicon-o-envelope-open',
+                        'title' => "{$roleAct} {$ref}",
+                        'subtitle' => Str::limit(trim((string) $c->subject), 100),
+                        'meta' => array_values(array_filter([
+                            filled($c->pr_number) ? "PR: {$c->pr_number}" : null,
+                            "Langkah {$c->current_step}/9",
+                            "Status: {$c->status}",
+                        ])),
+                        'timestamp' => $c->updated_at ?? $c->created_at ?? now(),
+                        'url' => $this->resolveResourceUrl(PlanningClarificationResource::class, $c, PortalAccessService::PANEL_PLANNING_NON_SP),
+                    ];
+                })
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function fetchPlanningMaterialActivities(int $userId, int $limit): array
+    {
+        if (! $this->tableExists('planning_materials')) {
+            return [];
+        }
+
+        try {
+            return PlanningMaterial::query()
+                ->where('pic_user_id', $userId)
+                ->latest('updated_at')
+                ->limit($limit)
+                ->get()
+                ->map(fn (PlanningMaterial $m): array => [
+                    'id' => "plan-mat-{$m->id}",
+                    'category' => self::CATEGORY_PLANNING_STOCK,
+                    'category_label' => 'Stok Komoditas & ROP',
+                    'accent' => 'violet',
+                    'icon' => 'heroicon-o-beaker',
+                    'title' => "Mengelola evaluasi stok {$m->material_code} · {$m->name}",
+                    'subtitle' => 'BOH '.number_format((float) $m->boh, 0, ',', '.').' · BOO '.number_format((float) $m->boo, 0, ',', '.')." {$m->uom}",
+                    'meta' => array_values(array_filter([
+                        $m->stockLevelLabel(),
+                        'ROP: '.number_format((float) $m->rop, 0, ',', '.')." {$m->uom}",
+                    ])),
+                    'timestamp' => $m->updated_at ?? $m->created_at ?? now(),
+                    'url' => $this->resolveResourceUrl(PlanningMaterialResource::class, $m, PortalAccessService::PANEL_PLANNING_NON_SP),
+                ])
+                ->all();
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
      * @param  class-string<resource>  $resource
      */
-    private function resolveResourceUrl(string $resource, Model $record): ?string
-    {
+    private function resolveResourceUrl(
+        string $resource,
+        Model $record,
+        string $panelId = PortalAccessService::PANEL_RECEIVING,
+    ): ?string {
         try {
+            $viewer = Auth::user();
+            if ($viewer instanceof User && ! app(PortalAccessService::class)->canAccessPanel($viewer, $panelId)) {
+                return null;
+            }
+
             if (! $resource::canAccess()) {
                 return null;
             }
 
             if ($resource::hasPage('view') && $resource::canView($record)) {
-                return $resource::getUrl('view', ['record' => $record]);
+                return $resource::getUrl('view', ['record' => $record], panel: $panelId);
             }
 
             if ($resource::hasPage('edit') && $resource::canEdit($record)) {
-                return $resource::getUrl('edit', ['record' => $record]);
+                return $resource::getUrl('edit', ['record' => $record], panel: $panelId);
             }
 
             return null;

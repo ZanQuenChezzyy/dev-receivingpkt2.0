@@ -17,10 +17,12 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
@@ -28,6 +30,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Schema as DbSchema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
@@ -77,16 +80,36 @@ class PlanningClarificationResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
+            TextEntry::make('clarification_stage_banner')
+                ->hiddenLabel()
+                ->columnSpanFull()
+                ->state(fn (?PlanningClarification $record, Get $get): HtmlString => new HtmlString(
+                    view('filament.planning-non-sp.components.clarification-stage-stepper', [
+                        'currentStep' => $record?->current_step ?? 1,
+                        'status' => $record?->status ?? 'Diterima Admin Surat',
+                        'referenceNo' => $get('reference_no') ?: $record?->reference_no,
+                        'prNumber' => $get('pr_number') ?: $record?->pr_number,
+                        'isEtaOnly' => (bool) ($get('is_eta_only_change') ?? $record?->is_eta_only_change ?? false),
+                        'overdueDays' => $record?->overdueDays() ?? 0,
+                    ])->render()
+                )),
+
             Section::make('Identitas Surat Klarifikasi Pengadaan & User Tujuan (1–2 Akun)')
+                ->description('Registrasi surat masuk dari Pengadaan, penentuan SLA jawaban, serta pemilihan 1–2 akun User Departemen tujuan.')
+                ->icon('heroicon-o-envelope-open')
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 4])->schema([
                         TextInput::make('reference_no')
                             ->label('No. Referensi Klarifikasi')
                             ->placeholder('Otomatis bila dikosongkan')
+                            ->prefixIcon('heroicon-o-hashtag')
+                            ->live(onBlur: true)
                             ->maxLength(50),
 
                         TextInput::make('pr_number')
                             ->label('Nomor PR SAP')
+                            ->placeholder('Contoh: 1100045678')
+                            ->live(onBlur: true)
                             ->maxLength(40),
 
                         TextInput::make('mr_sr_number')
@@ -101,11 +124,13 @@ class PlanningClarificationResource extends Resource
                     Grid::make(['default' => 1, 'md' => 2])->schema([
                         TextInput::make('subject')
                             ->label('Pokok Klarifikasi')
+                            ->placeholder('Ringkasan pokok klarifikasi teknis / harga / jadwal')
                             ->required()
                             ->maxLength(255),
 
                         TextInput::make('procurement_sender_email')
                             ->label('Email Pengirim Pengadaan (Tujuan Balasan Langkah 9)')
+                            ->prefixIcon('heroicon-o-envelope')
                             ->email()
                             ->maxLength(180),
                     ]),
@@ -114,6 +139,17 @@ class PlanningClarificationResource extends Resource
                         Select::make('requesting_unit_id')
                             ->label('Unit Kerja Tujuan')
                             ->relationship('requestingUnit', 'name')
+                            ->createOptionForm([
+                                TextInput::make('name')
+                                    ->label('Nama Unit Kerja / Bagian')
+                                    ->placeholder('Contoh: RENDALHAR P1A')
+                                    ->required()
+                                    ->maxLength(150),
+                                TextInput::make('pic_email')
+                                    ->label('Email PIC Unit (opsional)')
+                                    ->email()
+                                    ->maxLength(180),
+                            ])
                             ->searchable()
                             ->preload()
                             ->native(false),
@@ -135,6 +171,7 @@ class PlanningClarificationResource extends Resource
 
                     Toggle::make('is_eta_only_change')
                         ->label('Hanya Perubahan ETA (pintas langsung dari Langkah 1 ke Langkah 6 Proses SAP Drafter)')
+                        ->live()
                         ->default(false),
 
                     Textarea::make('question_notes')
@@ -143,6 +180,8 @@ class PlanningClarificationResource extends Resource
                 ]),
 
             Section::make('Jawaban User Departemen, Kesimpulan Reviewer, & Tindak Lanjut SAP')
+                ->description('Dokumentasi balasan dari User Departemen (Langkah 4), kesimpulan Reviewer (Langkah 5), dan pembaruan PR SAP (Langkah 6–7).')
+                ->icon('heroicon-o-chat-bubble-left-right')
                 ->schema([
                     Textarea::make('user_response')
                         ->label('Jawaban User Departemen (Langkah 4)')
@@ -162,6 +201,8 @@ class PlanningClarificationResource extends Resource
                 ]),
 
             Section::make('Riwayat Surat Klarifikasi Multi-Putaran (Tahap 8.1 – 8.9)')
+                ->description('Arsip korespondensi resmi lintas VP / bagian untuk pemantauan putaran klarifikasi.')
+                ->icon('heroicon-o-document-duplicate')
                 ->collapsed()
                 ->schema([
                     Repeater::make('letters')

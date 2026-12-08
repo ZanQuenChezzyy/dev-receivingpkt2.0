@@ -188,6 +188,32 @@ class PortalAccessService
     }
 
     /**
+     * Menentukan ruang lingkup aktivitas profil pengguna ('planning_non_sp', 'receiving', atau 'all')
+     * agar pengguna Perencanaan Non-SP hanya menampilkan aktivitas & kategori kerjanya sendiri (tanpa bocor data Receiving).
+     */
+    public function resolveUserActivityScope(User $user, ?string $activePanelId = null): string
+    {
+        $canReceiving = $this->canAccessPanel($user, self::PANEL_RECEIVING);
+        $canPlanning = $this->canAccessPanel($user, self::PANEL_PLANNING_NON_SP);
+
+        if ($canPlanning && ! $canReceiving) {
+            return 'planning_non_sp';
+        }
+
+        if ($canReceiving && ! $canPlanning) {
+            return 'receiving';
+        }
+
+        if ($canPlanning && $canReceiving) {
+            $panelId = $activePanelId ?? Filament::getCurrentPanel()?->getId();
+
+            return $panelId === self::PANEL_PLANNING_NON_SP ? 'planning_non_sp' : 'receiving';
+        }
+
+        return $this->isExternalDepartmentUser($user) ? 'planning_non_sp' : 'receiving';
+    }
+
+    /**
      * Menentukan alamat tujuan otomatis setelah login tunggal berhasil.
      */
     public function resolvePostLoginUrl(User $user, ?string $intendedUrl = null): string
