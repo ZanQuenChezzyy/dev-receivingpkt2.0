@@ -86,7 +86,7 @@
                     $heroPortalService = app(\App\Services\PortalAccessService::class);
                     $heroPrimaryUrl = $heroUser instanceof \App\Models\User
                         ? $heroPortalService->resolvePostLoginUrl($heroUser)
-                        : url('/receiving/login');
+                        : url('/portal/login');
                 @endphp
                 <div class="flex flex-col sm:flex-row items-center gap-3.5 w-full sm:w-auto">
                     <a href="{{ $heroPrimaryUrl }}"

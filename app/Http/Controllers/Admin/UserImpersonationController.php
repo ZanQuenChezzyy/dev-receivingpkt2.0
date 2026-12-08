@@ -49,7 +49,7 @@ class UserImpersonationController extends Controller
         $impersonator = $impersonation->leave();
 
         if (! $impersonator instanceof User) {
-            return redirect()->to(url('/receiving/login'));
+            return redirect()->to(url('/portal/login'));
         }
 
         Notification::make()

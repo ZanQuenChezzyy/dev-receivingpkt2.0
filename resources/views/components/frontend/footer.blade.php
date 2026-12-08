@@ -38,7 +38,7 @@
                     @endauth
                     <a href="{{ route('frontend.list-material', ['activeTab' => 'NONSTOCK']) }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Material Non-Stock') }}</a>
                     <a href="{{ route('frontend.mir.create') }}" wire:navigate class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ __('Pengambilan (MIR)') }}</a>
-                    <a href="{{ auth()->check() ? filament()->getUrl() : filament()->getLoginUrl() }}" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ auth()->check() ? __('Dashboard Admin') : __('Login Admin') }}</a>
+                    <a href="{{ auth()->check() ? app(\App\Services\PortalAccessService::class)->resolvePostLoginUrl(auth()->user()) : url('/portal/login') }}" class="text-slate-500 dark:text-slate-400 hover:text-[#F47920] dark:hover:text-white transition-colors">{{ auth()->check() ? __('Dashboard Portal') : __('Login Portal PP&P') }}</a>
                 </div>
             </div>
 

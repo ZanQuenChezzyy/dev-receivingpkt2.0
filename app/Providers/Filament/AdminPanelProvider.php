@@ -7,23 +7,19 @@ use App\Filament\Livewire\LeftIconRail;
 use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EditProfile;
-use App\Filament\Pages\Login;
 use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureNpkIsFilled;
+use App\Http\Middleware\FilamentPortalAuthenticate;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
 use App\Support\UnitBrandCatalog;
-use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
-use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
-use Caresome\FilamentAuthDesigner\View\AuthDesignerRenderHook;
 use Caresome\FilamentNeobrutalism\NeobrutalismeTheme;
 use Devonab\FilamentEasyFooter\EasyFooterPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
 use Filament\Enums\UserMenuPosition;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -57,6 +53,7 @@ class AdminPanelProvider extends PanelProvider
             ->spaUrlExceptions(fn (): array => [
                 url('/'),
                 route('home'),
+                url('/portal/login'),
                 url('/perencanaan-non-sp'),
                 route('filament.admin.impersonate.leave'),
             ])
@@ -71,7 +68,6 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearchFieldKeyBindingSuffix()
             ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->login(Login::class)
             ->profile(EditProfile::class, isSimple: false)
             ->brandName(UnitBrandCatalog::brandText(UnitBrandCatalog::UNIT_RECEIVING))
             ->brandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_RECEIVING, dark: false))
@@ -141,14 +137,6 @@ class AdminPanelProvider extends PanelProvider
                 fn (): string => Blade::render('@include(\'filament.components.sidebar-pattern\')')
             )
             ->renderHook(
-                'panels::simple-page.start',
-                fn (): string => Blade::render('@include(\'filament.components.login-pattern\')')
-            )
-            ->renderHook(
-                'panels::auth.login.form.after',
-                fn (): string => Blade::render('<div class="mt-2"><x-filament::button tag="a" :href="route(\'home\')" color="gray" outlined icon="heroicon-o-home-modern" class="w-full">{{ __(\'Kembali ke Beranda\') }}</x-filament::button></div>')
-            )
-            ->renderHook(
                 'panels::body.end',
                 fn (): string => view('filament.components.impersonation-banner')->render()
                     .view('filament.components.framer-motion-effects')->render()
@@ -183,20 +171,8 @@ class AdminPanelProvider extends PanelProvider
                 EasyFooterPlugin::make()
                     ->withBorder()
                     ->withSentence('Receiving PKT v2.0 By Andereyan Muhammat. All rights reserved.')
-                    ->hiddenFromPages(['receiving/login', 'receiving/register', 'receiving/forgot-password'])
+                    ->hiddenFromPages(['portal/login', 'receiving/login', 'receiving/register', 'receiving/forgot-password'])
                     ->hiddenFromPagesEnabled(),
-                AuthDesignerPlugin::make()
-                    ->defaults(
-                        fn ($config) => $config
-                            ->media(asset('images/auth/background-auth-3.png'))
-                            ->mediaPosition(MediaPosition::Left)
-                            ->blur(2)
-                            ->mediasize('70%')
-                            ->renderHook(AuthDesignerRenderHook::MediaOverlay, fn () => view('auth.motivator-quotes'))
-                    )
-                    ->themeToggle(),
-                // StickyTableHeaderPlugin::make()
-                //     ->shouldScrollToTopOnPageChanged(enabled: true, behavior: "smooth"),
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -211,7 +187,7 @@ class AdminPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                Authenticate::class,
+                FilamentPortalAuthenticate::class,
                 EnsureNpkIsFilled::class,
             ]);
     }

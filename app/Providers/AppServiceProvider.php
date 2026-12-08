@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Http\Responses\PortalLoginResponse;
+use App\Http\Responses\PortalLogoutResponse;
 use App\Models\User;
 use Filament\Actions\ActionGroup;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
 use Filament\Forms\Components\DatePicker;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(LoginResponse::class, PortalLoginResponse::class);
+        $this->app->bind(LogoutResponse::class, PortalLogoutResponse::class);
     }
 
     /**

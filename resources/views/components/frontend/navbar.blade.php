@@ -236,7 +236,7 @@
                     $navIsDeptUser = $navUser instanceof \App\Models\User && $navPortalService->isExternalDepartmentUser($navUser);
                     $navDefaultUrl = $navUser instanceof \App\Models\User
                         ? $navPortalService->resolvePostLoginUrl($navUser)
-                        : url('/receiving/login');
+                        : url('/portal/login');
                 @endphp
 
                 @if (count($navPortals) > 1)

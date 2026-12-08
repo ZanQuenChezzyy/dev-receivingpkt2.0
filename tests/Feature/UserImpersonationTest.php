@@ -219,7 +219,7 @@ test('leaving impersonation logs out if original Developer lost role or was deac
     $developer->removeRole('Developer');
 
     $this->post(route('filament.admin.impersonate.leave'))
-        ->assertRedirect(url('/receiving/login'));
+        ->assertRedirect(url('/portal/login'));
 
     expect(Auth::check())->toBeFalse()
         ->and(UserImpersonationService::isImpersonating())->toBeFalse();

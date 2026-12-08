@@ -226,7 +226,24 @@ test('Home page preserves all existing Receiving features while presenting the 3
         ->assertSee('Pengambilan Barang (MIR)');
 });
 
-test('Unified Login allows Non-SP Drafter to authenticate from /receiving/login and redirects automatically to /perencanaan-non-sp', function (): void {
+test('Single unified login lives at /portal/login with neutral PP&P branding and all legacy/guest entry points redirect to it', function (): void {
+    $this->get('/portal/login')
+        ->assertOk()
+        ->assertSee('Departemen')
+        ->assertSee('PP&P');
+
+    $this->get('/login')->assertRedirect('/portal/login');
+    $this->get('/portal')->assertRedirect('/portal/login');
+    $this->get('/admin/login')->assertRedirect('/portal/login');
+    $this->get('/receiving/login')->assertRedirect('/portal/login');
+    $this->get('/perencanaan-non-sp/login')->assertRedirect('/portal/login');
+
+    $this->get('/receiving')->assertRedirect('/portal/login');
+    $this->get('/perencanaan-non-sp')->assertRedirect('/portal/login');
+    $this->get('/layanan-perencanaan/klarifikasi')->assertRedirect('/login');
+});
+
+test('Unified /portal/login allows Non-SP Drafter to authenticate and redirects automatically to /perencanaan-non-sp', function (): void {
     $drafter = User::factory()->create([
         'email' => 'fathur@deptppp.com',
         'password' => 'SecretPass123!',
@@ -235,7 +252,7 @@ test('Unified Login allows Non-SP Drafter to authenticate from /receiving/login 
     ]);
     $drafter->assignRole('Drafter Non-SP & Jasa');
 
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(Filament::getPanel('portal'));
 
     Livewire::test(Login::class)
         ->fillForm([
@@ -249,7 +266,7 @@ test('Unified Login allows Non-SP Drafter to authenticate from /receiving/login 
     expect(auth()->id())->toBe($drafter->id);
 });
 
-test('Unified Login allows Receiving staff to authenticate from /perencanaan-non-sp/login and redirects to /receiving', function (): void {
+test('Unified /portal/login allows Receiving staff to authenticate and redirects to /receiving', function (): void {
     $staff = User::factory()->create([
         'email' => 'staff.inv@deptppp.com',
         'password' => 'SecretPass123!',
@@ -258,7 +275,7 @@ test('Unified Login allows Receiving staff to authenticate from /perencanaan-non
     ]);
     $staff->assignRole('Staff Invoice');
 
-    Filament::setCurrentPanel(Filament::getPanel('planning_non_sp'));
+    Filament::setCurrentPanel(Filament::getPanel('portal'));
 
     Livewire::test(Login::class)
         ->fillForm([
@@ -270,7 +287,7 @@ test('Unified Login allows Receiving staff to authenticate from /perencanaan-non
         ->assertRedirect(url('/receiving'));
 });
 
-test('Unified Login allows Department User to authenticate from /receiving/login and redirects to /layanan-perencanaan/klarifikasi', function (): void {
+test('Unified /portal/login allows Department User to authenticate and redirects to /layanan-perencanaan/klarifikasi', function (): void {
     $unit = RequestingUnit::factory()->create(['name' => 'RENDALHAR P1A']);
     $deptUser = User::factory()->create([
         'email' => 'user.dept@deptppp.com',
@@ -281,7 +298,7 @@ test('Unified Login allows Department User to authenticate from /receiving/login
     ]);
     $deptUser->assignRole('User Departemen');
 
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(Filament::getPanel('portal'));
 
     Livewire::test(Login::class)
         ->fillForm([

@@ -5,7 +5,6 @@ namespace App\Providers\Filament;
 use App\Filament\Livewire\LeftIconRail;
 use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\EditProfile;
-use App\Filament\Pages\Login;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\PlanningNonSp\GlobalSearch\PlanningGlobalSearchProvider;
 use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
@@ -13,20 +12,17 @@ use App\Filament\Resources\Permissions\PermissionResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureNpkIsFilled;
+use App\Http\Middleware\FilamentPortalAuthenticate;
 use App\Http\Middleware\SetLocale;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
 use App\Support\UnitBrandCatalog;
-use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
-use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
-use Caresome\FilamentAuthDesigner\View\AuthDesignerRenderHook;
 use Caresome\FilamentNeobrutalism\NeobrutalismeTheme;
 use Devonab\FilamentEasyFooter\EasyFooterPlugin;
 use Filament\Actions\Action;
 use Filament\Enums\ThemeMode;
 use Filament\Enums\UserMenuPosition;
-use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -59,6 +55,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->spaUrlExceptions(fn (): array => [
                 url('/'),
                 route('home'),
+                url('/portal/login'),
                 url('/receiving'),
                 route('filament.admin.impersonate.leave'),
             ])
@@ -75,7 +72,6 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->globalSearchFieldKeyBindingSuffix()
             ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
-            ->login(Login::class)
             ->profile(EditProfile::class, isSimple: false)
             ->defaultThemeMode(ThemeMode::System)
             ->colors([
@@ -142,14 +138,6 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 fn (): string => Blade::render('@include(\'filament.components.sidebar-pattern\')')
             )
             ->renderHook(
-                'panels::simple-page.start',
-                fn (): string => Blade::render('@include(\'filament.components.login-pattern\')')
-            )
-            ->renderHook(
-                'panels::auth.login.form.after',
-                fn (): string => Blade::render('<div class="mt-2"><x-filament::button tag="a" :href="route(\'home\')" color="gray" outlined icon="heroicon-o-home-modern" class="w-full">{{ __(\'Kembali ke Beranda\') }}</x-filament::button></div>')
-            )
-            ->renderHook(
                 'panels::body.end',
                 fn (): string => view('filament.components.impersonation-banner')->render()
                     .view('filament.components.framer-motion-effects')->render()
@@ -182,18 +170,8 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 EasyFooterPlugin::make()
                     ->withBorder()
                     ->withSentence('Perencanaan Non-SP & Jasa • Departemen PP&P PKT.')
-                    ->hiddenFromPages(['perencanaan-non-sp/login', 'perencanaan-non-sp/register', 'perencanaan-non-sp/forgot-password'])
+                    ->hiddenFromPages(['portal/login', 'perencanaan-non-sp/login', 'perencanaan-non-sp/register', 'perencanaan-non-sp/forgot-password'])
                     ->hiddenFromPagesEnabled(),
-                AuthDesignerPlugin::make()
-                    ->defaults(
-                        fn ($config) => $config
-                            ->media(asset('images/auth/background-auth-3.png'))
-                            ->mediaPosition(MediaPosition::Left)
-                            ->blur(2)
-                            ->mediasize('70%')
-                            ->renderHook(AuthDesignerRenderHook::MediaOverlay, fn () => view('auth.motivator-quotes'))
-                    )
-                    ->themeToggle(),
             ])
             ->middleware([
                 EncryptCookies::class,
@@ -208,7 +186,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                Authenticate::class,
+                FilamentPortalAuthenticate::class,
                 EnsureNpkIsFilled::class,
             ]);
     }

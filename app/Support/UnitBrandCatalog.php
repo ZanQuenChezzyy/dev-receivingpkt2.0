@@ -7,6 +7,8 @@ use Illuminate\Support\Str;
 
 class UnitBrandCatalog
 {
+    public const UNIT_PORTAL = 'portal';
+
     public const UNIT_PERENCANAAN = 'perencanaan';
 
     public const UNIT_RECEIVING = 'receiving';
@@ -26,6 +28,14 @@ class UnitBrandCatalog
      * }>
      */
     private const UNITS = [
+        self::UNIT_PORTAL => [
+            'text' => 'Departemen PP&P',
+            'prefix' => 'Departemen',
+            'file_prefix' => 'portal',
+            'accent_from' => '#0054A6',
+            'accent_to' => '#F47920',
+            'dark_accent_from' => '#60A5FA',
+        ],
         self::UNIT_PERENCANAAN => [
             'text' => 'Perencanaan PP&P',
             'prefix' => 'Perencanaan',
@@ -60,6 +70,8 @@ class UnitBrandCatalog
         $normalized = Str::lower(trim((string) $panelOrUnit));
 
         return match (true) {
+            $normalized === 'portal',
+            str_contains($normalized, 'departemen') => self::UNIT_PORTAL,
             str_contains($normalized, 'planning'),
             str_contains($normalized, 'perencanaan') => self::UNIT_PERENCANAAN,
             str_contains($normalized, 'pergudangan'),

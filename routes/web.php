@@ -15,7 +15,10 @@ use App\Livewire\Frontend\Home;
 use App\Livewire\Frontend\PdNonstockList;
 use App\Livewire\Frontend\PublicMaterialIssueForm;
 use App\Livewire\Frontend\VendorPoTracking;
+use App\Models\User;
+use App\Services\PortalAccessService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
@@ -105,6 +108,21 @@ Route::post('/receiving/impersonate/leave', [UserImpersonationController::class,
 Route::post('/receiving/impersonate/{user}', [UserImpersonationController::class, 'start'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.impersonate.start');
+
+// Pintu Login Tunggal Departemen PP&P (/portal/login) + Kompatibilitas URL Login Lama
+Route::get('/login', fn () => redirect()->to('/portal/login'))->name('login');
+Route::get('/portal', function () {
+    $user = Auth::user();
+    if ($user instanceof User) {
+        return redirect()->to(app(PortalAccessService::class)->resolvePostLoginUrl($user));
+    }
+
+    return redirect()->to('/portal/login');
+})->name('portal.entry');
+
+Route::get('/receiving/login', fn () => redirect()->to('/portal/login'))->name('legacy.receiving.login');
+Route::get('/perencanaan-non-sp/login', fn () => redirect()->to('/portal/login'))->name('legacy.planning.login');
+Route::get('/admin/login', fn () => redirect()->to('/portal/login'))->name('legacy.admin.login');
 
 // Jaring Pengaman Kompatibilitas URL & Kode QR Lama (/admin -> /receiving)
 Route::get('/admin', function (Request $request) {
