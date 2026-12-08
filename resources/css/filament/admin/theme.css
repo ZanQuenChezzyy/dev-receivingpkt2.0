@@ -2527,12 +2527,15 @@ footer.fi-footer {
 }
 
 .fi-fo-date-time-picker-panel.fi-datepicker-viewport-fixed,
-.fi-fo-date-time-picker-panel[popover],
-.fi-fo-date-time-picker-panel:popover-open {
+.fi-fo-date-time-picker-panel[popover]:popover-open {
     position: fixed !important;
-    inset: auto !important;
+    top: var(--pkt-dp-top, auto) !important;
+    left: var(--pkt-dp-left, auto) !important;
+    right: auto !important;
+    bottom: auto !important;
     z-index: 100050 !important;
     margin: 0 !important;
+    transform: none !important;
     overflow: visible !important;
 }
 

@@ -130,11 +130,13 @@ class ChemicalPrCenter extends Page
                                         ->label('Berlaku Mulai')
                                         ->native(false)
                                         ->displayFormat('d/m/Y')
+                                        ->closeOnDateSelection()
                                         ->required(),
                                     DatePicker::make('period_end')
                                         ->label('Berlaku Sampai')
                                         ->native(false)
                                         ->displayFormat('d/m/Y')
+                                        ->closeOnDateSelection()
                                         ->required(),
                                 ]),
                             ]),
@@ -356,7 +358,8 @@ class ChemicalPrCenter extends Page
                                     DatePicker::make('estimation_date')
                                         ->label('Tanggal Estimasi')
                                         ->native(false)
-                                        ->displayFormat('d/m/Y'),
+                                        ->displayFormat('d/m/Y')
+                                        ->closeOnDateSelection(),
                                     TextInput::make('final_unit_price_idr')
                                         ->label('Override OE / Kg Final (opsional)')
                                         ->prefix('Rp')
@@ -443,42 +446,51 @@ class ChemicalPrCenter extends Page
                                     ->numeric()
                                     ->live(onBlur: true),
                             ]),
-                            Grid::make(['default' => 1, 'md' => 5])->schema([
+                            Grid::make(['default' => 1, 'md' => 3])->schema([
                                 DatePicker::make('last_po_date')
                                     ->label('Tanggal PO')
+                                    ->placeholder('Pilih tanggal PO')
                                     ->native(false)
                                     ->displayFormat('d/m/Y')
+                                    ->closeOnDateSelection()
                                     ->live(),
                                 DatePicker::make('estimation_date')
                                     ->label('Tanggal Estimasi')
                                     ->native(false)
-                                    ->displayFormat('d/m/Y'),
+                                    ->displayFormat('d/m/Y')
+                                    ->closeOnDateSelection(),
                                 DatePicker::make('eta_date')
                                     ->label('Target ETA (N)')
                                     ->native(false)
                                     ->displayFormat('d/m/Y')
+                                    ->closeOnDateSelection()
                                     ->live(),
+                            ]),
+                            Grid::make(['default' => 1, 'md' => 3])->schema([
                                 TextInput::make('cif_percent')
                                     ->label('CIF')
                                     ->suffix('%')
                                     ->placeholder('3,17')
+                                    ->helperText('Desimal memakai koma, mis. 3,17')
                                     ->live(onBlur: true),
                                 TextInput::make('margin_percent')
-                                    ->label('Margin (jika CIF kosong)')
+                                    ->label('Margin')
                                     ->suffix('%')
+                                    ->placeholder('Opsional')
+                                    ->helperText('Hanya dipakai bila CIF kosong')
                                     ->live(onBlur: true),
-                            ]),
-                            Grid::make(['default' => 1, 'md' => 2])->schema([
                                 TextInput::make('final_unit_price_idr')
-                                    ->label('Override OE / Unit Final (opsional)')
+                                    ->label('Override OE / Unit Final')
                                     ->prefix('Rp')
-                                    ->placeholder('Kosong = saran pembulatan Rp100')
+                                    ->placeholder('Otomatis (bulat Rp100)')
+                                    ->helperText('Kosongkan untuk saran pembulatan')
                                     ->numeric()
                                     ->live(onBlur: true),
-                                TextInput::make('notes')
-                                    ->label('Keterangan (opsional)')
-                                    ->maxLength(255),
                             ]),
+                            TextInput::make('notes')
+                                ->label('Keterangan (opsional)')
+                                ->placeholder('Catatan sumber harga atau referensi memo...')
+                                ->maxLength(255),
                         ]),
 
                     Section::make('Pratinjau Hasil Perhitungan Present Value CIF')

@@ -178,8 +178,8 @@
             }
         });
 
-        if (document.body) {
-            modalObserver.observe(document.body, {
+        if (document.documentElement) {
+            modalObserver.observe(document.documentElement, {
                 childList: true,
                 subtree: true,
                 attributes: true,
@@ -335,8 +335,8 @@
                 }
             });
 
-            if (document.body) {
-                dropdownObserver.observe(document.body, {
+            if (document.documentElement) {
+                dropdownObserver.observe(document.documentElement, {
                     subtree: true,
                     attributes: true,
                     attributeFilter: ['style', 'class', 'x-cloak'],
@@ -400,6 +400,8 @@
             try {
                 hideDatePickerPopover(panel);
                 panel.classList.remove('fi-datepicker-viewport-fixed');
+                panel.style.removeProperty('--pkt-dp-top');
+                panel.style.removeProperty('--pkt-dp-left');
                 panel.style.removeProperty('position');
                 panel.style.removeProperty('inset');
                 panel.style.removeProperty('margin');
@@ -468,13 +470,6 @@
                     }
                 }
 
-                panel.style.setProperty('position', 'fixed', 'important');
-                panel.style.setProperty('inset', 'auto', 'important');
-                panel.style.setProperty('margin', '0', 'important');
-                panel.style.setProperty('right', 'auto', 'important');
-                panel.style.setProperty('bottom', 'auto', 'important');
-                panel.style.setProperty('transform', 'none', 'important');
-
                 const panelRect = panel.getBoundingClientRect();
                 const panelW = Math.min(Math.max(panelRect.width || 304, 260), vw - edgePad * 2);
                 const panelH = Math.min(Math.max(panelRect.height || 310, 240), vh - edgePad * 2);
@@ -512,9 +507,11 @@
 
                 if (
                     panel.dataset.pktDpPos !== posKey ||
-                    panel.style.top !== `${rTop}px` ||
-                    panel.style.left !== `${rLeft}px`
+                    panel.style.getPropertyValue('--pkt-dp-top') !== `${rTop}px` ||
+                    panel.style.getPropertyValue('--pkt-dp-left') !== `${rLeft}px`
                 ) {
+                    panel.style.setProperty('--pkt-dp-top', `${rTop}px`);
+                    panel.style.setProperty('--pkt-dp-left', `${rLeft}px`);
                     panel.style.setProperty('top', `${rTop}px`, 'important');
                     panel.style.setProperty('left', `${rLeft}px`, 'important');
                     panel.dataset.pktDpPos = posKey;
@@ -561,8 +558,8 @@
                 }
             });
 
-            if (document.body) {
-                datePickerObserver.observe(document.body, {
+            if (document.documentElement) {
+                datePickerObserver.observe(document.documentElement, {
                     subtree: true,
                     attributes: true,
                     attributeFilter: ['style', 'class', 'x-cloak'],
@@ -573,7 +570,8 @@
                 if (e.target instanceof Element && e.target.closest('.fi-fo-date-time-picker-trigger')) {
                     requestAnimationFrame(() => {
                         syncAllDatePickerPanels();
-                        setTimeout(syncAllDatePickerPanels, 50);
+                        setTimeout(syncAllDatePickerPanels, 40);
+                        setTimeout(syncAllDatePickerPanels, 140);
                     });
                 }
             }, true);
