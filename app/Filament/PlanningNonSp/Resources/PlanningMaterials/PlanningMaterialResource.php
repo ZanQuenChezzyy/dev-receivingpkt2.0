@@ -11,6 +11,7 @@ use App\Models\PlanningMaterial;
 use App\Services\PlanningStockSyncService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -27,7 +28,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\Size;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Schema as DbSchema;
@@ -309,96 +314,122 @@ class PlanningMaterialResource extends Resource
         return $table
             ->defaultSort('boh', 'asc')
             ->columns([
-                TextColumn::make('material_code')
-                    ->label('Kode SAP')
-                    ->weight(FontWeight::Bold)
-                    ->searchable()
-                    ->sortable()
-                    ->copyable(),
+                ColumnGroup::make('Informasi Material', [
+                    TextColumn::make('material_code')
+                        ->label('Kode SAP')
+                        ->icon('heroicon-m-hashtag')
+                        ->iconColor('primary')
+                        ->color('primary')
+                        ->weight(FontWeight::Bold)
+                        ->fontFamily('mono')
+                        ->searchable()
+                        ->sortable()
+                        ->copyable()
+                        ->copyMessage('Kode SAP disalin!'),
 
-                TextColumn::make('name')
-                    ->label('Nama Material')
-                    ->weight(FontWeight::SemiBold)
-                    ->searchable()
-                    ->sortable(),
+                    TextColumn::make('name')
+                        ->label('Nama Material')
+                        ->weight(FontWeight::SemiBold)
+                        ->searchable()
+                        ->sortable()
+                        ->limit(38)
+                        ->tooltip(fn (PlanningMaterial $record): string => $record->name),
 
-                TextColumn::make('commodity_group')
-                    ->label('Komoditas')
-                    ->badge()
-                    ->formatStateUsing(fn (mixed $state): string => $state instanceof PlanningCommodityGroup ? $state->shortLabel() : (string) $state)
-                    ->color(fn (mixed $state): string => $state instanceof PlanningCommodityGroup ? $state->color() : 'gray'),
+                    TextColumn::make('commodity_group')
+                        ->label('Komoditas')
+                        ->badge()
+                        ->formatStateUsing(fn (mixed $state): string => $state instanceof PlanningCommodityGroup ? $state->shortLabel() : (string) $state)
+                        ->color(fn (mixed $state): string => $state instanceof PlanningCommodityGroup ? $state->color() : 'gray'),
+                ]),
 
-                TextColumn::make('boh')
-                    ->label('BOH')
-                    ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
-                    ->sortable(),
+                ColumnGroup::make('Stok & ROP', [
+                    TextColumn::make('boh')
+                        ->label('BOH')
+                        ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
+                        ->suffix(fn (PlanningMaterial $record): string => ' '.$record->uom)
+                        ->sortable(),
 
-                TextColumn::make('boo')
-                    ->label('BOO')
-                    ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
-                    ->sortable(),
+                    TextColumn::make('boo')
+                        ->label('BOO')
+                        ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
+                        ->sortable(),
 
-                TextColumn::make('qc_qty')
-                    ->label('Qty QC')
-                    ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.'),
+                    TextColumn::make('qc_qty')
+                        ->label('Qty QC')
+                        ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
+                        ->toggleable(),
 
-                TextColumn::make('rop')
-                    ->label('ROP')
-                    ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
-                    ->sortable(),
+                    TextColumn::make('rop')
+                        ->label('ROP')
+                        ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
+                        ->sortable(),
+                ]),
 
-                TextColumn::make('depletion_boh')
-                    ->label('Est. Habis (BOH)')
-                    ->state(fn (PlanningMaterial $record): string => $record->estimatedDepletionDateBoh()?->translatedFormat('d M Y') ?? '-'),
+                ColumnGroup::make('Proyeksi & Status', [
+                    TextColumn::make('depletion_boh')
+                        ->label('Est. Habis (BOH)')
+                        ->icon(Heroicon::CalendarDays)
+                        ->iconColor('gray')
+                        ->state(fn (PlanningMaterial $record): string => $record->estimatedDepletionDateBoh()?->translatedFormat('d M Y') ?? '-')
+                        ->description(fn (PlanningMaterial $record): string => 'BOOH: '.($record->estimatedDepletionDateBooh()?->translatedFormat('d M Y') ?? '-')),
 
-                TextColumn::make('depletion_booh')
-                    ->label('Est. Habis (BOOH)')
-                    ->state(fn (PlanningMaterial $record): string => $record->estimatedDepletionDateBooh()?->translatedFormat('d M Y') ?? '-'),
-
-                TextColumn::make('stock_status')
-                    ->label('Status ROP')
-                    ->badge()
-                    ->state(fn (PlanningMaterial $record): string => $record->stockLevelLabel())
-                    ->color(fn (PlanningMaterial $record): string => match ($record->stockLevel()) {
-                        'red' => 'danger',
-                        'amber' => 'warning',
-                        default => 'success',
-                    }),
+                    TextColumn::make('stock_status')
+                        ->label('Status ROP')
+                        ->badge()
+                        ->state(fn (PlanningMaterial $record): string => $record->stockLevelLabel())
+                        ->color(fn (PlanningMaterial $record): string => match ($record->stockLevel()) {
+                            'red' => 'danger',
+                            'amber' => 'warning',
+                            default => 'success',
+                        }),
+                ]),
             ])
             ->filters([
                 SelectFilter::make('commodity_group')
                     ->label('Komoditas')
+                    ->native(false)
                     ->options(PlanningCommodityGroup::options()),
-            ])
+            ], layout: FiltersLayout::AboveContentCollapsible)
             ->recordActions([
-                Action::make('startDraftPr')
-                    ->label('+ Mulai PR Baru')
-                    ->icon('heroicon-o-document-plus')
-                    ->color('primary')
-                    ->visible(fn (PlanningMaterial $record): bool => $record->needsNewPr()
-                        && class_exists(PlanningPurchaseRequisitionResource::class)
-                        && (bool) auth()->user()?->can('Draft Planning Pr'))
-                    ->url(fn (PlanningMaterial $record): string => PlanningPurchaseRequisitionResource::getUrl('create', [
-                        'material_id' => $record->id,
-                    ])),
+                ActionGroup::make([
+                    Action::make('startDraftPr')
+                        ->label('Mulai PR Baru')
+                        ->icon('heroicon-o-document-plus')
+                        ->color('primary')
+                        ->visible(fn (PlanningMaterial $record): bool => $record->needsNewPr()
+                            && class_exists(PlanningPurchaseRequisitionResource::class)
+                            && (bool) auth()->user()?->can('Draft Planning Pr'))
+                        ->url(fn (PlanningMaterial $record): string => PlanningPurchaseRequisitionResource::getUrl('create', [
+                            'material_id' => $record->id,
+                        ])),
 
-                Action::make('syncQc')
-                    ->label('Sinkron QC')
-                    ->icon('heroicon-o-arrow-path')
-                    ->color('gray')
-                    ->visible(fn (): bool => (bool) auth()->user()?->can('Update Planning Material'))
-                    ->action(function (PlanningMaterial $record): void {
-                        $qty = app(PlanningStockSyncService::class)->syncQcQuantityFromReceiving($record);
-                        Notification::make()
-                            ->title('Stok QC Diperbarui')
-                            ->body("Kuantitas QC Receiving untuk {$record->name}: ".number_format($qty, 0, ',', '.')." {$record->uom}.")
-                            ->success()
-                            ->send();
-                    }),
+                    Action::make('syncQc')
+                        ->label('Sinkron QC')
+                        ->icon('heroicon-o-arrow-path')
+                        ->color('gray')
+                        ->visible(fn (): bool => (bool) auth()->user()?->can('Update Planning Material'))
+                        ->action(function (PlanningMaterial $record): void {
+                            $qty = app(PlanningStockSyncService::class)->syncQcQuantityFromReceiving($record);
+                            Notification::make()
+                                ->title('Stok QC Diperbarui')
+                                ->body("Kuantitas QC Receiving untuk {$record->name}: ".number_format($qty, 0, ',', '.')." {$record->uom}.")
+                                ->success()
+                                ->send();
+                        }),
 
-                EditAction::make(),
-                DeleteAction::make(),
-            ]);
+                    EditAction::make()->color('info'),
+                    DeleteAction::make()->requiresConfirmation(),
+                ])
+                    ->label('')
+                    ->icon(Heroicon::EllipsisHorizontal)
+                    ->size(Size::Small)
+                    ->color('info')
+                    ->outlined()
+                    ->button(),
+            ])
+            ->emptyStateHeading('Belum ada Material Perencanaan')
+            ->emptyStateDescription('Tambahkan master material 6 komoditas Non-SP untuk memantau stok terhadap ROP.')
+            ->emptyStateIcon('heroicon-o-beaker');
     }
 
     public static function getPages(): array

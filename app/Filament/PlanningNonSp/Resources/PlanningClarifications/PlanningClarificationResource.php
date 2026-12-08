@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\PlanningClarificationService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -25,7 +26,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\Size;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Schema as DbSchema;
@@ -278,52 +283,75 @@ class PlanningClarificationResource extends Resource
         return $table
             ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('reference_no')
-                    ->label('No. Ref')
-                    ->weight(FontWeight::Bold)
-                    ->searchable(),
+                ColumnGroup::make('Identitas Klarifikasi', [
+                    TextColumn::make('reference_no')
+                        ->label('No. Ref')
+                        ->icon('heroicon-m-envelope-open')
+                        ->iconColor('primary')
+                        ->color('primary')
+                        ->weight(FontWeight::Bold)
+                        ->fontFamily('mono')
+                        ->copyable()
+                        ->searchable(),
 
-                TextColumn::make('pr_number')
-                    ->label('No. PR')
-                    ->default('-')
-                    ->searchable(),
+                    TextColumn::make('pr_number')
+                        ->label('No. PR')
+                        ->fontFamily('mono')
+                        ->default('-')
+                        ->searchable(),
 
-                TextColumn::make('subject')
-                    ->label('Pokok Klarifikasi')
-                    ->weight(FontWeight::SemiBold)
-                    ->searchable()
-                    ->limit(40),
+                    TextColumn::make('subject')
+                        ->label('Pokok Klarifikasi')
+                        ->weight(FontWeight::SemiBold)
+                        ->searchable()
+                        ->limit(40)
+                        ->tooltip(fn (PlanningClarification $record): string => $record->subject),
 
-                TextColumn::make('requestingUnit.name')
-                    ->label('Unit Tujuan')
-                    ->default('-'),
+                    TextColumn::make('requestingUnit.name')
+                        ->label('Unit Tujuan')
+                        ->default('-'),
+                ]),
 
-                TextColumn::make('step_label')
-                    ->label('Langkah (1–9)')
-                    ->state(fn (PlanningClarification $record): string => $record->stageLabel())
-                    ->badge()
-                    ->color('primary'),
+                ColumnGroup::make('Progres & SLA', [
+                    TextColumn::make('step_label')
+                        ->label('Langkah (1–9)')
+                        ->state(fn (PlanningClarification $record): string => $record->stageLabel())
+                        ->badge()
+                        ->color('primary'),
 
-                TextColumn::make('overdue')
-                    ->label('SLA')
-                    ->badge()
-                    ->state(fn (PlanningClarification $record): string => $record->overdueDays() > 0
-                        ? ('Lewat '.$record->overdueDays().' hari')
-                        : ($record->status === 'Selesai' ? 'Selesai' : 'Sesuai SLA'))
-                    ->color(fn (PlanningClarification $record): string => $record->overdueDays() > 0 ? 'danger' : 'success'),
+                    TextColumn::make('overdue')
+                        ->label('SLA')
+                        ->badge()
+                        ->state(fn (PlanningClarification $record): string => $record->overdueDays() > 0
+                            ? ('Lewat '.$record->overdueDays().' hari')
+                            : ($record->status === 'Selesai' ? 'Selesai' : 'Sesuai SLA'))
+                        ->color(fn (PlanningClarification $record): string => $record->overdueDays() > 0 ? 'danger' : 'success'),
 
-                TextColumn::make('status')
-                    ->label('Status')
-                    ->badge(),
+                    TextColumn::make('status')
+                        ->label('Status')
+                        ->badge(),
+                ]),
             ])
             ->filters([
                 SelectFilter::make('current_step')
                     ->label('Langkah')
+                    ->native(false)
                     ->options(PlanningClarification::STEP_LABELS),
-            ])
+            ], layout: FiltersLayout::AboveContentCollapsible)
             ->recordActions([
-                EditAction::make(),
-            ]);
+                ActionGroup::make([
+                    EditAction::make()->color('info'),
+                ])
+                    ->label('')
+                    ->icon(Heroicon::EllipsisHorizontal)
+                    ->size(Size::Small)
+                    ->color('info')
+                    ->outlined()
+                    ->button(),
+            ])
+            ->emptyStateHeading('Belum ada Surat Klarifikasi User')
+            ->emptyStateDescription('Catat surat klarifikasi dari Pengadaan untuk memantau 9 langkah tindak lanjut dan SLA jawaban.')
+            ->emptyStateIcon('heroicon-o-envelope-open');
     }
 
     /**

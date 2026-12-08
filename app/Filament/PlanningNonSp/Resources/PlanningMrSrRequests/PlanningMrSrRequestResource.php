@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\PlanningMrSrService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
@@ -27,7 +28,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\Size;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Schema as DbSchema;
@@ -227,86 +232,111 @@ class PlanningMrSrRequestResource extends Resource
         return $table
             ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('no_mr_sr')
-                    ->label('No. MR / SR')
-                    ->weight(FontWeight::Bold)
-                    ->searchable()
-                    ->copyable(),
+                ColumnGroup::make('Permohonan MR / SR', [
+                    TextColumn::make('no_mr_sr')
+                        ->label('No. MR / SR')
+                        ->icon('heroicon-m-inbox-stack')
+                        ->iconColor('primary')
+                        ->color('primary')
+                        ->weight(FontWeight::Bold)
+                        ->fontFamily('mono')
+                        ->searchable()
+                        ->copyable()
+                        ->copyMessage('Nomor MR/SR disalin!'),
 
-                TextColumn::make('request_type')
-                    ->label('Jenis')
-                    ->badge()
-                    ->color(fn (string $state): string => $state === 'SR' ? 'info' : 'gray'),
+                    TextColumn::make('request_type')
+                        ->label('Jenis')
+                        ->badge()
+                        ->color(fn (string $state): string => $state === 'SR' ? 'info' : 'gray'),
 
-                TextColumn::make('title')
-                    ->label('Uraian Permohonan')
-                    ->weight(FontWeight::SemiBold)
-                    ->searchable()
-                    ->limit(40),
+                    TextColumn::make('title')
+                        ->label('Uraian Permohonan')
+                        ->weight(FontWeight::SemiBold)
+                        ->searchable()
+                        ->limit(40)
+                        ->tooltip(fn (PlanningMrSrRequest $record): string => $record->title),
 
-                TextColumn::make('requestingUnit.name')
-                    ->label('Unit Pemohon')
-                    ->default('-'),
+                    TextColumn::make('requestingUnit.name')
+                        ->label('Unit Pemohon')
+                        ->default('-'),
+                ]),
 
-                TextColumn::make('received_at_ppbj')
-                    ->label('Tgl PPBJ')
-                    ->date('d/m/Y'),
+                ColumnGroup::make('Monitoring & PIC', [
+                    TextColumn::make('received_at_ppbj')
+                        ->label('Tgl PPBJ')
+                        ->icon(Heroicon::CalendarDays)
+                        ->iconColor('gray')
+                        ->date('d/m/Y'),
 
-                TextColumn::make('pic.name')
-                    ->label('PIC Drafter')
-                    ->default('-'),
+                    TextColumn::make('pic.name')
+                        ->label('PIC Drafter')
+                        ->default('-'),
 
-                TextColumn::make('status')
-                    ->label('Status')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'OK', 'REALISASI' => 'success',
-                        'PR-U', 'PROCUREX' => 'info',
-                        'HOLD' => 'warning',
-                        'REJECT / BATAL' => 'danger',
-                        default => 'primary',
-                    }),
+                    TextColumn::make('status')
+                        ->label('Status')
+                        ->badge()
+                        ->color(fn (string $state): string => match ($state) {
+                            'OK', 'REALISASI' => 'success',
+                            'PR-U', 'PROCUREX' => 'info',
+                            'HOLD' => 'warning',
+                            'REJECT / BATAL' => 'danger',
+                            default => 'primary',
+                        }),
 
-                TextColumn::make('purchaseRequisition.pr_number')
-                    ->label('PR Terkait')
-                    ->default('-'),
+                    TextColumn::make('purchaseRequisition.pr_number')
+                        ->label('PR Terkait')
+                        ->default('-'),
+                ]),
             ])
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
+                    ->native(false)
                     ->options(PlanningMrSrRequest::STATUS_OPTIONS),
 
                 SelectFilter::make('request_type')
                     ->label('Jenis')
+                    ->native(false)
                     ->options([
                         'MR' => 'MR',
                         'SR' => 'SR',
                     ]),
-            ])
+            ], layout: FiltersLayout::AboveContentCollapsible)
             ->recordActions([
-                Action::make('createDraftPr')
-                    ->label('Buat Draft PR')
-                    ->icon('heroicon-o-document-plus')
-                    ->color('primary')
-                    ->visible(fn (PlanningMrSrRequest $record): bool => $record->planning_purchase_requisition_id === null
-                        && (bool) auth()->user()?->can('Draft Planning Pr'))
-                    ->action(function (PlanningMrSrRequest $record) {
-                        $user = auth()->user();
-                        if (! $user instanceof User) {
-                            return null;
-                        }
-                        $pr = app(PlanningMrSrService::class)->createLinkedDraftPr($record, $user);
-                        Notification::make()
-                            ->title('Draft PR Berhasil Dibuat')
-                            ->body("Permohonan {$record->no_mr_sr} telah dihubungkan ke Pusat PR.")
-                            ->success()
-                            ->send();
+                ActionGroup::make([
+                    Action::make('createDraftPr')
+                        ->label('Buat Draft PR')
+                        ->icon('heroicon-o-document-plus')
+                        ->color('primary')
+                        ->visible(fn (PlanningMrSrRequest $record): bool => $record->planning_purchase_requisition_id === null
+                            && (bool) auth()->user()?->can('Draft Planning Pr'))
+                        ->action(function (PlanningMrSrRequest $record) {
+                            $user = auth()->user();
+                            if (! $user instanceof User) {
+                                return null;
+                            }
+                            $pr = app(PlanningMrSrService::class)->createLinkedDraftPr($record, $user);
+                            Notification::make()
+                                ->title('Draft PR Berhasil Dibuat')
+                                ->body("Permohonan {$record->no_mr_sr} telah dihubungkan ke Pusat PR.")
+                                ->success()
+                                ->send();
 
-                        return redirect()->to(PlanningPurchaseRequisitionResource::getUrl('edit', ['record' => $pr]));
-                    }),
+                            return redirect()->to(PlanningPurchaseRequisitionResource::getUrl('edit', ['record' => $pr]));
+                        }),
 
-                EditAction::make(),
-            ]);
+                    EditAction::make()->color('info'),
+                ])
+                    ->label('')
+                    ->icon(Heroicon::EllipsisHorizontal)
+                    ->size(Size::Small)
+                    ->color('info')
+                    ->outlined()
+                    ->button(),
+            ])
+            ->emptyStateHeading('Belum ada Permohonan MR / SR')
+            ->emptyStateDescription('Catat permohonan MR/SR dari unit peminta untuk didistribusikan ke PIC Drafter dan diteruskan ke Pusat PR.')
+            ->emptyStateIcon('heroicon-o-inbox-stack');
     }
 
     public static function getPages(): array

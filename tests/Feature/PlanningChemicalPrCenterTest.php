@@ -245,7 +245,7 @@ test('ChemicalPrCenter Filament page renders 200 OK with Receiving Bento UI, 54+
         ->assertSee('pkt-topbar-ctn', false)
         ->assertSee('pkt-left-rail', false)
         ->assertSee('pkt-bento-card', false)
-        ->assertSee('pkt-glass-card', false)
+        ->assertSee('fi-ta', false)
         ->assertSee('Teks PR SAP');
 
     // Verify Methanol live preview helper

@@ -16,6 +16,7 @@ use App\Services\PlanningPrFolderGeneratorService;
 use App\Services\PlanningPrWorkflowService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
@@ -23,7 +24,11 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\Size;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Schema as DbSchema;
@@ -90,71 +95,97 @@ class PlanningPurchaseRequisitionResource extends Resource
         return $table
             ->defaultSort('id', 'desc')
             ->columns([
-                TextColumn::make('pr_number')
-                    ->label('No. PR SAP')
-                    ->default('DRAFT (Pra-PR)')
-                    ->weight(FontWeight::Bold)
-                    ->searchable()
-                    ->copyable(),
+                ColumnGroup::make('Informasi PR', [
+                    TextColumn::make('pr_number')
+                        ->label('No. PR SAP')
+                        ->icon('heroicon-m-document-duplicate')
+                        ->iconColor('primary')
+                        ->color('primary')
+                        ->default('DRAFT (Pra-PR)')
+                        ->weight(FontWeight::Bold)
+                        ->fontFamily('mono')
+                        ->searchable()
+                        ->copyable()
+                        ->copyMessage('Nomor PR disalin!'),
 
-                TextColumn::make('title')
-                    ->label('Judul Pengadaan')
-                    ->weight(FontWeight::SemiBold)
-                    ->searchable()
-                    ->limit(42),
+                    TextColumn::make('title')
+                        ->label('Judul Pengadaan')
+                        ->weight(FontWeight::SemiBold)
+                        ->searchable()
+                        ->limit(42)
+                        ->tooltip(fn (PlanningPurchaseRequisition $record): string => $record->title),
 
-                TextColumn::make('commodity_group')
-                    ->label('Komoditas')
-                    ->badge()
-                    ->formatStateUsing(fn (mixed $state): string => PlanningCommodityGroup::tryFrom((string) $state)?->shortLabel() ?? (string) $state),
+                    TextColumn::make('commodity_group')
+                        ->label('Komoditas')
+                        ->badge()
+                        ->formatStateUsing(fn (mixed $state): string => PlanningCommodityGroup::tryFrom((string) $state)?->shortLabel() ?? (string) $state),
 
-                TextColumn::make('procurement_channel')
-                    ->label('Jalur')
-                    ->badge()
-                    ->color(fn (string $state): string => $state === 'PI' ? 'info' : 'gray'),
+                    TextColumn::make('procurement_channel')
+                        ->label('Jalur')
+                        ->badge()
+                        ->color(fn (string $state): string => $state === 'PI' ? 'info' : 'gray'),
+                ]),
 
-                TextColumn::make('stage_label')
-                    ->label('Tahap (1–8)')
-                    ->state(fn (PlanningPurchaseRequisition $record): string => $record->stageLabel())
-                    ->badge()
-                    ->color('primary'),
+                ColumnGroup::make('Alur & Nilai OE', [
+                    TextColumn::make('stage_label')
+                        ->label('Tahap (1–8)')
+                        ->state(fn (PlanningPurchaseRequisition $record): string => $record->stageLabel())
+                        ->badge()
+                        ->color('primary'),
 
-                TextColumn::make('status')
-                    ->label('Status')
-                    ->badge()
-                    ->color(fn (string $state): string => match ($state) {
-                        'Hold' => 'danger',
-                        'Menunggu Review', 'Menunggu Persetujuan AVP', 'Menunggu Approval VP' => 'warning',
-                        'OK', 'Rilis / Pengadaan', 'Proses di PI', 'Sudah PO' => 'success',
-                        default => 'gray',
-                    }),
+                    TextColumn::make('status')
+                        ->label('Status')
+                        ->badge()
+                        ->color(fn (string $state): string => match ($state) {
+                            'Hold' => 'danger',
+                            'Menunggu Review', 'Menunggu Persetujuan AVP', 'Menunggu Approval VP' => 'warning',
+                            'OK', 'Rilis / Pengadaan', 'Proses di PI', 'Sudah PO' => 'success',
+                            default => 'gray',
+                        }),
 
-                TextColumn::make('total_oe_idr')
-                    ->label('Total OE (Rp)')
-                    ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
-                    ->sortable(),
+                    TextColumn::make('total_oe_idr')
+                        ->label('Total OE (Rp)')
+                        ->numeric(decimalPlaces: 0, decimalSeparator: ',', thousandsSeparator: '.')
+                        ->prefix('Rp ')
+                        ->weight(FontWeight::Bold)
+                        ->sortable(),
 
-                TextColumn::make('pic.name')
-                    ->label('PIC Drafter')
-                    ->default('-'),
+                    TextColumn::make('pic.name')
+                        ->label('PIC Drafter')
+                        ->default('-'),
+                ]),
             ])
             ->filters([
                 SelectFilter::make('commodity_group')
                     ->label('Komoditas')
+                    ->native(false)
                     ->options(PlanningCommodityGroup::options()),
 
                 SelectFilter::make('procurement_channel')
                     ->label('Jalur Pengadaan')
+                    ->native(false)
                     ->options([
                         'PKT' => 'Internal PKT',
                         'PI' => 'Sentralisasi PI',
                     ]),
-            ])
+            ], layout: FiltersLayout::AboveContentCollapsible)
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make()
-                    ->visible(fn (PlanningPurchaseRequisition $record): bool => (bool) auth()->user()?->can('update', $record)),
-            ]);
+                ActionGroup::make([
+                    ViewAction::make()->color('gray'),
+                    EditAction::make()
+                        ->color('info')
+                        ->visible(fn (PlanningPurchaseRequisition $record): bool => (bool) auth()->user()?->can('update', $record)),
+                ])
+                    ->label('')
+                    ->icon(Heroicon::EllipsisHorizontal)
+                    ->size(Size::Small)
+                    ->color('info')
+                    ->outlined()
+                    ->button(),
+            ])
+            ->emptyStateHeading('Belum ada Purchase Requisition')
+            ->emptyStateDescription('Buat Draft PR baru untuk menyusun OE, SPEK, Teks PR SAP, dan pengajuan persetujuan berjenjang.')
+            ->emptyStateIcon('heroicon-o-clipboard-document-list');
     }
 
     /**

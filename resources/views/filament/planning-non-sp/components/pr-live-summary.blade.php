@@ -37,7 +37,7 @@
 
 <div class="space-y-4">
     {{-- Kartu Total Owner Estimate (OE) & Status TKDN --}}
-    <div class="pkt-bento-card pkt-glass-card relative p-5 overflow-hidden">
+    <div class="pkt-bento-card relative rounded-[22px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 overflow-hidden shadow-xs">
         <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_100%_0%,rgba(244,121,32,0.12),transparent_55%),radial-gradient(circle_at_0%_100%,rgba(0,84,166,0.08),transparent_55%)]"></div>
 
         <div class="relative z-10 space-y-3">
@@ -87,7 +87,7 @@
     </div>
 
     {{-- Kartu Daftar Periksa Kesiapan Ajukan ke Reviewer --}}
-    <div class="pkt-bento-card pkt-glass-card p-5 space-y-3">
+    <div class="pkt-bento-card rounded-[22px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 shadow-xs space-y-3">
         <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                 Kesiapan Ajukan Review
@@ -122,7 +122,7 @@
 
     {{-- Daftar Berkas Folder PR Digital (jika record sudah tersimpan) --}}
     @if (! empty($documents))
-        <div class="pkt-bento-card pkt-glass-card p-5 space-y-2.5">
+        <div class="pkt-bento-card rounded-[22px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 shadow-xs space-y-2.5">
             <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">
                 Isi Folder PR Digital
             </span>
@@ -144,7 +144,7 @@
 
     {{-- Linimasa Audit Trail Singkat (jika record sudah memiliki riwayat) --}}
     @if (! empty($histories))
-        <div class="pkt-bento-card pkt-glass-card p-5 space-y-2.5">
+        <div class="pkt-bento-card rounded-[22px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 shadow-xs space-y-2.5">
             <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 block">
                 Riwayat Persetujuan Terbaru
             </span>
