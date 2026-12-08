@@ -97,6 +97,7 @@ class PlanningClarificationResource extends Resource
             Section::make('Identitas Surat Klarifikasi Pengadaan & User Tujuan (1–2 Akun)')
                 ->description('Registrasi surat masuk dari Pengadaan, penentuan SLA jawaban, serta pemilihan 1–2 akun User Departemen tujuan.')
                 ->icon('heroicon-o-envelope-open')
+                ->columnSpanFull()
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 4])->schema([
                         TextInput::make('reference_no')
@@ -108,16 +109,20 @@ class PlanningClarificationResource extends Resource
 
                         TextInput::make('pr_number')
                             ->label('Nomor PR SAP')
-                            ->placeholder('Contoh: 1100045678')
+                            ->placeholder('Contoh: 2400045678')
+                            ->prefix('PR')
                             ->live(onBlur: true)
                             ->maxLength(40),
 
                         TextInput::make('mr_sr_number')
                             ->label('Nomor MR / SR')
+                            ->placeholder('Opsional')
                             ->maxLength(50),
 
                         DatePicker::make('due_date')
                             ->label('Batas Waktu Jawaban (SLA)')
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
                             ->default(now()->addDays(5)),
                     ]),
 
@@ -182,13 +187,16 @@ class PlanningClarificationResource extends Resource
             Section::make('Jawaban User Departemen, Kesimpulan Reviewer, & Tindak Lanjut SAP')
                 ->description('Dokumentasi balasan dari User Departemen (Langkah 4), kesimpulan Reviewer (Langkah 5), dan pembaruan PR SAP (Langkah 6–7).')
                 ->icon('heroicon-o-chat-bubble-left-right')
+                ->columnSpanFull()
                 ->schema([
                     Textarea::make('user_response')
                         ->label('Jawaban User Departemen (Langkah 4)')
+                        ->placeholder('Ringkasan jawaban resmi dari unit kerja tujuan...')
                         ->rows(3),
 
                     Textarea::make('reviewer_conclusion')
                         ->label('Kesimpulan Reviewer PP&P (Langkah 5)')
+                        ->placeholder('Kesimpulan hasil telaah Reviewer atas jawaban user...')
                         ->rows(3),
 
                     Toggle::make('has_sap_change')
@@ -197,18 +205,24 @@ class PlanningClarificationResource extends Resource
 
                     Textarea::make('drafter_sap_notes')
                         ->label('Catatan Eksekusi PR SAP oleh Drafter (Langkah 6)')
+                        ->placeholder('Catatan pembaruan dokumen PR pada sistem SAP...')
                         ->rows(2),
                 ]),
 
             Section::make('Riwayat Surat Klarifikasi Multi-Putaran (Tahap 8.1 – 8.9)')
                 ->description('Arsip korespondensi resmi lintas VP / bagian untuk pemantauan putaran klarifikasi.')
                 ->icon('heroicon-o-document-duplicate')
+                ->columnSpanFull()
                 ->collapsed()
                 ->schema([
                     Repeater::make('letters')
                         ->relationship()
                         ->label('Daftar Surat Resmi Lintas VP / Bagian')
+                        ->addActionLabel('+ Tambah Surat Klarifikasi')
+                        ->collapsible()
+                        ->cloneable()
                         ->defaultItems(0)
+                        ->itemLabel(fn (array $state): string => trim('['.($state['stage_code'] ?? '8.x').'] '.($state['sender'] ?? '').' -> '.($state['recipient'] ?? '').(filled($state['subject'] ?? null) ? ' · '.$state['subject'] : '')))
                         ->schema([
                             Grid::make(['default' => 1, 'md' => 5])->schema([
                                 TextInput::make('stage_code')
@@ -233,7 +247,9 @@ class PlanningClarificationResource extends Resource
                                     ->maxLength(120),
 
                                 DatePicker::make('letter_date')
-                                    ->label('Tanggal Surat'),
+                                    ->label('Tanggal Surat')
+                                    ->native(false)
+                                    ->displayFormat('d/m/Y'),
                             ]),
 
                             Grid::make(['default' => 1, 'md' => 3])->schema([
@@ -243,10 +259,14 @@ class PlanningClarificationResource extends Resource
                                     ->maxLength(255),
 
                                 DatePicker::make('due_date')
-                                    ->label('Batas SLA Jawaban'),
+                                    ->label('Batas SLA Jawaban')
+                                    ->native(false)
+                                    ->displayFormat('d/m/Y'),
 
                                 DatePicker::make('replied_at')
-                                    ->label('Tanggal Dijawab'),
+                                    ->label('Tanggal Dijawab')
+                                    ->native(false)
+                                    ->displayFormat('d/m/Y'),
                             ]),
                         ]),
                 ]),

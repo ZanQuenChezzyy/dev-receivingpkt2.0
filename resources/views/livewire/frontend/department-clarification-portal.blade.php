@@ -74,23 +74,28 @@
                     @endif
 
                     @if ($item->current_step === 4)
-                        <div class="pt-2 space-y-2.5">
+                        <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.07] space-y-3">
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                                Formulir Jawaban Klarifikasi Unit Kerja
+                            </label>
                             <textarea
                                 wire:model.defer="responseText"
-                                rows="3"
-                                placeholder="Tuliskan jawaban klarifikasi aspek teknis atau biaya di sini..."
-                                class="w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900/80 p-3.5 text-sm text-slate-900 dark:text-white focus:border-[#F47920] focus:ring-2 focus:ring-[#F47920]/20 focus:outline-none transition-all"
+                                rows="4"
+                                placeholder="Tuliskan jawaban klarifikasi aspek teknis, spesifikasi, jadwal, atau biaya di sini..."
+                                class="w-full rounded-2xl border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-[#0B1627]/70 backdrop-blur-md p-3.5 text-sm text-slate-900 dark:text-white shadow-inner focus:border-[#F47920] focus:ring-4 focus:ring-[#F47920]/15 focus:outline-none transition-all"
                             ></textarea>
                             @error('responseText')
                                 <p class="text-xs font-semibold text-red-600">{{ $message }}</p>
                             @enderror
-                            <button
-                                type="button"
-                                wire:click="submitResponse({{ $item->id }})"
-                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F47920] to-[#BE5A27] hover:from-orange-500 hover:to-orange-700 text-white text-xs font-bold shadow-md shadow-orange-500/25 transition-all cursor-pointer active:scale-95"
-                            >
-                                <span>Kirim Jawaban Klarifikasi</span>
-                            </button>
+                            <div class="flex justify-end">
+                                <button
+                                    type="button"
+                                    wire:click="submitResponse({{ $item->id }})"
+                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-br from-[#FF8A34] to-[#F47920] hover:brightness-105 text-white text-xs font-bold shadow-md shadow-[#F47920]/30 transition-all cursor-pointer active:scale-95"
+                                >
+                                    <span>Kirim Jawaban Klarifikasi</span>
+                                </button>
+                            </div>
                         </div>
                     @endif
                 </div>

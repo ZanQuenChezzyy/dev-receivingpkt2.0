@@ -9126,6 +9126,264 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     }
 }
 
+/* =========================================================
+   H9. LIQUID GLASS CUSTOM SURFACES & FORMS (PKT UNIFIED UI)
+   Matches Receiving PKT Filament Liquid Glass Tokens 1:1
+   ========================================================= */
+.pkt-glass-card {
+    position: relative;
+    border-radius: 1.5rem;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.80) 0%, rgba(255, 255, 255, 0.64) 100%);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.94),
+        inset 0 -1px 0 rgba(10, 79, 134, 0.04),
+        0 10px 30px -10px rgba(10, 79, 134, 0.10),
+        0 2px 8px -2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.dark .pkt-glass-card {
+    background: linear-gradient(145deg, rgba(16, 30, 52, 0.72) 0%, rgba(10, 20, 36, 0.58) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-top-color: rgba(255, 255, 255, 0.20);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.13),
+        0 14px 36px -10px rgba(0, 0, 0, 0.52);
+}
+
+.pkt-glass-card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: rgba(244, 121, 32, 0.45);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        0 14px 32px -10px rgba(244, 121, 32, 0.16),
+        0 4px 12px -4px rgba(15, 23, 42, 0.05);
+}
+
+.dark .pkt-glass-card-interactive:hover {
+    border-color: rgba(244, 121, 32, 0.50);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 16px 36px -10px rgba(0, 0, 0, 0.65),
+        0 0 18px -4px rgba(244, 121, 32, 0.22);
+}
+
+.pkt-glass-inset {
+    border-radius: 1rem;
+    background: rgba(248, 250, 252, 0.76);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .pkt-glass-inset {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.pkt-glass-label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #334155;
+    margin-bottom: 0.375rem;
+}
+
+.dark .pkt-glass-label {
+    color: #cbd5e1;
+}
+
+.pkt-glass-input-wrap {
+    display: flex;
+    align-items: center;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background-color: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        0 1px 3px rgba(10, 79, 134, 0.05);
+    transition: all 0.2s ease;
+}
+
+.dark .pkt-glass-input-wrap {
+    background-color: rgba(11, 22, 39, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.pkt-glass-input-wrap:focus-within {
+    background-color: rgba(255, 255, 255, 0.96);
+    border-color: #F47920;
+    box-shadow: 0 0 0 3.5px rgba(244, 121, 32, 0.16), 0 4px 14px -4px rgba(244, 121, 32, 0.20);
+}
+
+.dark .pkt-glass-input-wrap:focus-within {
+    background-color: rgba(9, 19, 34, 0.94);
+    border-color: #F47920;
+    box-shadow: 0 0 0 3.5px rgba(244, 121, 32, 0.22), 0 4px 16px -4px rgba(244, 121, 32, 0.26);
+}
+
+.pkt-glass-affix {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #64748b;
+    background: rgba(241, 245, 249, 0.72);
+    border-right: 1px solid rgba(15, 23, 42, 0.07);
+    align-self: stretch;
+    white-space: nowrap;
+}
+
+.pkt-glass-affix-end {
+    border-right: none;
+    border-left: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.dark .pkt-glass-affix {
+    color: #94a3b8;
+    background: rgba(255, 255, 255, 0.05);
+    border-right-color: rgba(255, 255, 255, 0.09);
+}
+
+.dark .pkt-glass-affix-end {
+    border-left-color: rgba(255, 255, 255, 0.09);
+}
+
+.pkt-glass-input {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: #10141A;
+    outline: none;
+}
+
+.dark .pkt-glass-input {
+    color: #f8fafc;
+}
+
+.pkt-glass-input::placeholder {
+    color: #94a3b8;
+}
+
+.pkt-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.05rem;
+    border-radius: 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #ffffff;
+    background-image: linear-gradient(135deg, #FF8A34 0%, #F47920 100%);
+    box-shadow: 0 4px 14px -2px rgba(244, 121, 32, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, filter 0.15s ease;
+    cursor: pointer;
+}
+
+.pkt-btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 20px -3px rgba(244, 121, 32, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    filter: brightness(1.03);
+}
+
+.pkt-btn-primary:active {
+    transform: scale(0.975);
+}
+
+.pkt-btn-blue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.05rem;
+    border-radius: 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #ffffff;
+    background-image: linear-gradient(135deg, #0D67BF 0%, #0054A6 100%);
+    box-shadow: 0 4px 14px -2px rgba(0, 84, 166, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, filter 0.15s ease;
+    cursor: pointer;
+}
+
+.pkt-btn-blue:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 7px 20px -3px rgba(0, 84, 166, 0.45);
+    filter: brightness(1.05);
+}
+
+.pkt-btn-blue:active {
+    transform: scale(0.975);
+}
+
+.pkt-btn-glass {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.95rem;
+    border-radius: 0.85rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: #334155;
+    background: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(15, 23, 42, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(15, 23, 42, 0.04);
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+.pkt-btn-glass:hover {
+    color: #F47920;
+    border-color: rgba(244, 121, 32, 0.45);
+    background: rgba(255, 255, 255, 0.94);
+}
+
+.dark .pkt-btn-glass {
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .pkt-btn-glass:hover {
+    color: #fb923c;
+    border-color: rgba(244, 121, 32, 0.5);
+    background: rgba(255, 255, 255, 0.10);
+}
+
+/* Segmented control pill bar (Apple HIG style) */
+.pkt-segmented {
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: 0.9rem;
+    background: rgba(241, 245, 249, 0.85);
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.dark .pkt-segmented {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+
 
 
 

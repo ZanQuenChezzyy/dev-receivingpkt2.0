@@ -1,7 +1,7 @@
 <x-filament-panels::page>
     <div class="space-y-5">
         {{-- 1. PKT Bento Welcome Card + Tugas Saya (Konsisten dengan DashboardWelcomeBentoWidget Receiving) --}}
-        <div class="pkt-bento-card pkt-bento-welcome relative rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs overflow-hidden p-5 sm:p-6 flex flex-col gap-5">
+        <div class="pkt-bento-card pkt-glass-card pkt-bento-welcome relative overflow-hidden p-5 sm:p-6 flex flex-col gap-5">
             {{-- Subtle PKT Corporate Ambient Glow & Pattern Watermark --}}
             <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.08),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.09),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.20),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.16),transparent_50%)]"></div>
             <div class="pointer-events-none absolute -top-10 -right-10 w-48 h-48 select-none overflow-hidden">
@@ -147,7 +147,7 @@
         </div>
 
         {{-- 2. Filter 6 Komoditas (Apple Segmented Pill Bar dengan Warna Primary Oranye PKT) --}}
-        <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-xs">
+        <div class="pkt-bento-card pkt-glass-card p-4 sm:p-5">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                     <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">
@@ -192,7 +192,7 @@
                     <button
                         type="button"
                         wire:click="toggleKpiDrilldown('{{ $kpi['key'] }}')"
-                        class="pkt-bento-card group text-left rounded-[22px] p-4 sm:p-5 border transition-all duration-200 cursor-pointer bg-white dark:bg-[#151B24] hover:-translate-y-0.5 hover:shadow-md {{ $isActiveKpi ? 'border-[#F47920] ring-2 ring-[#F47920]/20' : 'border-black/[0.06] dark:border-white/[0.08] hover:border-[#F47920]/40' }}"
+                        class="pkt-bento-card pkt-glass-card pkt-glass-card-interactive group text-left p-4 sm:p-5 cursor-pointer {{ $isActiveKpi ? '!border-[#F47920] ring-2 ring-[#F47920]/25' : '' }}"
                     >
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
@@ -216,7 +216,7 @@
 
         {{-- Panel Rincian KPI (Drilldown) --}}
         @if (! empty($drilldown))
-            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-[#F47920]/35 dark:border-[#F47920]/35 p-5 sm:p-6 shadow-sm">
+            <div class="pkt-bento-card pkt-glass-card !border-[#F47920]/40 p-5 sm:p-6">
                 <div class="flex items-center justify-between gap-3 mb-3.5 pb-3 border-b border-black/[0.05] dark:border-white/[0.07]">
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
@@ -253,7 +253,7 @@
 
         {{-- 4. Grid 2 Kolom Bento: PR per Tahap (1-8) & Material Paling Dekat Habis --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+            <div class="pkt-bento-card pkt-glass-card p-5 sm:p-6">
                 <div class="flex items-center justify-between gap-2 mb-4">
                     <div>
                         <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Alur Pusat PR</span>
@@ -275,7 +275,7 @@
                 </div>
             </div>
 
-            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+            <div class="pkt-bento-card pkt-glass-card p-5 sm:p-6">
                 <div class="flex items-center justify-between gap-2 mb-4">
                     <div>
                         <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F47920] block">Evaluasi Stok</span>
@@ -309,7 +309,7 @@
 
         {{-- 5. Grid 2 Kolom Bento: Beban Kerja PIC & Surat Klarifikasi Terbaru --}}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+            <div class="pkt-bento-card pkt-glass-card p-5 sm:p-6">
                 <div class="mb-3">
                     <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Distribusi Tugas</span>
                     <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">Beban Kerja per PIC Drafter</h3>
@@ -352,7 +352,7 @@
                 @endif
             </div>
 
-            <div class="pkt-bento-card rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-5 sm:p-6 shadow-xs">
+            <div class="pkt-bento-card pkt-glass-card p-5 sm:p-6">
                 <div class="mb-3">
                     <span class="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F47920] block">Korespondensi Lintas Unit</span>
                     <h3 class="text-sm sm:text-base font-bold text-[#10141A] dark:text-white">Surat Klarifikasi Terbaru</h3>

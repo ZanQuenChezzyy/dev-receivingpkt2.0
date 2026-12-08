@@ -25,6 +25,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -102,6 +103,11 @@ class ChemicalPrCenter extends Page
                 ->label('Atur Kurs Pajak Mingguan')
                 ->icon('heroicon-o-currency-dollar')
                 ->color('info')
+                ->modalHeading('Pengaturan Kurs Pajak Mingguan')
+                ->modalDescription('Kurs pajak yang disimpan langsung digunakan pada bagian Header Note Teks PR SAP untuk seluruh material bahan kimia.')
+                ->modalIcon('heroicon-o-currency-dollar')
+                ->modalWidth('xl')
+                ->modalSubmitActionLabel('Simpan Kurs Pajak')
                 ->visible(fn (): bool => (bool) auth()->user()?->can('Draft Planning Pr'))
                 ->fillForm(function (): array {
                     $latest = Schema::hasTable('planning_tax_rates') ? PlanningTaxRate::latestActive() : null;
@@ -117,17 +123,55 @@ class ChemicalPrCenter extends Page
                     ];
                 })
                 ->schema([
-                    Grid::make(2)->schema([
-                        DatePicker::make('period_start')->label('Berlaku Mulai')->required(),
-                        DatePicker::make('period_end')->label('Berlaku Sampai')->required(),
-                    ]),
-                    Grid::make(2)->schema([
-                        TextInput::make('usd_rate')->label('1 USD (Rp)')->numeric()->required(),
-                        TextInput::make('eur_rate')->label('1 EUR (Rp)')->numeric()->required(),
-                        TextInput::make('jpy_rate')->label('1 JPY (Rp)')->numeric()->required(),
-                        TextInput::make('sgd_rate')->label('1 SGD (Rp)')->numeric()->required(),
-                    ]),
-                    TextInput::make('source_note')->label('Referensi KMK / Sumber')->maxLength(255),
+                    Section::make('Periode Berlaku')
+                        ->icon('heroicon-o-calendar-days')
+                        ->compact()
+                        ->schema([
+                            Grid::make(['default' => 1, 'sm' => 2])->schema([
+                                DatePicker::make('period_start')
+                                    ->label('Berlaku Mulai')
+                                    ->native(false)
+                                    ->displayFormat('d/m/Y')
+                                    ->required(),
+                                DatePicker::make('period_end')
+                                    ->label('Berlaku Sampai')
+                                    ->native(false)
+                                    ->displayFormat('d/m/Y')
+                                    ->required(),
+                            ]),
+                        ]),
+                    Section::make('Nilai Kurs Valuta Asing')
+                        ->icon('heroicon-o-banknotes')
+                        ->compact()
+                        ->schema([
+                            Grid::make(['default' => 1, 'sm' => 2])->schema([
+                                TextInput::make('usd_rate')
+                                    ->label('1 USD (Dolar AS)')
+                                    ->prefix('Rp')
+                                    ->numeric()
+                                    ->required(),
+                                TextInput::make('eur_rate')
+                                    ->label('1 EUR (Euro)')
+                                    ->prefix('Rp')
+                                    ->numeric()
+                                    ->required(),
+                                TextInput::make('jpy_rate')
+                                    ->label('1 JPY (Yen Jepang)')
+                                    ->prefix('Rp')
+                                    ->numeric()
+                                    ->required(),
+                                TextInput::make('sgd_rate')
+                                    ->label('1 SGD (Dolar Singapura)')
+                                    ->prefix('Rp')
+                                    ->numeric()
+                                    ->required(),
+                            ]),
+                            TextInput::make('source_note')
+                                ->label('Referensi KMK / Sumber')
+                                ->placeholder('Contoh: KMK No. .../MK.10/2026')
+                                ->prefixIcon('heroicon-o-document-text')
+                                ->maxLength(255),
+                        ]),
                 ])
                 ->action(function (array $data): void {
                     PlanningTaxRate::query()->create([
@@ -152,17 +196,27 @@ class ChemicalPrCenter extends Page
                 ->label('Import Stok CSV')
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('primary')
+                ->modalHeading('Import Data Stok Bahan Kimia (CSV)')
+                ->modalDescription('Unggah berkas CSV atau tempel data langsung untuk memperbarui BOH, BOO, QC, pemakaian bulanan, ROP, dan jadwal rencana PR.')
+                ->modalIcon('heroicon-o-arrow-up-tray')
+                ->modalWidth('xl')
+                ->modalSubmitActionLabel('Proses Import Stok')
                 ->visible(fn (): bool => (bool) auth()->user()?->can('Update Planning Material'))
                 ->schema([
-                    FileUpload::make('csv_file')
-                        ->label('Unggah Berkas CSV (Format Sheet Chemical)')
-                        ->disk('local')
-                        ->directory('planning-imports')
-                        ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel']),
-                    Textarea::make('csv_paste')
-                        ->label('Atau Tempel Langsung Data CSV di Sini')
-                        ->rows(5)
-                        ->placeholder('material_code,name,uom,boh,boo,qc_qty,monthly_usage,rop,max_stock,delivery_time_days,total_lead_time_days,planned_pr_date'),
+                    Section::make('Sumber Data Stok')
+                        ->compact()
+                        ->schema([
+                            FileUpload::make('csv_file')
+                                ->label('Unggah Berkas CSV (Format Sheet Chemical)')
+                                ->disk('local')
+                                ->directory('planning-imports')
+                                ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])
+                                ->helperText('Gunakan tombol Unduh Template CSV untuk mendapatkan urutan kolom yang sesuai.'),
+                            Textarea::make('csv_paste')
+                                ->label('Atau Tempel Langsung Data CSV')
+                                ->rows(6)
+                                ->placeholder('material_code,name,uom,boh,boo,qc_qty,monthly_usage,rop,max_stock,delivery_time_days,total_lead_time_days,planned_pr_date'),
+                        ]),
                 ])
                 ->action(function (array $data): void {
                     $content = '';
@@ -630,13 +684,20 @@ class ChemicalPrCenter extends Page
             ? $oeService->previewNonMethanol($this->oeForm)
             : null;
 
+        $oeMethanolPreview = ($this->showOeForm && $this->oeKind === 'methanol')
+            ? $oeService->previewMethanol($this->oeForm)
+            : null;
+
         return [
             'statusCounts' => $statusCounts,
+            'totalMaterialCount' => $materials->count(),
+            'totalPrCount' => count($prRows),
             'filteredMaterials' => $filteredMaterials,
             'filteredPrs' => $filteredPrs,
             'activeMaterialDetail' => $activeMaterialDetail,
             'activePrDetail' => $activePrDetail,
             'oePreview' => $oePreview,
+            'oeMethanolPreview' => $oeMethanolPreview,
             'latestTaxRate' => Schema::hasTable('planning_tax_rates') ? PlanningTaxRate::latestActive() : null,
             'canDraft' => (bool) auth()->user()?->can('Draft Planning Pr'),
         ];

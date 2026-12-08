@@ -69,6 +69,47 @@ class PlanningChemicalOeService
     }
 
     /**
+     * Menghitung pratinjau OE Methanol (Methanex USD/MT + Margin + Hedging x Kurs USD-IDR).
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{
+     *     total_usd: ?float,
+     *     oe_per_mt_idr: ?float,
+     *     oe_per_kg_idr: ?float,
+     *     suggested_rounded_idr: ?float,
+     *     final_unit_price_idr: ?float,
+     *     total_oe_idr: ?float,
+     *     requires_tkdn: bool
+     * }
+     */
+    public function previewMethanol(array $input): array
+    {
+        $qty = $this->toFloat($input['quantity'] ?? null);
+        $methanex = $this->toFloat($input['methanex_price_usd'] ?? null);
+        $marginUsd = $this->toFloat($input['margin_usd'] ?? null) ?? 0.0;
+        $hedgingUsd = $this->toFloat($input['hedging_usd'] ?? null) ?? 0.0;
+        $kurs = $this->toFloat($input['usd_idr_rate'] ?? null);
+        $overrideFinal = $this->toFloat($input['final_unit_price_idr'] ?? null);
+
+        $totalUsd = $methanex !== null ? round($methanex + $marginUsd + $hedgingUsd, 2) : null;
+        $oeMt = ($totalUsd !== null && $kurs !== null) ? round($totalUsd * $kurs, 2) : null;
+        $oeKg = $oeMt !== null ? round($oeMt / 1000.0, 2) : null;
+        $suggested = $oeKg !== null ? (float) (ceil(($oeKg / 100.0) - 1e-9) * 100.0) : null;
+        $finalKg = ($overrideFinal !== null && $overrideFinal > 0) ? $overrideFinal : $suggested;
+        $totalIdr = ($finalKg !== null && $qty !== null) ? round($finalKg * $qty, 2) : null;
+
+        return [
+            'total_usd' => $totalUsd,
+            'oe_per_mt_idr' => $oeMt,
+            'oe_per_kg_idr' => $oeKg,
+            'suggested_rounded_idr' => $suggested,
+            'final_unit_price_idr' => $finalKg,
+            'total_oe_idr' => $totalIdr,
+            'requires_tkdn' => ($totalIdr ?? 0.0) > OwnerEstimateCalculatorService::TKDN_THRESHOLD_IDR,
+        ];
+    }
+
+    /**
      * Menyimpan baris OE Non-Methanol (mendukung Draft pra-PR SAP maupun No PR 10 digit).
      *
      * @param  array<string, mixed>  $input

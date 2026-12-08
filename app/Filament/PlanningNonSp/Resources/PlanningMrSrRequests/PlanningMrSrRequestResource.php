@@ -24,6 +24,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
@@ -81,6 +82,7 @@ class PlanningMrSrRequestResource extends Resource
             Section::make('Registrasi Permohonan MR / SR (PPBJ & Distribusi Drafter)')
                 ->description('Pencatatan permohonan masuk dari unit kerja, pengelompokan komoditas, serta jalur internal PKT atau sentralisasi PI.')
                 ->icon('heroicon-o-inbox-stack')
+                ->columnSpanFull()
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 12])->schema([
                         TextInput::make('no_mr_sr')
@@ -113,6 +115,8 @@ class PlanningMrSrRequestResource extends Resource
 
                         DatePicker::make('received_at_ppbj')
                             ->label('Tanggal Masuk PPBJ')
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
                             ->default(now())
                             ->columnSpan(['default' => 1, 'md' => 4]),
                     ]),
@@ -130,6 +134,7 @@ class PlanningMrSrRequestResource extends Resource
                             'REJECT / BATAL' => 'danger',
                         ])
                         ->inline()
+                        ->live()
                         ->default('IN PROGRESS')
                         ->required(),
 
@@ -196,6 +201,7 @@ class PlanningMrSrRequestResource extends Resource
             Section::make('Berkas Folder 01 PR & MR')
                 ->description('Dokumen pendukung dari unit peminta dan catatan tindak lanjut atau alasan penolakan.')
                 ->icon('heroicon-o-folder-open')
+                ->columnSpanFull()
                 ->schema([
                     FileUpload::make('folder_attachment_path')
                         ->label('Unggah Dokumen Pendukung (Folder 01 PR & MR)')
@@ -204,10 +210,13 @@ class PlanningMrSrRequestResource extends Resource
 
                     Textarea::make('notes')
                         ->label('Catatan / Keterangan Tambahan')
+                        ->placeholder('Catatan koordinasi PPBJ, kelengkapan dokumen, atau informasi tambahan...')
                         ->rows(2),
 
                     Textarea::make('rejection_reason')
-                        ->label('Alasan Batal / Penolakan (bila REJECT / BATAL)')
+                        ->label('Alasan Batal / Penolakan')
+                        ->placeholder('Tuliskan alasan pembatalan atau penolakan permohonan MR/SR...')
+                        ->visible(fn (Get $get): bool => $get('status') === 'REJECT / BATAL' || filled($get('rejection_reason')))
                         ->rows(2),
                 ]),
         ]);

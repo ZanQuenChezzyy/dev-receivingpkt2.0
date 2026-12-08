@@ -13,6 +13,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -98,11 +99,12 @@ class PlanningMaterialResource extends Resource
             Section::make('Identitas Material & Komoditas')
                 ->description('Kode SAP, nama material, kelompok 6 komoditas Non-SP, serta PIC Drafter penanggung jawab.')
                 ->icon('heroicon-o-beaker')
+                ->columnSpanFull()
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 3])->schema([
                         TextInput::make('material_code')
                             ->label('Kode Material SAP')
-                            ->placeholder('Contoh: 10002345')
+                            ->placeholder('Contoh: 4000638')
                             ->prefixIcon('heroicon-o-hashtag')
                             ->required()
                             ->maxLength(30)
@@ -124,10 +126,12 @@ class PlanningMaterialResource extends Resource
                     Grid::make(['default' => 1, 'md' => 4])->schema([
                         TextInput::make('material_group')
                             ->label('Material Group (MG)')
+                            ->placeholder('Contoh: 6820')
                             ->maxLength(20),
 
                         TextInput::make('purchasing_group')
                             ->label('Purchasing Group (PG)')
+                            ->placeholder('Contoh: 45')
                             ->maxLength(20),
 
                         TextInput::make('uom')
@@ -144,15 +148,31 @@ class PlanningMaterialResource extends Resource
                             ->preload()
                             ->native(false),
                     ]),
+
+                    Grid::make(['default' => 1, 'md' => 2])->schema([
+                        TextInput::make('spec_reference')
+                            ->label('Referensi Buku Spesifikasi')
+                            ->placeholder('Contoh: Buku hal. 28')
+                            ->prefixIcon('heroicon-o-book-open')
+                            ->maxLength(120),
+
+                        TextInput::make('manufacturer')
+                            ->label('Manufacture / Produsen Utama')
+                            ->placeholder('Contoh: PT Asahimas Chemical')
+                            ->prefixIcon('heroicon-o-building-office-2')
+                            ->maxLength(180),
+                    ]),
                 ]),
 
-            Section::make('Parameter Stok, Pemakaian, & ROP')
+            Section::make('Parameter Stok, Pemakaian, ROP & Lead Time')
                 ->description('Perubahan BOH, BOO, pemakaian bulanan, dan ROP langsung memperbarui pratinjau status stok di atas.')
                 ->icon('heroicon-o-chart-bar')
+                ->columnSpanFull()
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 4])->schema([
                         TextInput::make('boh')
                             ->label('BOH (Stok Gudang)')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0)
                             ->live(onBlur: true)
@@ -160,49 +180,78 @@ class PlanningMaterialResource extends Resource
 
                         TextInput::make('boo')
                             ->label('BOO (PR/PO Berjalan)')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0)
                             ->live(onBlur: true)
                             ->required(),
 
                         TextInput::make('qc_qty')
-                            ->label('Qty Sedang QC (Receiving)')
+                            ->label('Qty Sedang QC')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0)
                             ->live(onBlur: true),
 
                         TextInput::make('monthly_usage')
                             ->label('Pemakaian / Bulan')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0)
                             ->live(onBlur: true)
                             ->required(),
                     ]),
 
-                    Grid::make(['default' => 1, 'md' => 3])->schema([
+                    Grid::make(['default' => 1, 'md' => 4])->schema([
                         TextInput::make('min_stock')
                             ->label('Minimum Stock')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0),
 
                         TextInput::make('safety_stock')
                             ->label('Safety Stock')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0)
                             ->live(onBlur: true),
 
                         TextInput::make('rop')
                             ->label('Reorder Point (ROP)')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
                             ->numeric()
                             ->default(0)
                             ->live(onBlur: true)
                             ->required(),
+
+                        TextInput::make('max_stock')
+                            ->label('Maximum Stock')
+                            ->suffix(fn (Get $get): string => (string) ($get('uom') ?: 'Kg'))
+                            ->numeric(),
+                    ]),
+
+                    Grid::make(['default' => 1, 'md' => 3])->schema([
+                        TextInput::make('delivery_time_days')
+                            ->label('Delivery Time')
+                            ->suffix('hari')
+                            ->numeric(),
+
+                        TextInput::make('total_lead_time_days')
+                            ->label('Total Lead Time')
+                            ->suffix('hari')
+                            ->numeric(),
+
+                        DatePicker::make('planned_pr_date')
+                            ->label('Rencana PR Terbit')
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
                     ]),
                 ]),
 
             Section::make('Konfigurasi Formula OE & Template Teks PR')
                 ->description('Pengaturan metode kalkulasi OE (Present Value CIF vs Impor × Kurs BI) serta template spesifikasi & teks PR SAP.')
                 ->icon('heroicon-o-calculator')
+                ->columnSpanFull()
                 ->schema([
                     Grid::make(['default' => 1, 'md' => 12])->schema([
                         ToggleButtons::make('last_oe_format')

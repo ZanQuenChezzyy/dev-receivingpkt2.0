@@ -7,7 +7,7 @@
     $channel = (string) ($procurementChannel ?? 'PKT');
 @endphp
 
-<div class="pkt-bento-card relative rounded-[22px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 overflow-hidden shadow-xs">
+<div class="pkt-bento-card pkt-glass-card relative p-4 sm:p-5 overflow-hidden">
     <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.06),transparent_50%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.08),transparent_50%)]"></div>
 
     <div class="relative z-10 flex flex-wrap items-center justify-between gap-3 mb-4">

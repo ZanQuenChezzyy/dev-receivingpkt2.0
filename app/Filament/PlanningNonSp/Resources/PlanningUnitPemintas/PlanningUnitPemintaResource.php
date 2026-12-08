@@ -89,11 +89,13 @@ class PlanningUnitPemintaResource extends Resource
                 Section::make('Identitas Unit Kerja & Alias Requisitioner')
                     ->description('Daftar unit peminta MR/SR, PR, dan klarifikasi teknis beserta kode alias SAP.')
                     ->icon('heroicon-o-building-office-2')
+                    ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         TextInput::make('name')
                             ->label('Nama Unit Kerja / Bagian')
                             ->placeholder('Contoh: RENDALHAR P1A')
+                            ->prefixIcon('heroicon-o-building-office-2')
                             ->required()
                             ->maxLength(150),
 
@@ -113,36 +115,43 @@ class PlanningUnitPemintaResource extends Resource
                 Section::make('PIC Unit Kerja Peminta')
                     ->description('Kontak utama penerima notifikasi email klarifikasi teknis & tindak lanjut MR/SR.')
                     ->icon('heroicon-o-user')
+                    ->columnSpanFull()
                     ->columns(2)
                     ->schema([
                         TextInput::make('pic_name')
                             ->label('Nama PIC')
                             ->placeholder('Nama lengkap PIC unit')
+                            ->prefixIcon('heroicon-o-user')
                             ->maxLength(150),
                         TextInput::make('pic_npk')
                             ->label('NPK PIC')
                             ->placeholder('Contoh: KNEB123456')
+                            ->prefixIcon('heroicon-o-identification')
                             ->maxLength(50),
                         TextInput::make('pic_email')
                             ->label('Email PIC (Zimbra / Korporat)')
                             ->email()
                             ->placeholder('nama@pupukkaltim.com')
+                            ->prefixIcon('heroicon-o-envelope')
                             ->maxLength(180),
                         TextInput::make('pic_phone')
                             ->label('No. Telepon / Ext. PIC')
                             ->tel()
                             ->placeholder('0812-xxxx / Ext. xxxx')
+                            ->prefixIcon('heroicon-o-phone')
                             ->maxLength(60),
                     ]),
 
                 Section::make('Pejabat Persetujuan Unit (AVP & VP)')
                     ->description('Data pejabat eskalasi bila jawaban klarifikasi melewati SLA 3 hari kerja.')
                     ->icon('heroicon-o-shield-check')
+                    ->columnSpanFull()
                     ->collapsible()
                     ->columns(2)
                     ->schema([
                         TextInput::make('avp_name')
                             ->label('Nama AVP Unit')
+                            ->prefixIcon('heroicon-o-user')
                             ->maxLength(150),
                         TextInput::make('avp_title')
                             ->label('Jabatan AVP')
@@ -151,13 +160,16 @@ class PlanningUnitPemintaResource extends Resource
                         TextInput::make('avp_email')
                             ->label('Email AVP')
                             ->email()
+                            ->prefixIcon('heroicon-o-envelope')
                             ->maxLength(180),
                         TextInput::make('avp_phone')
                             ->label('Telepon AVP')
                             ->tel()
+                            ->prefixIcon('heroicon-o-phone')
                             ->maxLength(60),
                         TextInput::make('vp_name')
                             ->label('Nama VP Unit')
+                            ->prefixIcon('heroicon-o-user')
                             ->maxLength(150),
                         TextInput::make('vp_title')
                             ->label('Jabatan VP')
@@ -165,10 +177,12 @@ class PlanningUnitPemintaResource extends Resource
                         TextInput::make('vp_email')
                             ->label('Email VP')
                             ->email()
+                            ->prefixIcon('heroicon-o-envelope')
                             ->maxLength(180),
                         TextInput::make('vp_phone')
                             ->label('Telepon VP')
                             ->tel()
+                            ->prefixIcon('heroicon-o-phone')
                             ->maxLength(60),
                     ]),
             ]);

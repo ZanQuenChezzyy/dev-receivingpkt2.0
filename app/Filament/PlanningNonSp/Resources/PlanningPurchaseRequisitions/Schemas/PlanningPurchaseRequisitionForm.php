@@ -354,6 +354,7 @@ class PlanningPurchaseRequisitionForm
                                                 DatePicker::make('last_po_date')
                                                     ->label('Tanggal PO Terakhir')
                                                     ->native(false)
+                                                    ->displayFormat('d/m/Y')
                                                     ->default(now()->subYear())
                                                     ->visible(fn (Get $modalGet): bool => $modalGet('calc_mode') === 'cif_pv'),
 
@@ -513,7 +514,8 @@ class PlanningPurchaseRequisitionForm
 
                             DatePicker::make('po_date')
                                 ->label('Tanggal PO')
-                                ->native(false),
+                                ->native(false)
+                                ->displayFormat('d/m/Y'),
 
                             TextInput::make('vendor_name')
                                 ->label('Nama Rekanan / Vendor')
@@ -532,7 +534,8 @@ class PlanningPurchaseRequisitionForm
 
                             DatePicker::make('eta_date')
                                 ->label('ETA PO')
-                                ->native(false),
+                                ->native(false)
+                                ->displayFormat('d/m/Y'),
                         ]),
                     ]),
             ]);

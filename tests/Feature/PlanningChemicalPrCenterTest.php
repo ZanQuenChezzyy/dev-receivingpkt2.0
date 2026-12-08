@@ -245,5 +245,20 @@ test('ChemicalPrCenter Filament page renders 200 OK with Receiving Bento UI, 54+
         ->assertSee('pkt-topbar-ctn', false)
         ->assertSee('pkt-left-rail', false)
         ->assertSee('pkt-bento-card', false)
+        ->assertSee('pkt-glass-card', false)
         ->assertSee('Teks PR SAP');
+
+    // Verify Methanol live preview helper
+    $metPreview = app(PlanningChemicalOeService::class)->previewMethanol([
+        'quantity' => 500000,
+        'methanex_price_usd' => 380,
+        'margin_usd' => 15,
+        'hedging_usd' => 5,
+        'usd_idr_rate' => 16000,
+    ]);
+
+    expect($metPreview['total_usd'])->toBe(400.0)
+        ->and($metPreview['oe_per_kg_idr'])->toBe(6400.0)
+        ->and($metPreview['total_oe_idr'])->toBe(3200000000.0)
+        ->and($metPreview['requires_tkdn'])->toBeTrue();
 });
