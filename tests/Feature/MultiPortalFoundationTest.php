@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Pages\Login;
 use App\Models\RequestingUnit;
 use App\Models\User;
 use App\Services\PortalAccessService;
@@ -7,6 +8,7 @@ use Database\Seeders\PlanningRolePermissionSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
@@ -222,4 +224,71 @@ test('Home page preserves all existing Receiving features while presenting the 3
         ->assertSee('Daftar PD & Non-Stock')
         ->assertSee('Lacak PO Vendor')
         ->assertSee('Pengambilan Barang (MIR)');
+});
+
+test('Unified Login allows Non-SP Drafter to authenticate from /receiving/login and redirects automatically to /perencanaan-non-sp', function (): void {
+    $drafter = User::factory()->create([
+        'email' => 'fathur@deptppp.com',
+        'password' => 'SecretPass123!',
+        'npk' => null,
+        'is_active' => true,
+    ]);
+    $drafter->assignRole('Drafter Non-SP & Jasa');
+
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    Livewire::test(Login::class)
+        ->fillForm([
+            'email' => 'fathur@deptppp.com',
+            'password' => 'SecretPass123!',
+        ])
+        ->call('authenticate')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(url('/perencanaan-non-sp'));
+
+    expect(auth()->id())->toBe($drafter->id);
+});
+
+test('Unified Login allows Receiving staff to authenticate from /perencanaan-non-sp/login and redirects to /receiving', function (): void {
+    $staff = User::factory()->create([
+        'email' => 'staff.inv@deptppp.com',
+        'password' => 'SecretPass123!',
+        'npk' => '2200555',
+        'is_active' => true,
+    ]);
+    $staff->assignRole('Staff Invoice');
+
+    Filament::setCurrentPanel(Filament::getPanel('planning_non_sp'));
+
+    Livewire::test(Login::class)
+        ->fillForm([
+            'email' => 'staff.inv@deptppp.com',
+            'password' => 'SecretPass123!',
+        ])
+        ->call('authenticate')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(url('/receiving'));
+});
+
+test('Unified Login allows Department User to authenticate from /receiving/login and redirects to /layanan-perencanaan/klarifikasi', function (): void {
+    $unit = RequestingUnit::factory()->create(['name' => 'RENDALHAR P1A']);
+    $deptUser = User::factory()->create([
+        'email' => 'user.dept@deptppp.com',
+        'password' => 'SecretPass123!',
+        'npk' => '2200556',
+        'requesting_unit_id' => $unit->id,
+        'is_active' => true,
+    ]);
+    $deptUser->assignRole('User Departemen');
+
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+    Livewire::test(Login::class)
+        ->fillForm([
+            'email' => 'user.dept@deptppp.com',
+            'password' => 'SecretPass123!',
+        ])
+        ->call('authenticate')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(route('frontend.planning.clarifications'));
 });

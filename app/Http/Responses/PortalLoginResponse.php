@@ -5,6 +5,7 @@ namespace App\Http\Responses;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
+use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Features\SupportRedirects\Redirector;
@@ -20,6 +21,7 @@ class PortalLoginResponse implements LoginResponseContract
             $targetUrl = app(PortalAccessService::class)->resolvePostLoginUrl(
                 user: $user,
                 intendedUrl: is_string($intended) ? $intended : null,
+                preferredPanelId: Filament::getCurrentPanel()?->getId(),
             );
 
             return redirect()->to($targetUrl);

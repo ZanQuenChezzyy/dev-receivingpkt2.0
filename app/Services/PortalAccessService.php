@@ -214,10 +214,27 @@ class PortalAccessService
     }
 
     /**
+     * Menentukan apakah akun berhak menyelesaikan proses autentikasi tunggal
+     * untuk diarahkan ke salah satu portal PP&P atau layanan User Departemen.
+     */
+    public function canAuthenticateAcrossPortals(User $user): bool
+    {
+        if (! $user->is_active) {
+            return false;
+        }
+
+        return $this->accessiblePortals($user) !== []
+            || $this->isExternalDepartmentUser($user);
+    }
+
+    /**
      * Menentukan alamat tujuan otomatis setelah login tunggal berhasil.
      */
-    public function resolvePostLoginUrl(User $user, ?string $intendedUrl = null): string
-    {
+    public function resolvePostLoginUrl(
+        User $user,
+        ?string $intendedUrl = null,
+        ?string $preferredPanelId = null,
+    ): string {
         if ($this->isExternalDepartmentUser($user)) {
             return route('frontend.planning.clarifications');
         }
@@ -226,6 +243,14 @@ class PortalAccessService
 
         if ($intendedUrl !== null && $this->isUrlAllowedForUser($user, $intendedUrl)) {
             return $intendedUrl;
+        }
+
+        if ($preferredPanelId !== null) {
+            foreach ($portals as $portal) {
+                if ($portal['id'] === $preferredPanelId) {
+                    return $portal['url'];
+                }
+            }
         }
 
         if (count($portals) === 1) {
