@@ -194,10 +194,11 @@ test('PlanningDashboardService populates role-specific Tugas Saya, 5 KPI drilldo
         ->assertSee('pkt-topbar-ctn', false)
         ->assertSee('pkt-left-rail', false)
         ->assertSee('pkt-bento-card', false)
-        ->assertSee('receiving_dark.png', false);
+        ->assertSee('Perencanaan')
+        ->assertSee('PP&amp;P', false);
 
     $planningPanel = Filament::getPanel('planning_non_sp');
     expect($planningPanel->getTopbarLivewireComponent())->toBe(MegaMenuTopbar::class)
         ->and($planningPanel->getFontFamily())->toBe('Plus Jakarta Sans')
-        ->and($planningPanel->getBrandLogo())->toBe('/images/logo/receiving_dark.png');
+        ->and($planningPanel->getBrandName())->toBe('Perencanaan PP&P');
 });

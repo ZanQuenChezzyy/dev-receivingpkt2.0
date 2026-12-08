@@ -72,7 +72,7 @@ test('successful login sets post-login curtain session flag and renders curtain 
         ->and($firstRender)->toContain('images/pattern/pkt-pattern-navy.png')
         ->and($firstRender)->toContain('images/pattern/pkt-pattern-orange.png')
         ->and($firstRender)->toContain('Andereyan Curtain')
-        ->and($firstRender)->toContain('Menyiapkan ruang kerja Receiving PKT...')
+        ->and($firstRender)->toContain('Menyiapkan ruang kerja Receiving PP&amp;P...')
         ->and($firstRender)->toContain('pkt-mythic-avatar--crimson_eclipse')
         ->and(session()->has('pkt_login_curtain'))->toBeFalse();
 
@@ -108,7 +108,7 @@ test('already authenticated user entering admin panel via full page load renders
     $directEntryRender = view('filament.components.login-curtain')->render();
     expect($directEntryRender)->toContain('id="pkt-login-curtain"')
         ->and($directEntryRender)->toContain('Budi Beranda')
-        ->and($directEntryRender)->toContain('Menyiapkan ruang kerja Receiving PKT...');
+        ->and($directEntryRender)->toContain('Menyiapkan ruang kerja Receiving PP&amp;P...');
 
     // Navigasi SPA internal antar halaman panel admin tidak menampilkan ulang tirai
     request()->headers->set('X-Livewire-Navigate', '1');
