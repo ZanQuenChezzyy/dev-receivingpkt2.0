@@ -7,7 +7,8 @@ use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\Pages\Crea
 use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\Pages\EditPlanningPurchaseRequisition;
 use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\Pages\ListPlanningPurchaseRequisitions;
 use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\Pages\ViewPlanningPurchaseRequisition;
-use App\Models\PlanningMaterial;
+use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\Schemas\PlanningPurchaseRequisitionForm;
+use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\Schemas\PlanningPurchaseRequisitionInfolist;
 use App\Models\PlanningPrDocument;
 use App\Models\PlanningPurchaseRequisition;
 use App\Models\User;
@@ -17,17 +18,9 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
@@ -84,260 +77,12 @@ class PlanningPurchaseRequisitionResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make('Identitas Purchase Requisition (PR) & Jalur Pengadaan')
-                ->schema([
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
-                        TextInput::make('pr_number')
-                            ->label('Nomor PR SAP (boleh kosong saat Draft OE)')
-                            ->placeholder('Contoh: 2400041568')
-                            ->maxLength(40),
-
-                        Select::make('source_type')
-                            ->label('Sumber Kebutuhan')
-                            ->options([
-                                'stock_rop' => 'Evaluasi Stok < ROP',
-                                'mr_sr' => 'Permohonan MR / SR User',
-                                'manual' => 'Input Manual Perencanaan',
-                            ])
-                            ->default('stock_rop')
-                            ->required()
-                            ->native(false),
-
-                        Select::make('procurement_channel')
-                            ->label('Jalur Pengadaan')
-                            ->options([
-                                'PKT' => 'Internal PKT',
-                                'PI' => 'Sentralisasi Pupuk Indonesia (PI)',
-                            ])
-                            ->default('PKT')
-                            ->required()
-                            ->native(false),
-
-                        Select::make('commodity_group')
-                            ->label('Kelompok Komoditas')
-                            ->options(PlanningCommodityGroup::options())
-                            ->default(PlanningCommodityGroup::ChemicalMethanol->value)
-                            ->required()
-                            ->native(false),
-                    ]),
-
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
-                        TextInput::make('title')
-                            ->label('Judul Pengadaan PR')
-                            ->required()
-                            ->maxLength(255)
-                            ->columnSpan(['default' => 1, 'md' => 2]),
-
-                        Select::make('oe_format')
-                            ->label('Format Kalkulasi OE')
-                            ->options([
-                                'cif_pv' => 'Non-Impor (Present Value CIF)',
-                                'import_mp' => 'Impor (Harga Pasar/Kontrak × Kurs BI)',
-                            ])
-                            ->default('cif_pv')
-                            ->required()
-                            ->native(false),
-
-                        Select::make('pic_user_id')
-                            ->label('PIC Drafter')
-                            ->relationship('pic', 'name')
-                            ->default(fn (): ?int => auth()->id())
-                            ->searchable()
-                            ->preload()
-                            ->native(false),
-                    ]),
-
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
-                        DatePicker::make('pr_date')
-                            ->label('Tanggal PR')
-                            ->default(now()),
-
-                        DatePicker::make('target_eta_date')
-                            ->label('Target Kedatangan (ETA)'),
-
-                        TextInput::make('material_group')
-                            ->label('Material Group (MG)')
-                            ->maxLength(30),
-
-                        TextInput::make('purchasing_group')
-                            ->label('Purchasing Group (PG)')
-                            ->maxLength(30),
-                    ]),
-                ]),
-
-            Section::make('Rincian Item Material & Owner Estimate (Multi-Material)')
-                ->schema([
-                    Repeater::make('items')
-                        ->relationship()
-                        ->label('Daftar Item PR')
-                        ->defaultItems(1)
-                        ->schema([
-                            Grid::make(['default' => 1, 'md' => 6])->schema([
-                                Select::make('planning_material_id')
-                                    ->label('Referensi Material')
-                                    ->options(fn (): array => DbSchema::hasTable('planning_materials')
-                                        ? PlanningMaterial::query()->orderBy('name')->get()->mapWithKeys(fn (PlanningMaterial $m): array => [$m->id => "{$m->material_code} - {$m->name}"])->all()
-                                        : [])
-                                    ->searchable()
-                                    ->native(false)
-                                    ->live()
-                                    ->afterStateUpdated(function (?int $state, callable $set): void {
-                                        if ($state === null) {
-                                            return;
-                                        }
-                                        $mat = PlanningMaterial::query()->find($state);
-                                        if ($mat instanceof PlanningMaterial) {
-                                            $set('material_code', $mat->material_code);
-                                            $set('material_name', $mat->name);
-                                            $set('uom', $mat->uom);
-                                        }
-                                    }),
-
-                                TextInput::make('material_code')
-                                    ->label('Kode SAP')
-                                    ->maxLength(40),
-
-                                TextInput::make('material_name')
-                                    ->label('Nama Material / Jasa')
-                                    ->required()
-                                    ->maxLength(255),
-
-                                TextInput::make('quantity')
-                                    ->label('Kuantitas')
-                                    ->numeric()
-                                    ->default(1)
-                                    ->required(),
-
-                                TextInput::make('uom')
-                                    ->label('Satuan')
-                                    ->default('Kg')
-                                    ->required()
-                                    ->maxLength(20),
-
-                                TextInput::make('unit_price_idr')
-                                    ->label('Harga Satuan OE (Rp)')
-                                    ->numeric()
-                                    ->default(0)
-                                    ->required(),
-                            ]),
-                        ]),
-                ]),
-
-            Section::make('Folder PR Digital (SPEK, Teks PR SAP, & Berkas Cetak SAP)')
-                ->schema([
-                    Textarea::make('specification_text')
-                        ->label('Spesifikasi Teknis (SPEK)')
-                        ->rows(3),
-
-                    Textarea::make('pr_sap_text')
-                        ->label('Teks PR SAP (bagian bertanda [ISI] wajib dilengkapi sebelum diajukan ke Review)')
-                        ->rows(3),
-
-                    FileUpload::make('sap_pr_print_path')
-                        ->label('Unggah Hasil Cetak PR dari SAP (PRINT_PR_SAP.pdf)')
-                        ->disk('local')
-                        ->directory('planning-folders/sap-prints')
-                        ->acceptedFileTypes(['application/pdf']),
-
-                    Textarea::make('notes')
-                        ->label('Catatan Internal')
-                        ->rows(2),
-                ]),
-
-            Section::make('Realisasi Multi-PO (Apabila 1 PR Terpecah ke Beberapa Vendor)')
-                ->collapsed()
-                ->schema([
-                    Repeater::make('pos')
-                        ->relationship()
-                        ->label('Daftar PO Terkait')
-                        ->defaultItems(0)
-                        ->schema([
-                            Grid::make(['default' => 1, 'md' => 6])->schema([
-                                TextInput::make('po_number')
-                                    ->label('Nomor PO')
-                                    ->required()
-                                    ->maxLength(40),
-
-                                DatePicker::make('po_date')
-                                    ->label('Tanggal PO'),
-
-                                TextInput::make('vendor_name')
-                                    ->label('Nama Rekanan / Vendor')
-                                    ->maxLength(255),
-
-                                TextInput::make('quantity')
-                                    ->label('Kuantitas PO')
-                                    ->numeric()
-                                    ->default(0),
-
-                                TextInput::make('amount_idr')
-                                    ->label('Nilai PO (Rp)')
-                                    ->numeric()
-                                    ->default(0),
-
-                                DatePicker::make('eta_date')
-                                    ->label('ETA PO'),
-                            ]),
-                        ]),
-                ]),
-        ]);
+        return PlanningPurchaseRequisitionForm::configure($schema);
     }
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->components([
-            Section::make('Ringkasan Status Pusat PR')
-                ->schema([
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
-                        TextEntry::make('pr_number')
-                            ->label('Nomor PR SAP')
-                            ->default('DRAFT (Pra-PR SAP)')
-                            ->weight(FontWeight::Bold),
-
-                        TextEntry::make('stage_display')
-                            ->label('Tahap Pusat PR')
-                            ->state(fn (PlanningPurchaseRequisition $record): string => $record->stageLabel())
-                            ->badge(),
-
-                        TextEntry::make('status')
-                            ->label('Status')
-                            ->badge(),
-
-                        TextEntry::make('procurement_channel')
-                            ->label('Jalur Pengadaan')
-                            ->badge(),
-                    ]),
-
-                    Grid::make(['default' => 1, 'md' => 4])->schema([
-                        TextEntry::make('title')
-                            ->label('Judul Pengadaan')
-                            ->columnSpan(['default' => 1, 'md' => 2]),
-
-                        TextEntry::make('total_oe_idr')
-                            ->label('Total Nilai OE')
-                            ->money('IDR', locale: 'id'),
-
-                        TextEntry::make('tkdn_badge')
-                            ->label('Kewajiban Form TKDN')
-                            ->state(fn (PlanningPurchaseRequisition $record): string => $record->requires_tkdn ? 'Wajib (> Rp1 Miliar)' : 'Tidak Wajib')
-                            ->badge()
-                            ->color(fn (PlanningPurchaseRequisition $record): string => $record->requires_tkdn ? 'warning' : 'gray'),
-                    ]),
-
-                    TextEntry::make('pr_sap_text')
-                        ->label('Teks PR SAP')
-                        ->default('-'),
-
-                    TextEntry::make('specification_text')
-                        ->label('Spesifikasi Teknis')
-                        ->default('-'),
-
-                    TextEntry::make('hold_reason')
-                        ->label('Alasan Hold Aktif')
-                        ->visible(fn (PlanningPurchaseRequisition $record): bool => $record->is_on_hold),
-                ]),
-        ]);
+        return PlanningPurchaseRequisitionInfolist::configure($schema);
     }
 
     public static function table(Table $table): Table

@@ -268,4 +268,45 @@ test('Pusat PR MR/SR internal terminates at AVP (OK) while Stock PR at Stage 5 s
         ->get('/perencanaan-non-sp/planning-purchase-requisitions')
         ->assertOk()
         ->assertSee('2400099002');
+
+    // Verify redesigned View page (with 8-stage stepper & live OE/readiness sidebar)
+    $this->actingAs($vp)
+        ->get('/perencanaan-non-sp/planning-purchase-requisitions/'.$stockPr->id)
+        ->assertOk()
+        ->assertSee('Alur Kerja Pusat PR (8 Tahap)')
+        ->assertSee('Ringkasan Owner Estimate')
+        ->assertSee('Kesiapan Ajukan Review');
+});
+
+test('Redesigned Pusat PR Create and Edit forms render 8-stage stepper, ToggleButtons, and live OE & readiness panel', function (): void {
+    $drafter = User::query()->create([
+        'name' => 'Idris Form',
+        'npk' => '2100099',
+        'email' => 'idris.form@pkt.test',
+        'password' => bcrypt('x'),
+        'is_active' => true,
+    ]);
+    $drafter->assignRole('Drafter Non-SP & Jasa');
+
+    $draftPr = PlanningPurchaseRequisition::query()->create([
+        'pr_number' => null,
+        'title' => 'Draft OE Pengadaan Katalis',
+        'commodity_group' => PlanningCommodityGroup::Catalyst->value,
+        'pr_sap_text' => 'Pengadaan katalis pengiriman [ISI]',
+        'pic_user_id' => $drafter->id,
+    ]);
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp/planning-purchase-requisitions/create')
+        ->assertOk()
+        ->assertSee('Klasifikasi &amp; Jalur Pengadaan', false)
+        ->assertSee('Alur Kerja Pusat PR (8 Tahap)')
+        ->assertSee('Ringkasan Owner Estimate');
+
+    $this->actingAs($drafter)
+        ->get('/perencanaan-non-sp/planning-purchase-requisitions/'.$draftPr->id.'/edit')
+        ->assertOk()
+        ->assertSee('Draft OE Pengadaan Katalis')
+        ->assertSee('Kesiapan Ajukan Review')
+        ->assertSee('Perhatian Teks PR SAP');
 });
