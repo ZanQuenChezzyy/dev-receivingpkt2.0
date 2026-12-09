@@ -223,6 +223,7 @@ class PurchaseOrderIssuedsTable
                     ->options([
                         'V1' => 'V1',
                         'PD' => 'PD',
+                        'ND' => 'ND',
                         'INVESTASI' => 'INVESTASI',
                         'NONSTOCK' => 'NONSTOCK',
                         'NOT FOUND' => 'NOT FOUND',

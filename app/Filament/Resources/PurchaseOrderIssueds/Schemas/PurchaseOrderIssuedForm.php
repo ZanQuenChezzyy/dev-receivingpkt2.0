@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\PurchaseOrderIssueds\Schemas;
 
+use App\Models\PurchaseOrderIssued;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -13,6 +14,21 @@ use Filament\Schemas\Schema;
 
 class PurchaseOrderIssuedForm
 {
+    /**
+     * Gabungkan opsi baku dengan nilai record saat ini agar data historis SAP tetap valid saat diubah.
+     *
+     * @param  array<string, string>  $options
+     * @return array<string, string>
+     */
+    private static function withCurrentOption(array $options, ?string $currentValue): array
+    {
+        if (filled($currentValue) && ! array_key_exists($currentValue, $options)) {
+            $options[$currentValue] = $currentValue;
+        }
+
+        return $options;
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -28,57 +44,29 @@ class PurchaseOrderIssuedForm
                                 ->helperText('Contoh: 5000004191')
                                 ->required()
                                 ->maxLength(12)
-                                ->reactive()
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(function ($state, callable $set, callable $get): void {
                                     $itemNo = $get('item_no');
-                                    if ($itemNo !== null) {
-                                        $set('purchase_order_and_item', $state.'-'.$itemNo);
+                                    if (filled($state) && filled($itemNo)) {
+                                        $set('purchase_order_and_item', trim((string) $state).'-'.trim((string) $itemNo));
                                     }
                                 }),
 
-                            Select::make('item_no')
+                            TextInput::make('item_no')
                                 ->label('Item No.')
-                                ->placeholder('Pilih nomor item PO')
-                                ->options([
-                                    10 => '10',
-                                    20 => '20',
-                                    30 => '30',
-                                    40 => '40',
-                                    50 => '50',
-                                    60 => '60',
-                                    70 => '70',
-                                    80 => '80',
-                                    90 => '90',
-                                    100 => '100',
-                                    110 => '110',
-                                    120 => '120',
-                                    130 => '130',
-                                    140 => '140',
-                                    150 => '150',
-                                    160 => '160',
-                                    170 => '170',
-                                    180 => '180',
-                                    190 => '190',
-                                    200 => '200',
-                                    210 => '210',
-                                    220 => '220',
-                                    230 => '230',
-                                    240 => '240',
-                                    250 => '250',
-                                    260 => '260',
-                                    270 => '270',
-                                    280 => '280',
-                                    290 => '290',
-                                    300 => '300',
-                                ])
+                                ->placeholder('Masukkan nomor item PO')
+                                ->helperText('Contoh: 10, 20, 30')
+                                ->numeric()
+                                ->step('any')
+                                ->minValue(1)
+                                ->maxValue(8388607)
+                                ->rule('integer')
                                 ->required()
-                                ->reactive()
-                                ->native(false)
-                                ->searchable()
-                                ->afterStateUpdated(function ($state, callable $set, callable $get) {
+                                ->live(onBlur: true)
+                                ->afterStateUpdated(function ($state, callable $set, callable $get): void {
                                     $poNo = $get('purchase_order_no');
-                                    if ($poNo !== null) {
-                                        $set('purchase_order_and_item', $poNo.'-'.$state);
+                                    if (filled($poNo) && filled($state)) {
+                                        $set('purchase_order_and_item', trim((string) $poNo).'-'.trim((string) $state));
                                     }
                                 }),
 
@@ -91,7 +79,7 @@ class PurchaseOrderIssuedForm
 
                             TextInput::make('material_code')
                                 ->label('Kode Material')
-                                ->numeric()
+                                ->maxLength(20)
                                 ->placeholder('Masukkan kode material'),
                         ]),
 
@@ -107,15 +95,17 @@ class PurchaseOrderIssuedForm
                             TextInput::make('qty_po')
                                 ->label('Kuantitas')
                                 ->placeholder('Masukkan kuantitas')
-                                ->helperText('Contoh: 1000')
+                                ->helperText('Contoh: 1000 atau 12.5')
                                 ->required()
                                 ->numeric()
+                                ->step('any')
+                                ->minValue(0)
                                 ->default(0),
 
                             Select::make('uoi')
                                 ->label('Unit of Issue (UOI)')
                                 ->placeholder('Pilih UOI')
-                                ->options([
+                                ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                     'AML' => 'AML',
                                     'ASY' => 'ASY',
                                     'AU' => 'AU',
@@ -171,27 +161,29 @@ class PurchaseOrderIssuedForm
                                     'VIA' => 'VIA',
                                     'YD' => 'YD',
                                     'YD3' => 'YD3',
-                                ])
+                                ], $record?->uoi))
                                 ->native(false)
                                 ->searchable()
                                 ->required(),
 
                             Select::make('material_type')
                                 ->label('Material Type')
-                                ->placeholder('Pilih Material Type')
-                                ->options([
+                                ->placeholder('Pilih Material Type (opsional)')
+                                ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                     'ZSP' => 'ZSP',
+                                    'ZPM' => 'ZPM',
                                     'ZRM' => 'ZRM',
-                                    'ZSM' => 'ZSM', // Saya tambahkan ZSM sesuai cakupan Receiving 2.0
-                                ])
+                                    'ZSM' => 'ZSM',
+                                    'ZFP' => 'ZFP',
+                                ], $record?->material_type))
                                 ->native(false)
-                                ->searchable()
-                                ->required(),
+                                ->searchable(),
 
                             TextInput::make('requisitioner')
                                 ->label('Requisitioner')
                                 ->placeholder('Masukkan Requisitioner')
-                                ->required(),
+                                ->maxLength(100)
+                                ->dehydrateStateUsing(fn (?string $state): string => trim((string) ($state ?? ''))),
                         ]),
 
                         // Penambahan Currency, Net Price, dan Total Amount dalam Grid 3
@@ -199,13 +191,14 @@ class PurchaseOrderIssuedForm
                             Select::make('currency')
                                 ->label('Mata Uang')
                                 ->placeholder('Pilih Mata Uang')
-                                ->options([
+                                ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                     'IDR' => 'IDR - Rupiah',
                                     'USD' => 'USD - US Dollar',
                                     'EUR' => 'EUR - Euro',
                                     'JPY' => 'JPY - Yen',
                                     'SGD' => 'SGD - Singapore Dollar',
-                                ])
+                                    'AUD' => 'AUD - Australian Dollar',
+                                ], $record?->currency))
                                 ->default('IDR')
                                 ->searchable()
                                 ->native(false)
@@ -215,16 +208,18 @@ class PurchaseOrderIssuedForm
                                 ->label('Net Price')
                                 ->placeholder('Harga satuan')
                                 ->numeric()
+                                ->step('any')
+                                ->minValue(0)
                                 ->default(0)
-                                ->step(1000)
                                 ->required(),
 
                             TextInput::make('total_amount_in_lc')
                                 ->label('Total Amount in LC')
                                 ->placeholder('Total nilai uang')
                                 ->numeric()
+                                ->step('any')
+                                ->minValue(0)
                                 ->default(0)
-                                ->step(1000)
                                 ->required(),
                         ]),
                     ])->columnSpan(1),
@@ -239,8 +234,7 @@ class PurchaseOrderIssuedForm
                                     TextInput::make('vendor_id')
                                         ->label('ID Vendor')
                                         ->placeholder('Masukkan ID Vendor')
-                                        ->required()
-                                        ->numeric(),
+                                        ->maxLength(20),
 
                                     TextInput::make('vendor_name')
                                         ->label('ID & Nama Vendor')
@@ -261,7 +255,6 @@ class PurchaseOrderIssuedForm
                                         ->label('Tanggal Pengiriman (PO)')
                                         ->placeholder('Pilih tanggal pengiriman')
                                         ->native(false)
-                                        ->required()
                                         ->displayFormat('d M Y'),
                                 ]),
                             ])->columnSpan(1),
@@ -272,24 +265,27 @@ class PurchaseOrderIssuedForm
                                 Grid::make(2)->schema([
                                     Select::make('po_status')
                                         ->label('Status')
-                                        ->placeholder('Pillih status Purchase Order')
-                                        ->options([
+                                        ->placeholder('Pilih status Purchase Order')
+                                        ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                             'A' => 'A',
                                             'B' => 'B',
-                                        ])
-                                        ->default('B')
-                                        ->required()
+                                            'C' => 'C',
+                                            'D' => 'D',
+                                            'E' => 'E',
+                                        ], $record?->po_status))
                                         ->native(false),
 
                                     Select::make('mrp_type')
                                         ->label('MRP TYPE')
                                         ->placeholder('Pilih MRP TYPE')
-                                        ->options([
+                                        ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                             'V1' => 'V1',
                                             'PD' => 'PD',
+                                            'ND' => 'ND',
                                             'INVESTASI' => 'INVESTASI',
                                             'NONSTOCK' => 'NONSTOCK',
-                                        ])
+                                            'NOT FOUND' => 'NOT FOUND',
+                                        ], $record?->mrp_type))
                                         ->required()
                                         ->native(false),
                                 ]),
@@ -297,18 +293,19 @@ class PurchaseOrderIssuedForm
                                     Select::make('aac')
                                         ->label('Account Assignment Cat.')
                                         ->placeholder('Pilih AAC')
-                                        ->options([
+                                        ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                             'A' => 'A',
-                                            'P' => 'P',
                                             'K' => 'K',
-                                        ])
+                                            'P' => 'P',
+                                            'U' => 'U',
+                                        ], $record?->aac))
                                         ->native(false),
 
                                     Select::make('abc_indicator')
                                         ->label('ABC Indicator')
                                         ->placeholder('Pilih ABC')
                                         ->searchable()
-                                        ->options([
+                                        ->options(fn (?PurchaseOrderIssued $record): array => self::withCurrentOption([
                                             'A' => 'A',
                                             'B' => 'B',
                                             'C' => 'C',
@@ -335,7 +332,7 @@ class PurchaseOrderIssuedForm
                                             'X' => 'X',
                                             'Y' => 'Y',
                                             'Z' => 'Z',
-                                        ])
+                                        ], $record?->abc_indicator))
                                         ->native(false),
                                 ]),
                                 TextInput::make('incoterm')

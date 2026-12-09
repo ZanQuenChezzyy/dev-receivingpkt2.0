@@ -34,7 +34,7 @@ class PurchaseOrderIssuedInfolist
                             TextEntry::make('po_status')
                                 ->label('Status PO')
                                 ->badge()
-                                ->color(fn (string $state): string => match ($state) {
+                                ->color(fn (?string $state): string => match ($state) {
                                     'A' => 'success',
                                     'B' => 'warning',
                                     'C' => 'danger',
