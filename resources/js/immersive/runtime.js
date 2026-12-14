@@ -5,20 +5,26 @@
  * memuat modul WebGL + GSAP + Lenis secara dinamis setelah first paint,
  * dan menjamin pembersihan penuh (dispose) saat navigasi Livewire SPA.
  */
-
 import { initDomDepth } from './dom/depth.js';
 
 const STORAGE_KEY = 'pkt-immersive';
 
-/** @type {WeakMap<HTMLElement, Promise<{ destroy: () => void } | null>>} */
+/** @type {WeakMap<HTMLElement, Promise<{ destroy: () => void, scrollTo: (target: string | HTMLElement) => void } | null>>} */
 const activeMounts = new WeakMap();
 
+/** @type {boolean | null} */
+let cachedWebGLSupport = null;
+
 /**
- * Periksa dukungan WebGL2 atau WebGL1 pada browser.
+ * Periksa dukungan WebGL2 atau WebGL1 pada browser (hasil di-cache agar tidak membuat konteks berulang).
  *
  * @returns {boolean}
  */
 export function hasWebGLSupport() {
+    if (cachedWebGLSupport !== null) {
+        return cachedWebGLSupport;
+    }
+
     try {
         const probe = document.createElement('canvas');
         const ctx =
@@ -27,6 +33,7 @@ export function hasWebGLSupport() {
             probe.getContext('experimental-webgl');
 
         if (!ctx) {
+            cachedWebGLSupport = false;
             return false;
         }
 
@@ -35,8 +42,10 @@ export function hasWebGLSupport() {
             loseExt.loseContext();
         }
 
+        cachedWebGLSupport = true;
         return true;
     } catch {
+        cachedWebGLSupport = false;
         return false;
     }
 }
@@ -110,7 +119,7 @@ export function isImmersiveDisabledByUser() {
 }
 
 /**
- * Terapkan kelas status pada elemen <html> dan sembunyikan veil pemuatan.
+ * Terapkan kelas status pada elemen <html>.
  *
  * @param {'off' | 'low' | 'high'} tier
  */
@@ -143,6 +152,23 @@ function dismissLoadingVeil(root) {
 }
 
 /**
+ * Ganti elemen <canvas> di dalam #immersive-stage agar konteks WebGL baru bersih saat remount/recovery.
+ *
+ * @param {HTMLElement} stage
+ * @returns {HTMLCanvasElement}
+ */
+function ensureFreshCanvas(stage) {
+    const existing = stage.querySelector('canvas');
+    const fresh = document.createElement('canvas');
+    if (existing) {
+        existing.replaceWith(fresh);
+    } else {
+        stage.appendChild(fresh);
+    }
+    return fresh;
+}
+
+/**
  * Tunggu idle singkat agar tidak menghambat First Contentful Paint / LCP.
  *
  * @returns {Promise<void>}
@@ -161,7 +187,7 @@ function waitForIdlePaint() {
  * Pasang pengalaman 3D pada root beranda secara idempoten.
  *
  * @param {HTMLElement} root
- * @returns {Promise<{ destroy: () => void } | null>}
+ * @returns {Promise<{ destroy: () => void, scrollTo: (target: string | HTMLElement) => void } | null>}
  */
 export function mountImmersiveHome(root) {
     if (!(root instanceof HTMLElement)) {
@@ -189,12 +215,13 @@ export function mountImmersiveHome(root) {
         }
 
         const stage = document.getElementById('immersive-stage');
-        const canvas = stage ? stage.querySelector('canvas') : null;
-        if (!(canvas instanceof HTMLCanvasElement)) {
+        if (!(stage instanceof HTMLElement)) {
             applyTierDocumentClasses('off');
             dismissLoadingVeil(root);
             return null;
         }
+
+        const canvas = ensureFreshCanvas(stage);
 
         let scene = null;
         let director = null;
@@ -203,6 +230,39 @@ export function mountImmersiveHome(root) {
 
         /** @type {Array<() => void>} */
         const cleanups = [];
+
+        const teardown = () => {
+            if (destroyed) {
+                return;
+            }
+            destroyed = true;
+
+            cleanups.forEach((fn) => {
+                try {
+                    fn();
+                } catch {
+                    // Abaikan error saat teardown
+                }
+            });
+            cleanups.length = 0;
+
+            if (depthController && typeof depthController.destroy === 'function') {
+                depthController.destroy();
+            }
+            depthController = null;
+
+            if (director && typeof director.destroy === 'function') {
+                director.destroy();
+            }
+            director = null;
+
+            if (scene && typeof scene.dispose === 'function') {
+                scene.dispose();
+            }
+            scene = null;
+
+            activeMounts.delete(root);
+        };
 
         try {
             const [sceneModule, directorModule] = await Promise.all([
@@ -215,7 +275,15 @@ export function mountImmersiveHome(root) {
             }
 
             const isDark = document.documentElement.classList.contains('dark');
-            scene = sceneModule.createLogisticsScene(canvas, { tier, isDark });
+            scene = sceneModule.createLogisticsScene(canvas, {
+                tier,
+                isDark,
+                onContextLost: () => {
+                    teardown();
+                    ensureFreshCanvas(stage);
+                    applyTierDocumentClasses('off');
+                },
+            });
 
             if (!scene) {
                 applyTierDocumentClasses('off');
@@ -281,57 +349,32 @@ export function mountImmersiveHome(root) {
             dismissLoadingVeil(root);
         } catch (err) {
             console.warn('[PKT 3D] Fallback ke mode statis:', err);
-            if (depthController && typeof depthController.destroy === 'function') {
-                depthController.destroy();
-            }
-            if (director && typeof director.destroy === 'function') {
-                director.destroy();
-            }
-            if (scene && typeof scene.dispose === 'function') {
-                scene.dispose();
-            }
+            teardown();
             applyTierDocumentClasses('off');
             dismissLoadingVeil(root);
             return null;
         }
 
-        const handle = {
-            destroy() {
-                if (destroyed) {
-                    return;
+        return {
+            destroy: teardown,
+            scrollTo(target) {
+                if (director && typeof director.scrollTo === 'function') {
+                    director.scrollTo(target);
                 }
-                destroyed = true;
-
-                cleanups.forEach((fn) => {
-                    try {
-                        fn();
-                    } catch {
-                        // Abaikan error saat teardown
-                    }
-                });
-                cleanups.length = 0;
-
-                if (depthController && typeof depthController.destroy === 'function') {
-                    depthController.destroy();
-                }
-                depthController = null;
-
-                if (director && typeof director.destroy === 'function') {
-                    director.destroy();
-                }
-                director = null;
-
-                if (scene && typeof scene.dispose === 'function') {
-                    scene.dispose();
-                }
-                scene = null;
-
-                activeMounts.delete(root);
             },
         };
-
-        return handle;
-    })();
+    })().then(
+        (handle) => {
+            if (!handle) {
+                activeMounts.delete(root);
+            }
+            return handle;
+        },
+        () => {
+            activeMounts.delete(root);
+            return null;
+        }
+    );
 
     activeMounts.set(root, mountPromise);
 

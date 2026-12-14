@@ -134,6 +134,7 @@ export function createScrollDirector({ root, scene, tier }) {
     }
 
     let activeChapterIndex = sections.length > 0 ? Number(sections[0].getAttribute('data-scene-chapter')) || 0 : 0;
+    let sopSectionActive = false;
 
     function setActiveChapterUI(chapterIndex) {
         activeChapterIndex = chapterIndex;
@@ -159,19 +160,27 @@ export function createScrollDirector({ root, scene, tier }) {
             end: 'bottom 20%',
             onEnter: () => {
                 setActiveChapterUI(chapterIndex);
-                scene.setDim(isSopSection ? 0.75 : 0);
+                if (isSopSection) {
+                    sopSectionActive = true;
+                    scene.setDim(0.75);
+                }
             },
             onEnterBack: () => {
                 setActiveChapterUI(chapterIndex);
-                scene.setDim(isSopSection ? 0.75 : 0);
+                if (isSopSection) {
+                    sopSectionActive = true;
+                    scene.setDim(0.75);
+                }
             },
             onLeave: () => {
                 if (isSopSection) {
+                    sopSectionActive = false;
                     scene.setDim(0);
                 }
             },
             onLeaveBack: () => {
                 if (isSopSection) {
+                    sopSectionActive = false;
                     scene.setDim(0);
                 }
             },
@@ -182,7 +191,7 @@ export function createScrollDirector({ root, scene, tier }) {
                     if (activeChapterIndex !== chapterIndex) {
                         setActiveChapterUI(chapterIndex);
                     }
-                    scene.setDim(isSopSection ? 0.75 : 0);
+                    scene.setDim(sopSectionActive || isSopSection ? 0.75 : 0);
                 }
             },
         });
@@ -193,24 +202,34 @@ export function createScrollDirector({ root, scene, tier }) {
     setActiveChapterUI(activeChapterIndex);
     scene.setChapter(activeChapterIndex, 0);
 
-    // Intersep klik anchor internal (#unit-ppp, #tipe-material, dll.)
+    // Intersep klik anchor internal (#unit-ppp, /#unit-ppp, /#alur-proses, dll.) pada halaman yang sama
     const onAnchorClick = (event) => {
         const target = event.target;
         if (!(target instanceof Element)) {
             return;
         }
 
-        const link = target.closest('a[href^="#"]');
+        const link = target.closest('a[href*="#"]');
         if (!(link instanceof HTMLAnchorElement)) {
             return;
         }
 
-        const href = link.getAttribute('href') || '';
-        if (href.length <= 1) {
+        let parsed;
+        try {
+            parsed = new URL(link.href, window.location.origin);
+        } catch {
             return;
         }
 
-        const targetEl = document.querySelector(href);
+        if (
+            parsed.origin !== window.location.origin ||
+            parsed.pathname !== window.location.pathname ||
+            parsed.hash.length <= 1
+        ) {
+            return;
+        }
+
+        const targetEl = document.querySelector(parsed.hash);
         if (!(targetEl instanceof HTMLElement)) {
             return;
         }
@@ -221,13 +240,29 @@ export function createScrollDirector({ root, scene, tier }) {
     document.addEventListener('click', onAnchorClick);
     cleanups.push(() => document.removeEventListener('click', onAnchorClick));
 
-    // Jeda Lenis selama tur Shepherd.js berjalan agar scrollTo bawaan tur tidak bentrok
+    // Dengarkan event custom scroll dari tombol interaktif (mis. #alur-barang-tolak)
+    const onCustomScroll = (event) => {
+        if (event.detail) {
+            scrollTo(event.detail);
+        }
+    };
+    window.addEventListener('pkt-immersive:scroll-to', onCustomScroll);
+    cleanups.push(() => window.removeEventListener('pkt-immersive:scroll-to', onCustomScroll));
+
+    // Jeda Lenis selama tur Shepherd.js berjalan dengan pengaman sawTourActive + timeout
     const originalStartAiTour = typeof window.startAiTour === 'function' ? window.startAiTour : null;
     /** @type {MutationObserver | null} */
     let shepherdObserver = null;
+    /** @type {number | null} */
+    let shepherdFallbackTimer = null;
 
     if (lenis && originalStartAiTour) {
         const wrappedStartAiTour = function (...args) {
+            // Jangan hentikan Lenis bila Shepherd gagal dimuat
+            if (typeof window.Shepherd === 'undefined') {
+                return originalStartAiTour.apply(this, args);
+            }
+
             if (lenis) {
                 lenis.stop();
             }
@@ -235,25 +270,54 @@ export function createScrollDirector({ root, scene, tier }) {
             if (shepherdObserver) {
                 shepherdObserver.disconnect();
             }
+            if (shepherdFallbackTimer) {
+                window.clearTimeout(shepherdFallbackTimer);
+            }
+
+            let sawTourActive = false;
+
+            const resumeLenis = () => {
+                if (shepherdFallbackTimer) {
+                    window.clearTimeout(shepherdFallbackTimer);
+                    shepherdFallbackTimer = null;
+                }
+                if (shepherdObserver) {
+                    shepherdObserver.disconnect();
+                    shepherdObserver = null;
+                }
+                if (lenis) {
+                    lenis.start();
+                }
+            };
 
             shepherdObserver = new MutationObserver(() => {
                 const isTourActive =
                     document.body.classList.contains('shepherd-active') ||
                     document.querySelector('.shepherd-element') !== null;
 
-                if (!isTourActive && lenis) {
-                    lenis.start();
-                    if (shepherdObserver) {
-                        shepherdObserver.disconnect();
-                        shepherdObserver = null;
+                if (isTourActive) {
+                    sawTourActive = true;
+                    if (shepherdFallbackTimer) {
+                        window.clearTimeout(shepherdFallbackTimer);
+                        shepherdFallbackTimer = null;
                     }
+                } else if (sawTourActive) {
+                    resumeLenis();
                 }
             });
+
             shepherdObserver.observe(document.body, {
                 attributes: true,
                 attributeFilter: ['class'],
                 childList: true,
             });
+
+            // Pengaman: bila tur tidak pernah muncul dalam 1.5 detik, aktifkan Lenis kembali
+            shepherdFallbackTimer = window.setTimeout(() => {
+                if (!sawTourActive) {
+                    resumeLenis();
+                }
+            }, 1500);
 
             return originalStartAiTour.apply(this, args);
         };
@@ -262,6 +326,10 @@ export function createScrollDirector({ root, scene, tier }) {
         cleanups.push(() => {
             if (window.startAiTour === wrappedStartAiTour) {
                 window.startAiTour = originalStartAiTour;
+            }
+            if (shepherdFallbackTimer) {
+                window.clearTimeout(shepherdFallbackTimer);
+                shepherdFallbackTimer = null;
             }
             if (shepherdObserver) {
                 shepherdObserver.disconnect();

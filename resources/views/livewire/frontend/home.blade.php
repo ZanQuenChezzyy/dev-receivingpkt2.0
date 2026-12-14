@@ -453,7 +453,7 @@
                         <span class="w-7 h-7 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black text-xs flex items-center justify-center shrink-0">3</span>
                         <span class="text-xs font-bold text-slate-800 dark:text-white leading-snug">{{ __('Menerbitkan GRS untuk Barang Lolos QC') }}</span>
                     </div>
-                    <button type="button" @click="viewMode = 'rdtv'; document.getElementById('alur-barang-tolak')?.scrollIntoView({ behavior: 'smooth', block: 'start' })" class="glass-panel p-4 rounded-2xl border-l-4 border-l-rose-500 flex items-center gap-3 text-left hover:border-rose-500/50 transition-all cursor-pointer">
+                    <button type="button" @click="viewMode = 'rdtv'; $nextTick(() => { const target = document.getElementById('alur-barang-tolak'); if (target) { if (document.documentElement.classList.contains('immersive-active')) { window.dispatchEvent(new CustomEvent('pkt-immersive:scroll-to', { detail: target })); } else { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } })" class="glass-panel p-4 rounded-2xl border-l-4 border-l-rose-500 flex items-center gap-3 text-left hover:border-rose-500/50 transition-all cursor-pointer">
                         <span class="w-7 h-7 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 font-black text-xs flex items-center justify-center shrink-0">4</span>
                         <span class="text-xs font-bold text-slate-800 dark:text-white leading-snug">{!! __('Menerbitkan RDTV untuk Barang QC Tolak &rarr;') !!}</span>
                     </button>

@@ -107,7 +107,8 @@ export function registerDepthDirectives() {
             });
         });
 
-        // 2. x-reveal="{ delay: 80 }" — masuk berdimensi Z saat memasuki viewport (sekali)
+        // 2. x-reveal="{ delay: 80 }" — masuk berdimensi Z saat memasuki viewport (sekali),
+        // lalu bersihkan kelas reveal agar tidak bentrok dengan transisi hover x-tilt.
         Alpine.directive('reveal', (el, { expression }, { evaluate, cleanup }) => {
             if (!(el instanceof HTMLElement)) {
                 return;
@@ -133,10 +134,40 @@ export function registerDepthDirectives() {
             el.style.setProperty('--reveal-delay', `${delayMs}ms`);
             el.classList.add('immersive-reveal-init');
 
+            let finishTimer = null;
+
+            const finalizeReveal = () => {
+                el.classList.remove('immersive-reveal-init');
+                el.style.removeProperty('--reveal-delay');
+                if (finishTimer) {
+                    window.clearTimeout(finishTimer);
+                    finishTimer = null;
+                }
+            };
+
+            const triggerReveal = () => {
+                el.classList.add('is-revealed');
+                const onTransitionEnd = (ev) => {
+                    if (ev.target === el && ev.propertyName === 'transform') {
+                        el.removeEventListener('transitionend', onTransitionEnd);
+                        finalizeReveal();
+                    }
+                };
+                el.addEventListener('transitionend', onTransitionEnd);
+                finishTimer = window.setTimeout(() => {
+                    el.removeEventListener('transitionend', onTransitionEnd);
+                    finalizeReveal();
+                }, delayMs + 820);
+            };
+
             const rect = el.getBoundingClientRect();
             if (rect.top < window.innerHeight * 0.96) {
-                window.requestAnimationFrame(() => {
-                    el.classList.add('is-revealed');
+                window.requestAnimationFrame(triggerReveal);
+                cleanup(() => {
+                    if (finishTimer) {
+                        window.clearTimeout(finishTimer);
+                    }
+                    finalizeReveal();
                 });
                 return;
             }
@@ -145,7 +176,7 @@ export function registerDepthDirectives() {
                 (entries) => {
                     entries.forEach((entry) => {
                         if (entry.isIntersecting) {
-                            el.classList.add('is-revealed');
+                            triggerReveal();
                             observer.unobserve(el);
                         }
                     });
@@ -157,7 +188,10 @@ export function registerDepthDirectives() {
 
             cleanup(() => {
                 observer.disconnect();
-                el.classList.remove('immersive-reveal-init');
+                if (finishTimer) {
+                    window.clearTimeout(finishTimer);
+                }
+                finalizeReveal();
                 el.classList.add('is-revealed');
             });
         });

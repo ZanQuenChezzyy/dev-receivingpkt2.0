@@ -208,77 +208,106 @@ export function buildGround(isDark) {
 export function buildHeroLandmark() {
     const group = new Group();
     group.name = 'HeroLandmark';
-    group.position.set(0, 3.7, -1.5);
+    group.position.set(0, 3.65, 1.4);
 
     const outerRing = new Mesh(
-        new TorusGeometry(3.2, 0.11, 20, 72),
+        new TorusGeometry(4.1, 0.14, 20, 80),
         new MeshStandardMaterial({
             color: PKT_COLORS.blue,
             emissive: PKT_COLORS.blue,
-            emissiveIntensity: 0.35,
-            roughness: 0.25,
-            metalness: 0.8,
+            emissiveIntensity: 0.42,
+            roughness: 0.22,
+            metalness: 0.78,
         })
     );
     group.add(outerRing);
 
     const innerRing = new Mesh(
-        new TorusGeometry(2.25, 0.085, 16, 64),
+        new TorusGeometry(2.95, 0.11, 16, 72),
         new MeshStandardMaterial({
             color: PKT_COLORS.orange,
             emissive: PKT_COLORS.orange,
-            emissiveIntensity: 0.55,
-            roughness: 0.25,
-            metalness: 0.75,
+            emissiveIntensity: 0.62,
+            roughness: 0.22,
+            metalness: 0.72,
         })
     );
     innerRing.rotation.x = Math.PI * 0.25;
     group.add(innerRing);
 
     const haloRing = new Mesh(
-        new RingGeometry(3.55, 3.68, 64),
+        new RingGeometry(4.55, 4.72, 72),
         new MeshStandardMaterial({
             color: PKT_COLORS.blueBright,
             emissive: PKT_COLORS.blueBright,
-            emissiveIntensity: 0.25,
+            emissiveIntensity: 0.32,
             side: DoubleSide,
             transparent: true,
-            opacity: 0.45,
+            opacity: 0.5,
         })
     );
     group.add(haloRing);
 
     // Inti kubus logistik di tengah ring
-    const coreGeo = new BoxGeometry(1.35, 1.35, 1.35);
+    const coreGeo = new BoxGeometry(1.75, 1.75, 1.75);
     const coreMesh = new Mesh(
         coreGeo,
         new MeshPhysicalMaterial({
             color: PKT_COLORS.blue,
             emissive: PKT_COLORS.blue,
-            emissiveIntensity: 0.22,
+            emissiveIntensity: 0.26,
             roughness: 0.2,
             metalness: 0.65,
-            clearcoat: 0.6,
+            clearcoat: 0.65,
         })
     );
     const coreEdges = new LineSegments(
         new EdgesGeometry(coreGeo),
-        new LineBasicMaterial({ color: PKT_COLORS.orange, transparent: true, opacity: 0.85 })
+        new LineBasicMaterial({ color: PKT_COLORS.orange, transparent: true, opacity: 0.9 })
     );
     coreMesh.add(coreEdges);
     group.add(coreMesh);
+
+    // 3 satelit kubus kecil mengorbit ring (Perencanaan, Receiving, Pergudangan)
+    const satGeo = new BoxGeometry(0.46, 0.46, 0.46);
+    const satColors = [PKT_COLORS.blueBright, PKT_COLORS.orange, PKT_COLORS.emeraldBright];
+    const satellites = satColors.map((hex) => {
+        const sat = new Mesh(
+            satGeo,
+            new MeshStandardMaterial({
+                color: hex,
+                emissive: hex,
+                emissiveIntensity: 0.55,
+                roughness: 0.25,
+                metalness: 0.6,
+            })
+        );
+        group.add(sat);
+        return sat;
+    });
 
     return {
         group,
         update(elapsed) {
             outerRing.rotation.z = elapsed * 0.18;
-            outerRing.rotation.y = Math.sin(elapsed * 0.35) * 0.28;
+            outerRing.rotation.y = Math.sin(elapsed * 0.35) * 0.3;
             innerRing.rotation.x = Math.PI * 0.25 + elapsed * 0.32;
             innerRing.rotation.y = -elapsed * 0.24;
             coreMesh.rotation.y = elapsed * 0.42;
             coreMesh.rotation.x = Math.sin(elapsed * 0.55) * 0.25;
-            coreMesh.position.y = Math.sin(elapsed * 1.1) * 0.18;
+            coreMesh.position.y = Math.sin(elapsed * 1.1) * 0.2;
             haloRing.rotation.z = -elapsed * 0.08;
+
+            satellites.forEach((sat, idx) => {
+                const angle = elapsed * 0.52 + idx * ((Math.PI * 2) / 3);
+                sat.position.set(
+                    Math.cos(angle) * 4.9,
+                    Math.sin(angle * 1.3) * 1.15,
+                    Math.sin(angle) * 2.2
+                );
+                sat.rotation.x = elapsed * 0.8 + idx;
+                sat.rotation.y = elapsed * 0.6;
+            });
         },
     };
 }

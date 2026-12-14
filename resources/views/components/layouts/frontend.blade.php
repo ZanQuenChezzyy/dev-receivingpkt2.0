@@ -161,7 +161,7 @@
         </div>
     </div>
 
-    <main class="flex-grow relative z-10">
+    <main class="flex-grow relative">
         {{ $slot }}
     </main>
 

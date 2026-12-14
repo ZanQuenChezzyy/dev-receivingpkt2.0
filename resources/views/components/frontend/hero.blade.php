@@ -64,14 +64,14 @@
                 </span>
             </div>
 
-            <div data-depth="0.34" class="space-y-3">
+            <div data-depth="0.34" class="space-y-3 px-6 py-4 rounded-3xl bg-white/75 dark:bg-[#0D1117]/72 backdrop-blur-md border border-black/[0.06] dark:border-white/[0.1] shadow-sm">
                 <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#F47920]">
                     {{ __('Perencanaan · Penerimaan · Pergudangan') }}
                 </p>
-                <h2 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.035em] leading-[1.08] text-[#10141A] dark:text-white">
+                <p class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.035em] leading-[1.08] text-[#10141A] dark:text-white">
                     {{ __('Pusat Layanan') }}
                     <span class="block text-[#0054A6] dark:text-[#93C5FD]">{{ __('Departemen PP&P') }}</span>
-                </h2>
+                </p>
             </div>
 
             <p data-depth="0.22" class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl bg-white/65 dark:bg-[#0D1117]/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-black/[0.05] dark:border-white/[0.08]">

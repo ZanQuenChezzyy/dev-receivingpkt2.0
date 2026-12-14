@@ -27,6 +27,7 @@
         #immersive-stage,
         #immersive-veil,
         #immersive-chapter-rail,
+        #immersive-controls,
         .immersive-hero-stage {
             display: none !important;
         }
@@ -76,7 +77,7 @@
         data-immersive-toggle
         data-label-off="{{ __('Mode Ringan') }}"
         data-label-on="{{ __('Aktifkan 3D') }}"
-        aria-pressed="false"
+        aria-label="{{ __('Mode Ringan') }}"
         class="immersive-mode-btn"
     >
         <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

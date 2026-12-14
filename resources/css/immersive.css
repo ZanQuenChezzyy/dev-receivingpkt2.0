@@ -7,10 +7,12 @@
 #immersive-stage {
     position: fixed;
     inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
-    contain: strict;
 }
 
 #immersive-stage canvas {
@@ -21,21 +23,21 @@
     transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Vinyet halus agar konten depan tetap kontras pada tema terang & gelap */
+/* Vinyet halus agar scene 3D tetap tegas namun konten depan tetap kontras pada tema terang & gelap */
 #immersive-stage::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
     background:
-        radial-gradient(ellipse 74% 64% at 50% 42%, transparent 28%, rgba(230, 234, 239, 0.72) 100%),
-        linear-gradient(180deg, rgba(230, 234, 239, 0.42) 0%, transparent 22%, transparent 80%, rgba(230, 234, 239, 0.65) 100%);
+        radial-gradient(ellipse 78% 68% at 50% 42%, transparent 42%, rgba(230, 234, 239, 0.62) 100%),
+        linear-gradient(180deg, rgba(230, 234, 239, 0.32) 0%, transparent 20%, transparent 82%, rgba(230, 234, 239, 0.55) 100%);
 }
 
 .dark #immersive-stage::after {
     background:
-        radial-gradient(ellipse 74% 64% at 50% 42%, transparent 24%, rgba(13, 17, 23, 0.78) 100%),
-        linear-gradient(180deg, rgba(13, 17, 23, 0.48) 0%, transparent 24%, transparent 78%, rgba(13, 17, 23, 0.76) 100%);
+        radial-gradient(ellipse 78% 68% at 50% 42%, transparent 38%, rgba(13, 17, 23, 0.72) 100%),
+        linear-gradient(180deg, rgba(13, 17, 23, 0.38) 0%, transparent 22%, transparent 80%, rgba(13, 17, 23, 0.72) 100%);
 }
 
 /* Saat mode 3D aktif, buat kanvas utama transparan agar scene WebGL terlihat utuh */
@@ -347,7 +349,7 @@ html.immersive-active .html-immersive-offset {
 
 .immersive-reveal-init.is-revealed {
     opacity: 1;
-    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg);
+    transform: none;
 }
 
 .immersive-magnetic {
@@ -358,7 +360,8 @@ html.immersive-active .html-immersive-offset {
 html.immersive-off #immersive-stage,
 html.immersive-off .immersive-chapter-rail,
 html.immersive-off .immersive-veil,
-html.immersive-off .immersive-hero-stage {
+html.immersive-off .immersive-hero-stage,
+html.immersive-unsupported #immersive-controls {
     display: none !important;
 }
 
@@ -375,7 +378,8 @@ html.immersive-off .immersive-magnetic {
     #immersive-stage,
     .immersive-chapter-rail,
     .immersive-veil,
-    .immersive-hero-stage {
+    .immersive-hero-stage,
+    #immersive-controls {
         display: none !important;
     }
 

@@ -36,13 +36,13 @@ import {
  */
 export const CHAPTER_KEYFRAMES = {
     0: {
-        // Hero: kamera turun dari ketinggian menuju monumen logistik PKT
-        startPos: [0, 9.5, 17.5],
-        endPos: [0, 4.3, 11.2],
-        startTarget: [0, 4.2, -3.5],
-        endTarget: [0, 3.2, -6.5],
+        // Hero: kamera turun menuju monumen ring logistik PKT dengan depth koridor yang jelas
+        startPos: [0, 5.8, 13.6],
+        endPos: [0, 4.0, 9.8],
+        startTarget: [0, 3.6, -2.5],
+        endTarget: [0, 3.2, -7.5],
         startFov: 48,
-        endFov: 43,
+        endFov: 44,
     },
     1: {
         // #unit-ppp: mengorbit 3 menara unit (Perencanaan, Receiving, Pergudangan)
@@ -109,11 +109,12 @@ function lerp(a, b, t) {
     return a + (b - a) * t;
 }
 
-function getViewportSize() {
-    if (window.visualViewport) {
+function getStageSize(canvas) {
+    const parent = canvas.parentElement;
+    if (parent && parent.clientWidth > 0 && parent.clientHeight > 0) {
         return {
-            width: Math.max(1, Math.round(window.visualViewport.width)),
-            height: Math.max(1, Math.round(window.visualViewport.height)),
+            width: Math.round(parent.clientWidth),
+            height: Math.round(parent.clientHeight),
         };
     }
 
@@ -127,11 +128,13 @@ function getViewportSize() {
  * Buat SceneController untuk kanvas WebGL beranda.
  *
  * @param {HTMLCanvasElement} canvas
- * @param {{ tier: 'low' | 'high', isDark: boolean }} opts
+ * @param {{ tier: 'low' | 'high', isDark: boolean, onContextLost?: () => void }} opts
  */
 export function createLogisticsScene(canvas, opts) {
     const tier = opts?.tier === 'high' ? 'high' : 'low';
+    const onContextLostCallback = typeof opts?.onContextLost === 'function' ? opts.onContextLost : null;
     let isDark = Boolean(opts?.isDark);
+    const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
     const renderer = new WebGLRenderer({
         canvas,
@@ -143,19 +146,21 @@ export function createLogisticsScene(canvas, opts) {
     const maxDpr = tier === 'high' ? 2 : 1.25;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isDark ? 1.12 : 1.02;
+    renderer.toneMappingExposure = isDark ? 1.15 : 1.05;
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.shadowMap.enabled = tier === 'high';
 
-    const { width, height } = getViewportSize();
-    renderer.setSize(width, height, false);
+    const initialSize = getStageSize(canvas);
+    let lastWidth = initialSize.width;
+    let lastHeight = initialSize.height;
+    renderer.setSize(lastWidth, lastHeight, false);
 
     const scene = new Scene();
     const bgColor = new Color(isDark ? 0x0d1117 : 0xe6eaef);
-    scene.fog = new FogExp2(bgColor.getHex(), isDark ? 0.022 : 0.019);
+    scene.fog = new FogExp2(bgColor.getHex(), isDark ? 0.015 : 0.013);
 
-    const camera = new PerspectiveCamera(46, width / height, 0.1, 140);
-    camera.position.set(0, 9.5, 17.5);
+    const camera = new PerspectiveCamera(48, lastWidth / lastHeight, 0.1, 160);
+    camera.position.set(0, 5.8, 13.6);
 
     // Pencahayaan korporat adaptif
     const hemiLight = new HemisphereLight(
@@ -316,22 +321,28 @@ export function createLogisticsScene(canvas, opts) {
         renderer.render(scene, camera);
     }
 
-    function doResize() {
+    function doResize(force = false) {
         if (disposed) {
             return;
         }
-        const size = getViewportSize();
-        camera.aspect = size.width / size.height;
+        const size = getStageSize(canvas);
+        // Pada perangkat sentuh mobile, abaikan perubahan tinggi kecil (< 140px) akibat address bar iOS Safari
+        if (!force && isCoarsePointer && size.width === lastWidth && Math.abs(size.height - lastHeight) < 140) {
+            return;
+        }
+        lastWidth = size.width;
+        lastHeight = size.height;
+        camera.aspect = lastWidth / lastHeight;
         camera.updateProjectionMatrix();
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-        renderer.setSize(size.width, size.height, false);
+        renderer.setSize(lastWidth, lastHeight, false);
     }
 
     function onResizeDebounced() {
         if (resizeTimer) {
             window.clearTimeout(resizeTimer);
         }
-        resizeTimer = window.setTimeout(doResize, 150);
+        resizeTimer = window.setTimeout(() => doResize(false), 150);
     }
 
     function onVisibilityChange() {
@@ -341,14 +352,15 @@ export function createLogisticsScene(canvas, opts) {
     function onContextLost(event) {
         event.preventDefault();
         stop();
-        document.documentElement.classList.remove('immersive-active');
-        document.documentElement.classList.add('immersive-off');
+        if (onContextLostCallback) {
+            onContextLostCallback();
+        } else {
+            document.documentElement.classList.remove('immersive-active', 'immersive-tier-high', 'immersive-tier-low');
+            document.documentElement.classList.add('immersive-off');
+        }
     }
 
     window.addEventListener('resize', onResizeDebounced, { passive: true });
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', onResizeDebounced, { passive: true });
-    }
     document.addEventListener('visibilitychange', onVisibilityChange);
     canvas.addEventListener('webglcontextlost', onContextLost, false);
 
@@ -425,8 +437,8 @@ export function createLogisticsScene(canvas, opts) {
         setTheme(dark) {
             isDark = Boolean(dark);
             const hex = isDark ? 0x0d1117 : 0xe6eaef;
-            scene.fog = new FogExp2(hex, isDark ? 0.022 : 0.019);
-            renderer.toneMappingExposure = isDark ? 1.12 : 1.02;
+            scene.fog = new FogExp2(hex, isDark ? 0.015 : 0.013);
+            renderer.toneMappingExposure = isDark ? 1.15 : 1.05;
 
             hemiLight.color.setHex(isDark ? 0x93c5fd : 0xffffff);
             hemiLight.groundColor.setHex(isDark ? 0x0d1117 : 0xcbd5e1);
@@ -453,7 +465,7 @@ export function createLogisticsScene(canvas, opts) {
         },
 
         resize() {
-            doResize();
+            doResize(true);
         },
 
         start,
@@ -472,9 +484,6 @@ export function createLogisticsScene(canvas, opts) {
             }
 
             window.removeEventListener('resize', onResizeDebounced);
-            if (window.visualViewport) {
-                window.visualViewport.removeEventListener('resize', onResizeDebounced);
-            }
             document.removeEventListener('visibilitychange', onVisibilityChange);
             canvas.removeEventListener('webglcontextlost', onContextLost);
 

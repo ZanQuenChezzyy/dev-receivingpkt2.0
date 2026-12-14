@@ -48,3 +48,13 @@ test('immersive assets are not loaded on other frontend pages', function (): voi
         ->assertDontSee('home-immersive', false)
         ->assertDontSee('id="immersive-stage"', false);
 });
+
+test('layout does not trap fixed immersive controls inside main stacking context and noscript hides controls', function (): void {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('<main class="flex-grow relative">', false)
+        ->assertSee('#immersive-controls', false);
+
+    $css = file_get_contents(resource_path('css/immersive.css'));
+    expect($css)->not->toContain('contain: strict');
+});

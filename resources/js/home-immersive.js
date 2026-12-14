@@ -5,6 +5,7 @@
  */
 import {
     detectQualityTier,
+    hasWebGLSupport,
     isImmersiveDisabledByUser,
     mountImmersiveHome,
     setImmersivePreference,
@@ -20,13 +21,19 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
     // Daftarkan directive Alpine (x-tilt, x-reveal)
     registerDepthDirectives();
 
-    /** @type {{ destroy: () => void } | null} */
+    /** @type {{ destroy: () => void, scrollTo?: (target: string | HTMLElement) => void } | null} */
     let activeHandle = null;
+    /** @type {HTMLElement | null} */
+    let activeRoot = null;
+    /** @type {HTMLElement | null} */
+    let mountingRoot = null;
     /** @type {number} */
     let mountGeneration = 0;
 
     function destroyActive() {
         mountGeneration++;
+        mountingRoot = null;
+        activeRoot = null;
         if (activeHandle) {
             activeHandle.destroy();
             activeHandle = null;
@@ -34,6 +41,9 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
     }
 
     function syncToggleButtons() {
+        const webglSupported = hasWebGLSupport();
+        document.documentElement.classList.toggle('immersive-unsupported', !webglSupported);
+
         const tier = detectQualityTier();
         const isOff = tier === 'off';
         const isUserOff = isImmersiveDisabledByUser();
@@ -42,19 +52,26 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
             if (!(btn instanceof HTMLElement)) {
                 return;
             }
-            btn.setAttribute('aria-pressed', isOff ? 'true' : 'false');
             const labelEl = btn.querySelector('[data-immersive-toggle-label]');
+            const labelOff = btn.getAttribute('data-label-off') || 'Mode Ringan';
+            const labelOn = btn.getAttribute('data-label-on') || 'Aktifkan 3D';
             if (labelEl) {
-                const labelOff = btn.getAttribute('data-label-off') || 'Mode Ringan';
-                const labelOn = btn.getAttribute('data-label-on') || 'Aktifkan 3D';
                 labelEl.textContent = isOff ? labelOn : labelOff;
             }
+            btn.setAttribute('aria-label', isOff ? labelOn : labelOff);
             btn.dataset.userOff = isUserOff ? 'true' : 'false';
         });
     }
 
-    async function mountIfPresent() {
+    /**
+     * Pasang runtime 3D bila [data-immersive-root] ada di DOM.
+     *
+     * @param {{ force?: boolean }} [options]
+     */
+    async function mountIfPresent(options = {}) {
+        const force = Boolean(options.force);
         const root = document.querySelector('[data-immersive-root]');
+
         if (!(root instanceof HTMLElement)) {
             destroyActive();
             document.documentElement.classList.remove(
@@ -65,25 +82,48 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
             return;
         }
 
+        // Cegah race condition saat Livewire memicu livewire:navigated tepat setelah cold load
+        if (!force && (root === activeRoot || root === mountingRoot)) {
+            syncToggleButtons();
+            return;
+        }
+
         const currentGen = ++mountGeneration;
+        mountingRoot = root;
 
         if (activeHandle) {
             activeHandle.destroy();
             activeHandle = null;
+            activeRoot = null;
         }
 
         const handle = await mountImmersiveHome(root);
 
-        if (currentGen !== mountGeneration) {
+        if (currentGen !== mountGeneration || !document.body.contains(root)) {
             if (handle) {
                 handle.destroy();
+            }
+            if (mountingRoot === root) {
+                mountingRoot = null;
             }
             return;
         }
 
+        mountingRoot = null;
         activeHandle = handle;
+        activeRoot = handle ? root : null;
         syncToggleButtons();
     }
+
+    // Sinkronkan tombol bila runtime melakukan fallback (misal webglcontextlost)
+    window.addEventListener('pkt-immersive:tier', () => {
+        if (detectQualityTier() === 'off') {
+            activeHandle = null;
+            activeRoot = null;
+            mountingRoot = null;
+        }
+        syncToggleButtons();
+    });
 
     // Delegasi klik tombol Mode Ringan & Lewati Animasi
     document.addEventListener('click', (event) => {
@@ -95,9 +135,12 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
         const toggleBtn = target.closest('[data-immersive-toggle]');
         if (toggleBtn instanceof HTMLElement) {
             event.preventDefault();
+            if (!hasWebGLSupport()) {
+                return;
+            }
             const currentlyOff = detectQualityTier() === 'off';
             setImmersivePreference(currentlyOff ? 'on' : 'off');
-            mountIfPresent();
+            mountIfPresent({ force: true });
             return;
         }
 
@@ -106,7 +149,12 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
             event.preventDefault();
             const mainContent = document.getElementById('hero-bento-main') || document.getElementById('unit-ppp');
             if (mainContent) {
-                mainContent.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (activeHandle && typeof activeHandle.scrollTo === 'function') {
+                    activeHandle.scrollTo(mainContent);
+                } else {
+                    const top = mainContent.getBoundingClientRect().top + window.scrollY - 88;
+                    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+                }
             }
         }
     });
@@ -128,7 +176,7 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
 
     // Pemasangan awal
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', mountIfPresent, { once: true });
+        document.addEventListener('DOMContentLoaded', () => mountIfPresent(), { once: true });
     } else {
         mountIfPresent();
     }
