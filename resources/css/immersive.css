@@ -22,6 +22,14 @@
     inset: 0;
     z-index: 1;
     overflow: hidden;
+    transition: opacity 0.55s ease;
+}
+
+/* Saat dunia 3D drone kontinu aktif, sembunyikan layer gambar 2D agar 100% gerak kamera 3D murni */
+#immersive-stage[data-drone-world="active"] #alpine-layers {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .alpine-layer {

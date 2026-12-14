@@ -400,6 +400,14 @@ export function createAlpineStage(stageEl, opts = {}) {
     }
 
     function renderFrame(t) {
+        // Saat Dunia 3D Drone Kontinu aktif, kanvas WebGL mengendalikan kamera 3D, pin dunia 3D, dan light trace
+        if (stageEl.dataset.droneWorld === 'active') {
+            if (counterEl instanceof HTMLElement) {
+                counterEl.classList.toggle('is-dimmed', curDim > 0.35);
+            }
+            return;
+        }
+
         const aspectRatio = viewportW / viewportH;
         const isNarrowScreen = aspectRatio < 0.85;
 

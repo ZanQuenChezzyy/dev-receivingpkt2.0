@@ -223,3 +223,38 @@ test('whole-branch review hardening covers auth dimming, tab scroll guard, tag z
     expect($css)->toContain('#alpine-tags-layer')
         ->and($css)->toContain('.alpine-orbit-only');
 });
+
+test('continuous 3d drone world modules provide pbr campus textures, unified pkt buildings, and catmull-rom flight camera', function (): void {
+    $texturesPath = resource_path('js/immersive/scene/CampusTextures.js');
+    $worldPath = resource_path('js/immersive/scene/PktCampusWorld.js');
+    $rigPath = resource_path('js/immersive/scene/DroneCameraRig.js');
+
+    expect(file_exists($texturesPath))->toBeTrue('Missing CampusTextures.js')
+        ->and(file_exists($worldPath))->toBeTrue('Missing PktCampusWorld.js')
+        ->and(file_exists($rigPath))->toBeTrue('Missing DroneCameraRig.js');
+
+    $texturesJs = file_get_contents($texturesPath);
+    expect($texturesJs)->toContain('export function createCampusTextures')
+        ->and($texturesJs)->toContain('corrugatedSteelWhite')
+        ->and($texturesJs)->toContain('rollerDoorBlue')
+        ->and($texturesJs)->toContain('sectionalDoorWhite')
+        ->and($texturesJs)->toContain('curtainWallGlass');
+
+    $worldJs = file_get_contents($worldPath);
+    expect($worldJs)->toContain('export function buildPktCampusWorld')
+        ->and($worldJs)->toContain('export const CAMPUS_PIN_ANCHORS')
+        ->and($worldJs)->toContain('buildGedungPerencanaan')
+        ->and($worldJs)->toContain('buildGedungReceiving')
+        ->and($worldJs)->toContain('buildGedungPergudangan');
+
+    $rigJs = file_get_contents($rigPath);
+    expect($rigJs)->toContain('export function createDroneCameraRig')
+        ->and($rigJs)->toContain('CatmullRomCurve3')
+        ->and($rigJs)->toContain('projectWorldPoint');
+
+    $sceneJs = file_get_contents(resource_path('js/immersive/scene/LogisticsScene.js'));
+    expect($sceneJs)->toContain('buildPktCampusWorld')
+        ->and($sceneJs)->toContain('createDroneCameraRig')
+        ->and($sceneJs)->toContain('setTimeline')
+        ->and($sceneJs)->toContain('PCFSoftShadowMap');
+});

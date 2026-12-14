@@ -128,6 +128,9 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
     }
 
     function setAlpineTime(t) {
+        if (scene && typeof scene.setTimeline === 'function') {
+            scene.setTimeline(t);
+        }
         if (alpineStage && typeof alpineStage.setTimeline === 'function') {
             alpineStage.setTimeline(t);
         }
@@ -237,8 +240,8 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
 
         const st = ScrollTrigger.create({
             trigger: stopEl,
-            start: 'top 62%',
-            end: 'bottom 38%',
+            start: 'top 78%',
+            end: 'bottom 22%',
             onEnter: () => {
                 if (stopEl.offsetParent === null) {
                     return;
@@ -263,7 +266,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 if (!self.isActive || stopEl.offsetParent === null) {
                     return;
                 }
-                const mappedT = centerT - 0.34 + self.progress * 0.68;
+                const mappedT = centerT - 0.45 + self.progress * 0.9;
                 setAlpineTime(mappedT);
             },
         });
