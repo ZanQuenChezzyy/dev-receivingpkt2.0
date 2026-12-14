@@ -124,3 +124,18 @@ test('immersive stage renders seven alpine diorama layers, building pin tags, ro
         ->and($css)->toContain('#alpine-trace')
         ->and($css)->toContain('.alpine-waypoint');
 });
+
+test('unit ppp and alur kerja sections expose sequential building waypoints and dispatch immersive refresh on tab switches', function (): void {
+    $response = $this->get('/');
+
+    $response->assertOk()
+        ->assertSee('data-alpine-stop="unit-perencanaan"', false)
+        ->assertSee('data-alpine-stop="unit-receiving"', false)
+        ->assertSee('data-alpine-stop="unit-pergudangan"', false)
+        ->assertSee('data-alpine-stop="flow-1"', false)
+        ->assertSee('data-alpine-stop="flow-2"', false)
+        ->assertSee('data-alpine-stop="flow-3"', false)
+        ->assertSee('data-alpine-stop="flow-4"', false)
+        ->assertSee('data-alpine-stop="flow-5"', false)
+        ->assertSee('pkt-immersive:refresh', false);
+});

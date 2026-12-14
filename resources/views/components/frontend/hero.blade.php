@@ -54,63 +54,108 @@
 @endphp
 
 <section data-scene-chapter="0" data-scene-title="{{ __('Beranda') }}" class="relative z-10 pb-6 sm:pb-8">
-    <!-- Intro Sinematik 3D (Setinggi layar saat mode 3D aktif; tersembunyi otomatis pada Mode Ringan) -->
+    <!-- Intro Sinematik Drone View Kompleks PKT (Setinggi layar saat mode 3D aktif; tersembunyi otomatis pada Mode Ringan) -->
     <div class="immersive-hero-stage max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="max-w-3xl mx-auto text-center flex flex-col items-center gap-5">
-            <div data-depth="0.18" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 dark:bg-[#151B24]/80 backdrop-blur-md border border-black/[0.08] dark:border-white/[0.12] shadow-sm">
+        <!-- Kartu Judul Ramping di Tepi Kiri agar 65-70% Tengah & Kanan Terbuka untuk Drone View Pabrik PKT -->
+        <div class="max-w-lg flex flex-col items-start gap-4 pt-2 sm:pt-6">
+            <div data-depth="0.16" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/20 shadow-sm">
                 <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
-                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#93C5FD]">
+                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-white/95">
                     {{ __('Kompartemen Manajemen Logistik • PT Pupuk Kalimantan Timur') }}
                 </span>
             </div>
 
-            <div data-depth="0.34" class="space-y-3 px-6 py-4 rounded-3xl bg-white/75 dark:bg-[#0D1117]/72 backdrop-blur-md border border-black/[0.06] dark:border-white/[0.1] shadow-sm">
-                <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#F47920]">
+            <div data-depth="0.26" class="space-y-2.5 p-5 sm:p-6 rounded-3xl bg-[#0D1B38]/72 backdrop-blur-md border border-white/18 shadow-2xl">
+                <p class="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#FDBA74]">
                     {{ __('Perencanaan · Penerimaan · Pergudangan') }}
                 </p>
-                <p class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.035em] leading-[1.08] text-[#10141A] dark:text-white">
+                <p class="text-3xl sm:text-4xl lg:text-[2.9rem] font-extrabold tracking-[-0.03em] leading-[1.06] text-white">
                     {{ __('Pusat Layanan') }}
-                    <span class="block text-[#0054A6] dark:text-[#93C5FD]">{{ __('Departemen PP&P') }}</span>
+                    <span class="block text-[#93C5FD]">{{ __('Departemen PP&P') }}</span>
                 </p>
-            </div>
+                <p class="text-xs sm:text-sm text-slate-200/90 leading-relaxed pt-1">
+                    {{ __('Alur logistik material dan jasa terpadu dari perencanaan kebutuhan, penerimaan dan pengujian mutu, hingga penyimpanan serta distribusi gudang.') }}
+                </p>
 
-            <p data-depth="0.22" class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl bg-white/65 dark:bg-[#0D1117]/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-black/[0.05] dark:border-white/[0.08]">
-                {{ __('Alur logistik material dan jasa terpadu dari perencanaan kebutuhan, penerimaan dan pengujian mutu, hingga penyimpanan serta distribusi gudang.') }}
-            </p>
+                <div class="flex flex-wrap items-center gap-2.5 pt-2">
+                    <a
+                        href="{{ $heroPrimaryUrl }}"
+                        class="uiverse-cta-btn immersive-magnetic px-5 py-2.5 text-xs sm:text-sm rounded-full"
+                    >
+                        <span>{{ __('Masuk Dashboard') }}</span>
+                        <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                    </a>
 
-            <div data-depth="0.14" class="flex flex-wrap items-center justify-center gap-3 pt-1">
-                <a
-                    href="{{ $heroPrimaryUrl }}"
-                    class="uiverse-cta-btn immersive-magnetic px-6 py-3 text-sm rounded-full"
-                >
-                    <span>{{ __('Masuk Dashboard') }}</span>
-                    <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                    </svg>
-                </a>
-
-                <button
-                    type="button"
-                    data-immersive-skip
-                    class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold text-[#10141A] dark:text-white bg-white/80 dark:bg-[#151B24]/80 hover:bg-white dark:hover:bg-[#1E2735] backdrop-blur-md border border-black/[0.08] dark:border-white/[0.12] transition-colors cursor-pointer"
-                >
-                    <span>{{ __('Lewati Animasi') }}</span>
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
+                    <button
+                        type="button"
+                        data-immersive-skip
+                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-white/12 hover:bg-white/22 backdrop-blur-md border border-white/25 transition-colors cursor-pointer"
+                    >
+                        <span>{{ __('Lewati Animasi') }}</span>
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <div class="mt-12 flex justify-center">
-            <a href="#hero-bento-main" class="immersive-scroll-cue group text-slate-500 dark:text-slate-400 hover:text-[#F47920] transition-colors">
-                <span class="immersive-scroll-mouse" aria-hidden="true">
-                    <span class="immersive-scroll-wheel"></span>
-                </span>
-                <span class="text-[11px] font-bold uppercase tracking-[0.14em]">
-                    {{ __('Gulir untuk menjelajah') }}
-                </span>
-            </a>
+        <!-- Bar Kaca Horizontal Ramping di Bawah Layar: Ringkasan KPI Live + 4 Pintasan Layanan Mandiri -->
+        <div class="mt-auto pt-8 flex flex-col gap-3">
+            <div class="rounded-2xl bg-[#0D1B38]/76 backdrop-blur-md border border-white/16 p-3.5 sm:p-4 shadow-xl flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+                <!-- Live KPI Ringkas -->
+                <div class="flex flex-wrap items-center gap-4 sm:gap-5 px-1">
+                    <div class="flex items-center gap-2">
+                        <span class="relative flex h-2 w-2 shrink-0">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                        </span>
+                        <div class="leading-tight">
+                            <span class="block text-sm sm:text-base font-extrabold text-white tabular-nums">{{ number_format($totalItemsCount, 0, ',', '.') }}</span>
+                            <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">{{ __('Total Item DO') }}</span>
+                        </div>
+                    </div>
+                    <div class="h-7 w-px bg-white/15 hidden sm:block"></div>
+                    <div class="leading-tight">
+                        <span class="block text-sm sm:text-base font-extrabold text-[#FDBA74] tabular-nums">{{ number_format($grsCount, 0, ',', '.') }}</span>
+                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">{{ __('DO Sudah GRS') }}</span>
+                    </div>
+                    <div class="h-7 w-px bg-white/15 hidden sm:block"></div>
+                    <div class="leading-tight">
+                        <span class="block text-sm sm:text-base font-extrabold text-[#93C5FD] tabular-nums">{{ number_format($pendingQcCount, 0, ',', '.') }}</span>
+                        <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-300">{{ __('Proses / QC') }}</span>
+                    </div>
+                </div>
+
+                <!-- 4 Pintasan Layanan Mandiri -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('frontend.list-material') }}" wire:navigate class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-white bg-white/10 hover:bg-[#F47920] border border-white/15 transition-colors">
+                        <span>{{ __('Daftar PD & Non-Stock') }}</span>
+                    </a>
+                    <a href="{{ route('frontend.mir.create') }}" wire:navigate class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-white bg-white/10 hover:bg-[#F47920] border border-white/15 transition-colors">
+                        <span>{{ __('Pengambilan Barang (MIR)') }}</span>
+                    </a>
+                    <a href="{{ route('frontend.vendor.tracking') }}" wire:navigate class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-white bg-white/10 hover:bg-[#F47920] border border-white/15 transition-colors">
+                        <span>{{ __('Lacak PO Vendor') }}</span>
+                    </a>
+                    <a href="{{ route('frontend.planning.clarifications') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold text-white bg-white/10 hover:bg-[#F47920] border border-white/15 transition-colors">
+                        <span>{{ __('Klarifikasi User Departemen') }}</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="flex justify-center">
+                <a href="#unit-ppp" class="immersive-scroll-cue group text-white/80 hover:text-[#FDBA74] transition-colors">
+                    <span class="immersive-scroll-mouse" aria-hidden="true">
+                        <span class="immersive-scroll-wheel"></span>
+                    </span>
+                    <span class="text-[10px] font-bold uppercase tracking-[0.18em]">
+                        {{ __('Gulir untuk menjelajahi 3 gedung unit PP&P') }}
+                    </span>
+                </a>
+            </div>
         </div>
     </div>
 

@@ -359,6 +359,45 @@ html.immersive-active.dark .glass-panel {
     position: relative;
 }
 
+.alpine-unit-flow-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+@media (min-width: 1024px) {
+    .alpine-unit-flow-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.alpine-flow-stack {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+@media (min-width: 768px) {
+    .alpine-flow-stack {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 1280px) {
+    .alpine-flow-stack {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}
+
+html.immersive-active .alpine-unit-flow-grid,
+html.immersive-active .alpine-flow-stack {
+    display: block;
+}
+
+html.immersive-active #hero-bento-main {
+    display: none;
+}
+
 html.immersive-active .alpine-waypoint {
     min-height: 92svh;
     display: flex;
@@ -382,7 +421,7 @@ html.immersive-active .alpine-dock-card {
 
 /* Header mengambang bergaya editorial di atas diorama terbuka */
 html.immersive-active .alpine-section-banner {
-    background: rgba(13, 27, 56, 0.72);
+    background: rgba(13, 27, 56, 0.74);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, 0.18);
@@ -398,6 +437,13 @@ html.immersive-active .alpine-section-banner h2 {
 
 html.immersive-active .alpine-section-banner p {
     color: rgba(226, 232, 240, 0.88);
+}
+
+/* Header tab sticky di #alur-kerja-ppp agar tetap mudah ditekan saat menelusuri 5 gedung */
+html.immersive-active .alpine-sticky-header {
+    position: sticky;
+    top: 5.25rem;
+    z-index: 25;
 }
 
 /* Kartu khusus showcase 3D drag-to-orbit (#tipe-material & ALEX) */
