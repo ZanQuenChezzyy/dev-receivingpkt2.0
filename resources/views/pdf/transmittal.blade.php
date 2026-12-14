@@ -121,16 +121,34 @@
     </table>
 
     <div class="header-divider">
+        @php
+            $transmittalQrBase64 = null;
+            try {
+                if (class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class) && filled($transmittal->transmittal_no)) {
+                    $transmittalQrBase64 = 'data:image/svg+xml;base64,'.base64_encode(
+                        \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(64)->margin(0)->generate((string) $transmittal->transmittal_no)
+                    );
+                }
+            } catch (\Throwable) {
+                $transmittalQrBase64 = null;
+            }
+        @endphp
         <table>
             <tr>
-                <td style="width: 65%; vertical-align: bottom;">
-
+                <td style="width: 58%; vertical-align: bottom;">
                     <div class="document-title">TRANSMITTAL PENGIRIMAN GUDANG</div>
                     <div class="document-subtitle">Dokumen Pengiriman Barang Receiving Ke Gudang Penyimpanan</div>
+                    <div style="margin-top: 4px; font-size: 8pt; font-weight: 700; color: #0054A6;">NO. TRANSMITTAL: {{ $transmittal->transmittal_no }}</div>
                 </td>
-                <td style="width: 35%; vertical-align: bottom; text-align: right;">
+                <td style="width: 27%; vertical-align: bottom; text-align: right; padding-right: 8px;">
                     <div class="info-label">TANGGAL CETAK</div>
                     <div class="info-value">{{ now()->translatedFormat('d F Y, H:i') }}</div>
+                </td>
+                <td style="width: 15%; vertical-align: bottom; text-align: right;">
+                    @if ($transmittalQrBase64)
+                        <img src="{{ $transmittalQrBase64 }}" alt="QR {{ $transmittal->transmittal_no }}" style="width: 56px; height: 56px;" />
+                        <div style="font-size: 5pt; color: #64748b; margin-top: 2px;">SCAN TERIMA GUDANG</div>
+                    @endif
                 </td>
             </tr>
         </table>

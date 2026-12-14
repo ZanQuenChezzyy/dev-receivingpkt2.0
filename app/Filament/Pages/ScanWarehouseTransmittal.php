@@ -21,6 +21,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema as DbSchema;
 
 class ScanWarehouseTransmittal extends Page implements HasForms
 {
@@ -576,11 +577,18 @@ class ScanWarehouseTransmittal extends Page implements HasForms
             $resolvedDetail = $canonicalItem->deliveryOrderReceiptDetail
                 ?? $siblings->first(fn (WarehouseDeliveryBatchItem $sib): bool => $sib->deliveryOrderReceiptDetail !== null)?->deliveryOrderReceiptDetail;
 
-            WarehouseTransmittalItem::create([
+            $itemPayload = [
                 'warehouse_transmittal_id' => $transmittal->id,
                 'warehouse_delivery_batch_item_id' => $canonicalItem->id,
                 'delivery_order_receipt_detail_id' => $resolvedDetail?->id ?? $canonicalItem->delivery_order_receipt_detail_id,
-            ]);
+            ];
+
+            if (DbSchema::hasColumn('warehouse_transmittal_items', 'qty_sent')) {
+                $itemPayload['qty_sent'] = $canonicalItem->quantity ?? $resolvedDetail?->quantity;
+                $itemPayload['receive_status'] = 'pending';
+            }
+
+            WarehouseTransmittalItem::create($itemPayload);
 
             foreach ($siblings as $sibling) {
                 $sibling->update([
@@ -655,12 +663,19 @@ class ScanWarehouseTransmittal extends Page implements HasForms
 
         $transmittalNo = $this->transmittal_no ?: static::generateTransmittalNo(Carbon::parse($dateStr));
 
-        $transmittal = WarehouseTransmittal::create([
+        $transmittalPayload = [
             'transmittal_no' => $transmittalNo,
             'warehouse_destination_id' => $destinationId,
             'tanggal' => Carbon::parse($dateStr)->toDateString(),
             'created_by' => Auth::id(),
-        ]);
+        ];
+
+        if (DbSchema::hasColumn('warehouse_transmittals', 'handover_status')) {
+            $transmittalPayload['handover_status'] = 'sent';
+            $transmittalPayload['dispatched_at'] = now();
+        }
+
+        $transmittal = WarehouseTransmittal::create($transmittalPayload);
 
         $this->transmittalId = $transmittal->id;
         $this->transmittal_no = $transmittal->transmittal_no;

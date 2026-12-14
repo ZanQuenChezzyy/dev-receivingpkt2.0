@@ -15,10 +15,18 @@ class WarehouseTransmittal extends Model
         'warehouse_destination_id',
         'tanggal',
         'created_by',
+        'handover_status',
+        'target_sparepart_warehouse_id',
+        'dispatched_at',
+        'received_at',
+        'received_by',
+        'handover_notes',
     ];
 
     protected $casts = [
         'tanggal' => 'date',
+        'dispatched_at' => 'datetime',
+        'received_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -86,5 +94,20 @@ class WarehouseTransmittal extends Model
     public function batchItems()
     {
         return $this->hasMany(WarehouseDeliveryBatchItem::class, 'warehouse_transmittal_id');
+    }
+
+    public function targetSparepartWarehouse()
+    {
+        return $this->belongsTo(SparepartWarehouse::class, 'target_sparepart_warehouse_id');
+    }
+
+    public function receivedByUser()
+    {
+        return $this->belongsTo(User::class, 'received_by');
+    }
+
+    public function sparepartReceipts()
+    {
+        return $this->hasMany(SparepartReceipt::class, 'warehouse_transmittal_id');
     }
 }

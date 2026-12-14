@@ -64,6 +64,26 @@ class WarehouseTransmittalsTable
                         ->color('gray')
                         ->alignCenter()
                         ->sortable(),
+
+                    TextColumn::make('handover_status')
+                        ->label('Serah Terima Gudang')
+                        ->badge()
+                        ->formatStateUsing(fn (?string $state): string => match ($state) {
+                            'received' => 'Diterima (Sesuai)',
+                            'discrepancy' => 'Selisih BOH',
+                            'partially_received' => 'Diterima Sebagian',
+                            default => 'Dikirim ke Gudang',
+                        })
+                        ->color(fn (?string $state): string => match ($state) {
+                            'received' => 'success',
+                            'discrepancy' => 'danger',
+                            'partially_received' => 'warning',
+                            default => 'info',
+                        })
+                        ->description(fn ($record): ?string => $record->received_at
+                            ? 'Diterima '.$record->received_at->format('d/m/Y H:i')
+                            : null)
+                        ->sortable(),
                 ]),
 
                 // 👤 GRUP 3: LOG SISTEM
