@@ -56,6 +56,10 @@ class MegaMenuTopbar extends Topbar
             return $this->getPlanningNonSpMegaMenuStructure();
         }
 
+        if (Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_WAREHOUSE_SPAREPART) {
+            return $this->getSparepartWarehouseMegaMenuStructure();
+        }
+
         $navigation = Filament::getNavigation();
 
         /** @var array<string, NavigationGroup> $groupsByNormalized */
@@ -537,6 +541,182 @@ class MegaMenuTopbar extends Topbar
                     'items' => $mgmtItems,
                 ];
             }
+        }
+
+        if ($masterColumns !== []) {
+            $menu[] = [
+                'key' => 'master',
+                'label' => __('Master & Pengguna'),
+                'type' => 'mega',
+                'is_active' => $masterActive,
+                'icon' => 'heroicon-o-squares-2x2',
+                'columns' => $masterColumns,
+            ];
+        }
+
+        return $menu;
+    }
+
+    /**
+     * Struktur Pill Navigation & Mega Menu khusus Portal Unit Pergudangan Sparepart.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function getSparepartWarehouseMegaMenuStructure(): array
+    {
+        $navigation = Filament::getNavigation();
+        $groupsByNormalized = [];
+        $allDirectItems = [];
+
+        foreach ($navigation as $group) {
+            $label = trim((string) $group->getLabel());
+            if ($label === '') {
+                foreach ($group->getItems() as $item) {
+                    $allDirectItems[] = $item;
+                }
+
+                continue;
+            }
+
+            $groupsByNormalized[strtolower($label)] = $group;
+        }
+
+        $serializeItem = static function (NavigationItem $item): array {
+            $isActive = $item->isActive();
+            $badge = $item->getBadge();
+
+            return [
+                'label' => (string) $item->getLabel(),
+                'url' => (string) $item->getUrl(),
+                'icon' => $isActive ? ($item->getActiveIcon() ?? $item->getIcon()) : $item->getIcon(),
+                'badge' => $badge,
+                'badge_color' => $item->getBadgeColor($badge),
+                'is_active' => $isActive,
+                'open_in_new_tab' => $item->shouldOpenUrlInNewTab(),
+            ];
+        };
+
+        $serializeGroup = static function (?NavigationGroup $group) use ($serializeItem): array {
+            if (! $group) {
+                return ['items' => [], 'active' => false];
+            }
+
+            $items = [];
+            $active = false;
+            foreach ($group->getItems() as $item) {
+                $serialized = $serializeItem($item);
+                if ($serialized['is_active']) {
+                    $active = true;
+                }
+                $items[] = $serialized;
+            }
+
+            return ['items' => $items, 'active' => $active];
+        };
+
+        $menu = [];
+
+        // 1. Ringkasan (Dashboard langsung)
+        $ringkasanGroup = $groupsByNormalized['ringkasan'] ?? null;
+        $primaryItems = [
+            ...$allDirectItems,
+            ...($ringkasanGroup ? $ringkasanGroup->getItems() : []),
+        ];
+
+        foreach ($primaryItems as $item) {
+            $label = (string) $item->getLabel();
+            $menu[] = [
+                'key' => Str::slug($label, '_') ?: 'item_'.count($menu),
+                'label' => $label,
+                'type' => 'link',
+                'url' => (string) $item->getUrl(),
+                'open_in_new_tab' => $item->shouldOpenUrlInNewTab(),
+                'is_active' => $item->isActive(),
+                'icon' => $item->isActive()
+                    ? ($item->getActiveIcon() ?? $item->getIcon())
+                    : $item->getIcon(),
+            ];
+        }
+
+        // 2. Penerimaan & Serah Terima
+        $penerimaan = $serializeGroup($groupsByNormalized['penerimaan & serah terima'] ?? null);
+        if ($penerimaan['items'] !== []) {
+            $menu[] = [
+                'key' => 'penerimaan_serah_terima',
+                'label' => __('Penerimaan'),
+                'type' => 'mega',
+                'is_active' => $penerimaan['active'],
+                'icon' => 'heroicon-o-qr-code',
+                'columns' => [
+                    [
+                        'title' => __('Penerimaan & Serah Terima'),
+                        'accent' => 'orange',
+                        'items' => $penerimaan['items'],
+                    ],
+                ],
+            ];
+        }
+
+        // 3. Stok & Inventaris
+        $stok = $serializeGroup($groupsByNormalized['stok & inventaris'] ?? null);
+        if ($stok['items'] !== []) {
+            $menu[] = [
+                'key' => 'stok_inventaris',
+                'label' => __('Stok & Kartu Stok'),
+                'type' => 'mega',
+                'is_active' => $stok['active'],
+                'icon' => 'heroicon-o-archive-box',
+                'columns' => [
+                    [
+                        'title' => __('Stok & Inventaris 6 SLoc'),
+                        'accent' => 'blue',
+                        'items' => $stok['items'],
+                    ],
+                ],
+            ];
+        }
+
+        // 4. Pengeluaran (MIR)
+        $mir = $serializeGroup($groupsByNormalized['pengeluaran (mir)'] ?? null);
+        if ($mir['items'] !== []) {
+            $menu[] = [
+                'key' => 'pengeluaran_mir',
+                'label' => __('Pengeluaran (MIR)'),
+                'type' => 'mega',
+                'is_active' => $mir['active'],
+                'icon' => 'heroicon-o-arrow-right-start-on-rectangle',
+                'columns' => [
+                    [
+                        'title' => __('MIR Rutin, TA & Riwayat Issued'),
+                        'accent' => 'orange',
+                        'items' => $mir['items'],
+                    ],
+                ],
+            ];
+        }
+
+        // 5. Master & Pengguna
+        $masterColumns = [];
+        $masterActive = false;
+
+        $dm = $serializeGroup($groupsByNormalized['data master'] ?? null);
+        if ($dm['items'] !== []) {
+            $masterActive = $masterActive || $dm['active'];
+            $masterColumns[] = [
+                'title' => __('Data Master Gudang'),
+                'accent' => 'blue',
+                'items' => $dm['items'],
+            ];
+        }
+
+        $usr = $serializeGroup($groupsByNormalized['kelola pengguna'] ?? null);
+        if ($usr['items'] !== []) {
+            $masterActive = $masterActive || $usr['active'];
+            $masterColumns[] = [
+                'title' => __('Pengguna & Sistem'),
+                'accent' => 'orange',
+                'items' => $usr['items'],
+            ];
         }
 
         if ($masterColumns !== []) {

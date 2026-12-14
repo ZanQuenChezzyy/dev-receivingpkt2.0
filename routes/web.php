@@ -122,6 +122,7 @@ Route::get('/portal', function () {
 
 Route::get('/receiving/login', fn () => redirect()->to('/portal/login'))->name('legacy.receiving.login');
 Route::get('/perencanaan-non-sp/login', fn () => redirect()->to('/portal/login'))->name('legacy.planning.login');
+Route::get('/pergudangan-sparepart/login', fn () => redirect()->to('/portal/login'))->name('legacy.warehouse_sparepart.login');
 Route::get('/admin/login', fn () => redirect()->to('/portal/login'))->name('legacy.admin.login');
 
 // Jaring Pengaman Kompatibilitas URL & Kode QR Lama (/admin -> /receiving)

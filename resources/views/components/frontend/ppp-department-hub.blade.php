@@ -3,9 +3,11 @@
     $hubPortalService = app(\App\Services\PortalAccessService::class);
     $canAccessPlanning = $hubUser instanceof \App\Models\User && $hubPortalService->canAccessPanel($hubUser, \App\Services\PortalAccessService::PANEL_PLANNING_NON_SP);
     $canAccessReceiving = $hubUser instanceof \App\Models\User && $hubPortalService->canAccessPanel($hubUser, \App\Services\PortalAccessService::PANEL_RECEIVING);
+    $canAccessWarehouseSparepart = $hubUser instanceof \App\Models\User && $hubPortalService->canAccessPanel($hubUser, \App\Services\PortalAccessService::PANEL_WAREHOUSE_SPAREPART);
 
     $planningPortalUrl = $canAccessPlanning ? url('/perencanaan-non-sp') : url('/portal/login');
     $receivingPortalUrl = $canAccessReceiving ? url('/receiving') : url('/portal/login');
+    $warehouseSparepartPortalUrl = $canAccessWarehouseSparepart ? url('/pergudangan-sparepart') : url('/portal/login');
 
     $org = \App\Support\DepartmentStructureCatalog::get();
     $showOfficialNames = (bool) ($org['show_official_names'] ?? false);
@@ -164,19 +166,18 @@
 
                 <div class="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
                     <a
-                        href="{{ route('frontend.mir.create') }}"
-                        wire:navigate
+                        href="{{ $warehouseSparepartPortalUrl }}"
                         class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:text-[#F47920] transition-colors"
                     >
-                        <span>{{ __('Ajukan Pengambilan (MIR)') }}</span>
+                        <span>{{ __('Buka Portal Pergudangan') }}</span>
                         <span aria-hidden="true">&rarr;</span>
                     </a>
                     <a
-                        href="{{ route('frontend.list-material') }}"
+                        href="{{ route('frontend.mir.create') }}"
                         wire:navigate
                         class="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-emerald-500/12 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
                     >
-                        {{ __('Katalog Material') }}
+                        {{ __('Pengambilan (MIR)') }}
                     </a>
                 </div>
             </article>

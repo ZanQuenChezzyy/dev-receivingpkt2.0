@@ -40,6 +40,7 @@ use App\Filament\Resources\Vendors\VendorResource;
 use App\Filament\Resources\WarehouseDeliveryBatches\WarehouseDeliveryBatchResource;
 use App\Filament\Resources\WarehouseDestinations\WarehouseDestinationResource;
 use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
+use App\Filament\SparepartWarehouse\Pages\SparepartDashboard;
 use App\Models\User;
 use Filament\Facades\Filament;
 
@@ -64,6 +65,12 @@ class LeftRailMenuService
                 'planning_mr_srs',
                 'planning_clarifications',
                 'planning_users',
+            ];
+        }
+
+        if ($this->isSparepartWarehousePanel()) {
+            return [
+                'sparepart_users',
             ];
         }
 
@@ -95,6 +102,10 @@ class LeftRailMenuService
     {
         if ($this->isPlanningNonSpPanel()) {
             return $this->planningNonSpCatalog();
+        }
+
+        if ($this->isSparepartWarehousePanel()) {
+            return $this->sparepartWarehouseCatalog();
         }
 
         $items = [
@@ -426,7 +437,7 @@ class LeftRailMenuService
 
         if (is_array($saved)) {
             $sanitizedSaved = $this->sanitizeShortcutKeys($saved, array_keys($available));
-            if ($sanitizedSaved !== [] || ! $this->isPlanningNonSpPanel()) {
+            if ($sanitizedSaved !== [] || (! $this->isPlanningNonSpPanel() && ! $this->isSparepartWarehousePanel())) {
                 return $sanitizedSaved;
             }
         }
@@ -570,6 +581,7 @@ class LeftRailMenuService
             'planning_vendors' => __('Rekanan'),
             'planning_po_refs' => __('Ref. PO'),
             'planning_users' => __('Pengguna'),
+            'sparepart_users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
     }
@@ -584,6 +596,24 @@ class LeftRailMenuService
             try {
                 if (class_exists(PlanningDashboard::class)) {
                     $url = (string) PlanningDashboard::getUrl();
+                }
+            } catch (\Throwable) {
+                // Fallback ke Filament::getHomeUrl()
+            }
+
+            return [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'url' => $url,
+                'icon' => 'heroicon-o-squares-2x2',
+            ];
+        }
+
+        if ($this->isSparepartWarehousePanel()) {
+            $url = (string) (Filament::getHomeUrl() ?: url('/pergudangan-sparepart'));
+            try {
+                if (class_exists(SparepartDashboard::class)) {
+                    $url = (string) SparepartDashboard::getUrl();
                 }
             } catch (\Throwable) {
                 // Fallback ke Filament::getHomeUrl()
@@ -617,6 +647,55 @@ class LeftRailMenuService
     protected function isPlanningNonSpPanel(): bool
     {
         return Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_NON_SP;
+    }
+
+    protected function isSparepartWarehousePanel(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_WAREHOUSE_SPAREPART;
+    }
+
+    /**
+     * Katalog pintasan Navigasi Kiri khusus Portal Unit Pergudangan Sparepart.
+     *
+     * @return array<string, array{
+     *     key: string,
+     *     label: string,
+     *     group: string,
+     *     class: class-string,
+     *     icon: string,
+     *     exact: bool,
+     *     locked: bool
+     * }>
+     */
+    protected function sparepartWarehouseCatalog(): array
+    {
+        $items = [
+            [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'group' => __('Ringkasan'),
+                'class' => SparepartDashboard::class,
+                'icon' => 'heroicon-o-squares-2x2',
+                'exact' => true,
+                'locked' => true,
+            ],
+            [
+                'key' => 'sparepart_users',
+                'label' => __('Daftar Pengguna'),
+                'group' => __('Pengguna & Profil'),
+                'class' => UserResource::class,
+                'icon' => 'heroicon-o-user-group',
+                'exact' => false,
+                'locked' => false,
+            ],
+        ];
+
+        $indexed = [];
+        foreach ($items as $item) {
+            $indexed[$item['key']] = $item;
+        }
+
+        return $indexed;
     }
 
     /**
