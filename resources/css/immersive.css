@@ -1,1 +1,386 @@
-/* Placeholder for Home 3D Immersive styles — populated in Task 5 */
+/* =========================================================
+   Pengalaman 3D Immersive Beranda Departemen PP&P PKT
+   Dimuat khusus pada route "/" — tidak memengaruhi halaman lain
+   ========================================================= */
+
+/* 1. Panggung Kanvas WebGL Fixed di Belakang Konten */
+#immersive-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    contain: strict;
+}
+
+#immersive-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Vinyet halus agar konten depan tetap kontras pada tema terang & gelap */
+#immersive-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 74% 64% at 50% 42%, transparent 28%, rgba(230, 234, 239, 0.72) 100%),
+        linear-gradient(180deg, rgba(230, 234, 239, 0.42) 0%, transparent 22%, transparent 80%, rgba(230, 234, 239, 0.65) 100%);
+}
+
+.dark #immersive-stage::after {
+    background:
+        radial-gradient(ellipse 74% 64% at 50% 42%, transparent 24%, rgba(13, 17, 23, 0.78) 100%),
+        linear-gradient(180deg, rgba(13, 17, 23, 0.48) 0%, transparent 24%, transparent 78%, rgba(13, 17, 23, 0.76) 100%);
+}
+
+/* Saat mode 3D aktif, buat kanvas utama transparan agar scene WebGL terlihat utuh */
+html.immersive-active body.pkt-frontend-canvas {
+    background-color: #E6EAEF;
+    background-image: none;
+}
+
+html.immersive-active.dark body.pkt-frontend-canvas {
+    background-color: #0D1117;
+    background-image: none;
+}
+
+/* Kartu tetap opak dengan kedalaman bayangan arsitektural agar teks & diagram SOP tetap jelas */
+html.immersive-active .pkt-bento-card,
+html.immersive-active .glass-panel {
+    background-color: rgba(255, 255, 255, 0.94);
+    box-shadow:
+        0 1px 2px rgba(16, 20, 26, 0.05),
+        0 18px 42px -18px rgba(10, 42, 74, 0.16);
+}
+
+html.immersive-active.dark .pkt-bento-card,
+html.immersive-active.dark .glass-panel {
+    background-color: rgba(21, 27, 36, 0.92);
+    box-shadow:
+        0 1px 3px rgba(0, 0, 0, 0.36),
+        0 22px 48px -18px rgba(0, 0, 0, 0.68);
+}
+
+/* 2. Veil Pemuatan Singkat (memudar <= 900ms) */
+.immersive-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(230, 234, 239, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    opacity: 1;
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+    pointer-events: none;
+}
+
+.dark .immersive-veil {
+    background: rgba(13, 17, 23, 0.94);
+}
+
+.immersive-veil.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+}
+
+/* 3. Intro Sinematik Hero (setinggi viewport saat mode 3D aktif) */
+.immersive-hero-stage {
+    position: relative;
+    min-height: calc(100svh - 4.75rem);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 5.5rem;
+    padding-bottom: 3rem;
+}
+
+.immersive-scroll-cue {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.immersive-scroll-mouse {
+    width: 1.45rem;
+    height: 2.3rem;
+    border-radius: 9999px;
+    border: 2px solid rgba(0, 84, 166, 0.45);
+    display: flex;
+    justify-content: center;
+    padding-top: 0.35rem;
+}
+
+.dark .immersive-scroll-mouse {
+    border-color: rgba(147, 197, 253, 0.45);
+}
+
+.immersive-scroll-wheel {
+    width: 0.24rem;
+    height: 0.48rem;
+    border-radius: 9999px;
+    background: #F47920;
+    animation: immersiveWheelPulse 1.7s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes immersiveWheelPulse {
+    0% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+    70% {
+        transform: translateY(0.7rem);
+        opacity: 0.25;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+/* 4. Indikator Bab Vertikal di Sisi Kanan (Desktop) */
+.immersive-chapter-rail {
+    position: fixed;
+    right: 1.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    padding: 0.65rem 0.5rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(16, 20, 26, 0.08);
+    box-shadow: 0 10px 28px -12px rgba(16, 20, 26, 0.16);
+}
+
+.dark .immersive-chapter-rail {
+    background: rgba(21, 27, 36, 0.72);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.6);
+}
+
+@media (min-width: 1280px) {
+    html.immersive-active .immersive-chapter-rail {
+        display: flex;
+    }
+}
+
+.immersive-chapter-dot {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.55rem;
+    padding: 0.2rem;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+
+.immersive-chapter-pip {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: rgba(100, 116, 139, 0.45);
+    transition: transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1), height 0.28s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dark .immersive-chapter-pip {
+    background: rgba(148, 163, 184, 0.4);
+}
+
+.immersive-chapter-dot:hover .immersive-chapter-pip {
+    background: #0054A6;
+    transform: scale(1.25);
+}
+
+.dark .immersive-chapter-dot:hover .immersive-chapter-pip {
+    background: #93C5FD;
+}
+
+.immersive-chapter-dot.is-active .immersive-chapter-pip {
+    height: 1.45rem;
+    background: #F47920;
+    box-shadow: 0 0 12px rgba(244, 121, 32, 0.55);
+}
+
+.immersive-chapter-label {
+    position: absolute;
+    right: calc(100% + 0.65rem);
+    white-space: nowrap;
+    padding: 0.28rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #10141A;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(16, 20, 26, 0.08);
+    box-shadow: 0 6px 16px -6px rgba(16, 20, 26, 0.16);
+    opacity: 0;
+    transform: translateX(6px);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.dark .immersive-chapter-label {
+    color: #F8FAFC;
+    background: rgba(21, 27, 36, 0.95);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+.immersive-chapter-dot:hover .immersive-chapter-label,
+.immersive-chapter-dot:focus-visible .immersive-chapter-label {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+/* 5. Kontrol Mode Ringan (Pojok Kiri Bawah agar tidak menabrak tombol Chatbot ALEX di kanan bawah) */
+.immersive-controls {
+    position: fixed;
+    left: 1rem;
+    bottom: 1rem;
+    z-index: 40;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.immersive-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #334155;
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(16, 20, 26, 0.09);
+    box-shadow: 0 8px 20px -10px rgba(16, 20, 26, 0.22);
+    cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.immersive-mode-btn:hover {
+    color: #F47920;
+    border-color: rgba(244, 121, 32, 0.45);
+    transform: translateY(-1px);
+}
+
+.dark .immersive-mode-btn {
+    color: #CBD5E1;
+    background: rgba(21, 27, 36, 0.88);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+}
+
+.dark .immersive-mode-btn:hover {
+    color: #FDBA74;
+    border-color: rgba(244, 121, 32, 0.5);
+}
+
+/* 6. Lapisan Kedalaman DOM: Tilt 3D, Specular Highlight & Reveal */
+.immersive-tilt-card {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.25s ease;
+    will-change: transform;
+}
+
+.immersive-tilt-card.is-tilting {
+    transition: transform 0.08s linear, border-color 0.2s ease, box-shadow 0.25s ease;
+}
+
+.immersive-tilt-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+        260px circle at var(--tilt-x, 50%) var(--tilt-y, 50%),
+        rgba(244, 121, 32, 0.12),
+        transparent 68%
+    );
+    transition: opacity 0.25s ease;
+}
+
+.dark .immersive-tilt-card::after {
+    background: radial-gradient(
+        280px circle at var(--tilt-x, 50%) var(--tilt-y, 50%),
+        rgba(147, 197, 253, 0.14),
+        transparent 68%
+    );
+}
+
+.immersive-tilt-card.is-tilting::after {
+    opacity: 1;
+}
+
+.immersive-reveal-init {
+    opacity: 0;
+    transform: perspective(1000px) translate3d(0, 26px, -72px) rotateX(6deg);
+    transition:
+        opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+
+.immersive-reveal-init.is-revealed {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg);
+}
+
+.immersive-magnetic {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+/* 7. Fallback Statis: Mode Ringan / Tanpa WebGL / Kurangi Gerakan */
+html.immersive-off #immersive-stage,
+html.immersive-off .immersive-chapter-rail,
+html.immersive-off .immersive-veil,
+html.immersive-off .immersive-hero-stage {
+    display: none !important;
+}
+
+html.immersive-off .immersive-reveal-init,
+html.immersive-off .immersive-tilt-card,
+html.immersive-off [data-depth],
+html.immersive-off .immersive-magnetic {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #immersive-stage,
+    .immersive-chapter-rail,
+    .immersive-veil,
+    .immersive-hero-stage {
+        display: none !important;
+    }
+
+    .immersive-reveal-init,
+    .immersive-tilt-card,
+    [data-depth],
+    .immersive-magnetic {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}

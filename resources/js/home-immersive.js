@@ -9,12 +9,16 @@ import {
     mountImmersiveHome,
     setImmersivePreference,
 } from './immersive/runtime.js';
+import { registerDepthDirectives } from './immersive/dom/depth.js';
 
 (function initHomeImmersiveEntry() {
     if (window.__pktImmersiveHomeInitialized) {
         return;
     }
     window.__pktImmersiveHomeInitialized = true;
+
+    // Daftarkan directive Alpine (x-tilt, x-reveal)
+    registerDepthDirectives();
 
     /** @type {{ destroy: () => void } | null} */
     let activeHandle = null;
