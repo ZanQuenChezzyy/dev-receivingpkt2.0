@@ -1,8 +1,8 @@
 /**
- * Scene Controller 3D Prosedural Beranda Departemen PP&P
+ * Scene Controller 3D Kompleks Pabrik & Pergudangan Departemen PP&P PKT
  *
- * Mengelola WebGLRenderer, kamera sinematik dengan 7 keyframe bab,
- * pencahayaan adaptif tema terang/gelap, pointer parallax, dan teardown penuh.
+ * Mengelola WebGLRenderer, pencahayaan golden-hour / daylight industrial,
+ * 7 keyframe kamera sinematik, pointer parallax, dan teardown penuh.
  */
 import {
     ACESFilmicToneMapping,
@@ -23,78 +23,78 @@ import {
     buildConveyor,
     buildCrateStacks,
     buildGround,
-    buildHeroLandmark,
     buildMaterialCrates,
     buildParticles,
+    buildPktPlantComplex,
     buildScannerGate,
-    buildUnitTowers,
+    buildUnitBuildings,
     PKT_COLORS,
 } from './builders.js';
 
 /**
- * 7 Keyframe Sinematik untuk Bab 0..6
+ * 7 Keyframe Kamera Sinematik menyusuri Pabrik -> 3 Gedung Unit -> Konveyor -> Pos QR -> Material -> ALEX
  */
 export const CHAPTER_KEYFRAMES = {
     0: {
-        // Hero: kamera turun menuju monumen ring logistik PKT dengan depth koridor yang jelas
-        startPos: [0, 5.8, 13.6],
-        endPos: [0, 4.0, 9.8],
-        startTarget: [0, 3.6, -2.5],
-        endTarget: [0, 3.2, -7.5],
+        // Hero: panorama sinematik kompleks Pabrik PKT (menara distilasi, tangki silo, flare stack, gudang & truk)
+        startPos: [-2.2, 8.2, 18.8],
+        endPos: [1.4, 5.2, 13.5],
+        startTarget: [-0.8, 3.8, -1.5],
+        endTarget: [0.4, 3.2, -5.5],
         startFov: 48,
         endFov: 44,
     },
     1: {
-        // #unit-ppp: mengorbit 3 menara unit (Perencanaan, Receiving, Pergudangan)
-        startPos: [-8.2, 6.2, -3.2],
-        endPos: [8.2, 5.4, -4.4],
-        startTarget: [-1.5, 3.3, -16],
-        endTarget: [1.5, 3.4, -16],
-        startFov: 45,
-        endFov: 44,
+        // #unit-ppp: mengorbit 3 bangunan unit PP&P (Gedung Perencanaan, Hangar Receiving + Truk, Gudang + Forklift)
+        startPos: [-9.2, 6.4, -4.5],
+        endPos: [9.2, 5.8, -5.2],
+        startTarget: [-1.2, 3.0, -17.5],
+        endTarget: [1.2, 3.0, -17.5],
+        startFov: 46,
+        endFov: 45,
     },
     2: {
-        // #alur-kerja-ppp: mengikuti peti bergerak melintasi 5 stasiun konveyor
-        startPos: [-8.8, 5.2, -19.5],
-        endPos: [8.8, 4.9, -20.2],
-        startTarget: [-7.5, 2.1, -29.8],
-        endTarget: [7.5, 2.1, -29.8],
+        // #alur-kerja-ppp: dolly menyusuri konveyor roller 5 stasiun mengikuti palet kargo
+        startPos: [-9.2, 5.4, -20.2],
+        endPos: [9.2, 5.1, -20.8],
+        startTarget: [-7.5, 2.2, -30.2],
+        endTarget: [7.5, 2.2, -30.2],
         startFov: 45,
         endFov: 45,
     },
     3: {
-        // #fitur-layanan (login): meluncur mendekati gerbang pemindai QR
-        startPos: [-1.8, 4.1, -34.2],
-        endPos: [1.4, 3.5, -40.2],
-        startTarget: [0, 2.8, -45.5],
-        endTarget: [0, 2.7, -46.5],
+        // #fitur-layanan (login): mendekati Gerbang Pemindai QR Pintu Receiving & truk pemeriksaan
+        startPos: [-2.0, 4.2, -34.5],
+        endPos: [1.5, 3.6, -40.2],
+        startTarget: [0, 2.6, -45.5],
+        endTarget: [0, 2.6, -46.2],
         startFov: 44,
         endFov: 42,
     },
     4: {
-        // #alur-proses (login): kamera menjauh & meredup agar diagram SOP SVG mudah dibaca
-        startPos: [0, 9.2, -46.5],
-        endPos: [0, 10.4, -50.8],
+        // #alur-proses (login): kamera aerial tenang & scene diredupkan agar diagram SOP SVG tetap tajam
+        startPos: [0, 10.5, -46.5],
+        endPos: [0, 11.4, -50.8],
         startTarget: [0, 2.4, -55.5],
         endTarget: [0, 2.2, -57.5],
         startFov: 46,
         endFov: 46,
     },
     5: {
-        // #tipe-material: busur pameran 5 peti MTART ZSP..ZFP
-        startPos: [-4.4, 3.9, -50.2],
-        endPos: [4.4, 3.7, -50.6],
-        startTarget: [-0.8, 2.1, -60],
-        endTarget: [0.8, 2.1, -60],
+        // #tipe-material: busur pameran 5 model fisik SAP MTART (Roda Gigi, Drum, Karung, Tabung, Silo Pupuk)
+        startPos: [-4.6, 3.8, -50.4],
+        endPos: [4.6, 3.6, -50.8],
+        startTarget: [-0.8, 2.0, -60],
+        endTarget: [0.8, 2.0, -60],
         startFov: 42,
         endFov: 42,
     },
     6: {
-        // ALEX Spotlight: mendekat ke orb ALEX yang mengarah ke chatbot pojok kanan bawah
-        startPos: [-2.2, 3.9, -63.8],
-        endPos: [1.5, 3.05, -66.2],
-        startTarget: [3.8, 2.65, -74.5],
-        endTarget: [4.3, 2.75, -74.5],
+        // ALEX Spotlight: mendekat ke menara & orb telemetri ALEX
+        startPos: [-2.2, 4.0, -63.8],
+        endPos: [1.5, 3.15, -66.2],
+        startTarget: [3.8, 2.8, -74.5],
+        endTarget: [4.3, 2.9, -74.5],
         startFov: 41,
         endFov: 39,
     },
@@ -146,7 +146,7 @@ export function createLogisticsScene(canvas, opts) {
     const maxDpr = tier === 'high' ? 2 : 1.25;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isDark ? 1.15 : 1.05;
+    renderer.toneMappingExposure = isDark ? 1.15 : 1.06;
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.shadowMap.enabled = tier === 'high';
 
@@ -157,58 +157,69 @@ export function createLogisticsScene(canvas, opts) {
 
     const scene = new Scene();
     const bgColor = new Color(isDark ? 0x0d1117 : 0xe6eaef);
-    scene.fog = new FogExp2(bgColor.getHex(), isDark ? 0.015 : 0.013);
+    scene.fog = new FogExp2(bgColor.getHex(), isDark ? 0.0135 : 0.0115);
 
-    const camera = new PerspectiveCamera(48, lastWidth / lastHeight, 0.1, 160);
-    camera.position.set(0, 5.8, 13.6);
+    const camera = new PerspectiveCamera(48, lastWidth / lastHeight, 0.1, 180);
+    camera.position.set(-2.2, 8.2, 18.8);
 
-    // Pencahayaan korporat adaptif
+    // Pencahayaan golden-hour / arsitektural industri PKT
     const hemiLight = new HemisphereLight(
-        isDark ? 0x93c5fd : 0xffffff,
-        isDark ? 0x0d1117 : 0xcbd5e1,
-        isDark ? 0.95 : 1.35
+        isDark ? 0x93c5fd : 0xf8fafc,
+        isDark ? 0x0d1117 : 0x94a3b8,
+        isDark ? 0.95 : 1.45
     );
     scene.add(hemiLight);
 
-    const ambientLight = new AmbientLight(isDark ? 0x1e293b : 0xf8fafc, isDark ? 0.45 : 0.55);
+    const ambientLight = new AmbientLight(isDark ? 0x1e293b : 0xffffff, isDark ? 0.5 : 0.55);
     scene.add(ambientLight);
 
-    const keyLight = new DirectionalLight(0xffffff, isDark ? 1.2 : 1.45);
-    keyLight.position.set(14, 24, 16);
+    // Cahaya matahari hangat keemasan (menyerupai pencahayaan senja kompleks pabrik PKT di Bontang)
+    const keyLight = new DirectionalLight(isDark ? 0xffd6a5 : 0xfff7ed, isDark ? 1.35 : 1.65);
+    keyLight.position.set(-18, 22, 18);
     if (tier === 'high') {
         keyLight.castShadow = true;
         keyLight.shadow.mapSize.set(1024, 1024);
     }
     scene.add(keyLight);
 
-    const orangeAccentLight = new PointLight(PKT_COLORS.orange, isDark ? 3.2 : 1.8, 38, 1.4);
-    orangeAccentLight.position.set(-4, 6, -18);
-    scene.add(orangeAccentLight);
+    // Rim light biru sejuk dari sisi kanan untuk kontras baja & kaca
+    const rimLight = new DirectionalLight(PKT_COLORS.blueBright, isDark ? 0.85 : 0.55);
+    rimLight.position.set(16, 14, -10);
+    scene.add(rimLight);
 
-    const blueAccentLight = new PointLight(PKT_COLORS.blueBright, isDark ? 3.4 : 1.9, 44, 1.4);
-    blueAccentLight.position.set(6, 7, -46);
-    scene.add(blueAccentLight);
+    // Cahaya lokal flare stack & pos receiving
+    const flareLight = new PointLight(PKT_COLORS.orange, isDark ? 4.2 : 1.8, 36, 1.4);
+    flareLight.position.set(10.5, 13.5, -4.5);
+    scene.add(flareLight);
 
-    // Bangun dunia prosedural
+    const receivingLight = new PointLight(PKT_COLORS.orange, isDark ? 3.2 : 1.5, 34, 1.4);
+    receivingLight.position.set(0, 5.5, -15.5);
+    scene.add(receivingLight);
+
+    const materialLight = new PointLight(PKT_COLORS.blueBright, isDark ? 3.4 : 1.8, 36, 1.4);
+    materialLight.position.set(0, 6.5, -55);
+    scene.add(materialLight);
+
+    // Bangun dunia 3D Kompleks Pabrik & Logistik PKT
     const ground = buildGround(isDark);
-    const heroLandmark = buildHeroLandmark();
-    const crateStacks = buildCrateStacks(tier === 'high' ? 84 : 36, isDark);
-    const unitTowers = buildUnitTowers();
+    const plantComplex = buildPktPlantComplex(isDark);
+    const logisticsYard = buildCrateStacks(tier === 'high' ? 80 : 32, isDark);
+    const unitBuildings = buildUnitBuildings(isDark);
     const conveyor = buildConveyor(5);
     const scannerGate = buildScannerGate();
-    const materialCrates = buildMaterialCrates();
-    const alexOrb = buildAlexOrb();
-    const particles = buildParticles(tier === 'high' ? 2500 : 600, isDark);
+    const materialShowcase = buildMaterialCrates();
+    const alexHub = buildAlexOrb();
+    const particles = buildParticles(tier === 'high' ? 1800 : 480, isDark);
 
     scene.add(
         ground.group,
-        heroLandmark.group,
-        crateStacks.mesh,
-        unitTowers.group,
+        plantComplex.group,
+        logisticsYard.mesh,
+        unitBuildings.group,
         conveyor.group,
         scannerGate.group,
-        materialCrates.group,
-        alexOrb.group,
+        materialShowcase.group,
+        alexHub.group,
         particles.points
     );
 
@@ -216,11 +227,11 @@ export function createLogisticsScene(canvas, opts) {
     let currentChapter = 0;
     let currentProgress = 0;
     let conveyorProgress = 0;
-    let towerProgress = 0;
+    let unitProgress = 0;
 
-    const desiredCamPos = new Vector3(0, 9.5, 17.5);
-    const desiredLookAt = new Vector3(0, 4.2, -3.5);
-    const currentLookAt = new Vector3(0, 4.2, -3.5);
+    const desiredCamPos = new Vector3(-2.2, 8.2, 18.8);
+    const desiredLookAt = new Vector3(-0.8, 3.8, -1.5);
+    const currentLookAt = new Vector3(-0.8, 3.8, -1.5);
     let desiredFov = 48;
 
     let pointerX = 0;
@@ -280,11 +291,11 @@ export function createLogisticsScene(canvas, opts) {
 
         const damp = Math.min(1, dt * 5.2);
 
-        // Pointer parallax halus (maks ~0.15 rad rotasi relatif)
+        // Pointer parallax halus
         smoothPointerX += (pointerX - smoothPointerX) * damp;
         smoothPointerY += (pointerY - smoothPointerY) * damp;
 
-        const targetPosX = desiredCamPos.x + smoothPointerX * 1.15;
+        const targetPosX = desiredCamPos.x + smoothPointerX * 1.25;
         const targetPosY = desiredCamPos.y + smoothPointerY * 0.65;
         const targetPosZ = desiredCamPos.z;
 
@@ -292,7 +303,7 @@ export function createLogisticsScene(canvas, opts) {
         camera.position.y += (targetPosY - camera.position.y) * damp;
         camera.position.z += (targetPosZ - camera.position.z) * damp;
 
-        currentLookAt.x += (desiredLookAt.x + smoothPointerX * 0.35 - currentLookAt.x) * damp;
+        currentLookAt.x += (desiredLookAt.x + smoothPointerX * 0.4 - currentLookAt.x) * damp;
         currentLookAt.y += (desiredLookAt.y + smoothPointerY * 0.25 - currentLookAt.y) * damp;
         currentLookAt.z += (desiredLookAt.z - currentLookAt.z) * damp;
 
@@ -303,20 +314,21 @@ export function createLogisticsScene(canvas, opts) {
 
         camera.lookAt(currentLookAt);
 
-        // Redupkan kanvas halus (misal pada Bab 4 diagram SOP)
         if (Math.abs(currentDim - desiredDim) > 0.004) {
             currentDim += (desiredDim - currentDim) * damp;
             applyDimStyle(currentDim);
         }
 
-        // Update animasi prosedural tiap objek
-        heroLandmark.update(elapsed);
-        unitTowers.update(elapsed, towerProgress);
+        // Animasi dunia industri
+        plantComplex.update(elapsed);
+        unitBuildings.update(elapsed, unitProgress);
         conveyor.update(elapsed, conveyorProgress);
         scannerGate.update(elapsed);
-        materialCrates.update(elapsed, dt);
-        alexOrb.update(elapsed);
+        materialShowcase.update(elapsed, dt);
+        alexHub.update(elapsed);
         particles.update(elapsed);
+
+        flareLight.intensity = (isDark ? 4.0 : 1.7) + Math.sin(elapsed * 14) * 0.6;
 
         renderer.render(scene, camera);
     }
@@ -326,7 +338,6 @@ export function createLogisticsScene(canvas, opts) {
             return;
         }
         const size = getStageSize(canvas);
-        // Pada perangkat sentuh mobile, abaikan perubahan tinggi kecil (< 140px) akibat address bar iOS Safari
         if (!force && isCoarsePointer && size.width === lastWidth && Math.abs(size.height - lastHeight) < 140) {
             return;
         }
@@ -421,7 +432,7 @@ export function createLogisticsScene(canvas, opts) {
             currentChapter = index;
             currentProgress = Math.max(0, Math.min(1, progress));
             if (index === 1) {
-                towerProgress = currentProgress;
+                unitProgress = currentProgress;
             }
             if (index === 2) {
                 conveyorProgress = currentProgress;
@@ -437,27 +448,31 @@ export function createLogisticsScene(canvas, opts) {
         setTheme(dark) {
             isDark = Boolean(dark);
             const hex = isDark ? 0x0d1117 : 0xe6eaef;
-            scene.fog = new FogExp2(hex, isDark ? 0.015 : 0.013);
-            renderer.toneMappingExposure = isDark ? 1.15 : 1.05;
+            scene.fog = new FogExp2(hex, isDark ? 0.0135 : 0.0115);
+            renderer.toneMappingExposure = isDark ? 1.15 : 1.06;
 
-            hemiLight.color.setHex(isDark ? 0x93c5fd : 0xffffff);
-            hemiLight.groundColor.setHex(isDark ? 0x0d1117 : 0xcbd5e1);
-            hemiLight.intensity = isDark ? 0.95 : 1.35;
+            hemiLight.color.setHex(isDark ? 0x93c5fd : 0xf8fafc);
+            hemiLight.groundColor.setHex(isDark ? 0x0d1117 : 0x94a3b8);
+            hemiLight.intensity = isDark ? 0.95 : 1.45;
 
-            ambientLight.color.setHex(isDark ? 0x1e293b : 0xf8fafc);
-            ambientLight.intensity = isDark ? 0.45 : 0.55;
+            ambientLight.color.setHex(isDark ? 0x1e293b : 0xffffff);
+            ambientLight.intensity = isDark ? 0.5 : 0.55;
 
-            keyLight.intensity = isDark ? 1.2 : 1.45;
-            orangeAccentLight.intensity = isDark ? 3.2 : 1.8;
-            blueAccentLight.intensity = isDark ? 3.4 : 1.9;
+            keyLight.color.setHex(isDark ? 0xffd6a5 : 0xfff7ed);
+            keyLight.intensity = isDark ? 1.35 : 1.65;
+            rimLight.intensity = isDark ? 0.85 : 0.55;
+            receivingLight.intensity = isDark ? 3.2 : 1.5;
+            materialLight.intensity = isDark ? 3.4 : 1.8;
 
             ground.setTheme(isDark);
-            crateStacks.setTheme(isDark);
+            plantComplex.setTheme(isDark);
+            logisticsYard.setTheme(isDark);
+            unitBuildings.setTheme(isDark);
             particles.setTheme(isDark);
         },
 
         highlightMaterial(code) {
-            materialCrates.setHighlight(code || null);
+            materialShowcase.setHighlight(code || null);
         },
 
         setDim(amount) {

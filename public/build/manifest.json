@@ -85,7 +85,7 @@
     "isEntry": true
   },
   "resources/js/home-immersive.js": {
-    "file": "assets/home-immersive-FkKO8Gee.js",
+    "file": "assets/home-immersive-DoEcivtf.js",
     "name": "home-immersive",
     "src": "resources/js/home-immersive.js",
     "isEntry": true,
@@ -95,7 +95,7 @@
     ]
   },
   "resources/js/immersive/scene/LogisticsScene.js": {
-    "file": "assets/LogisticsScene-B0Vg2_V1.js",
+    "file": "assets/LogisticsScene-CttzHFpx.js",
     "name": "LogisticsScene",
     "src": "resources/js/immersive/scene/LogisticsScene.js",
     "isDynamicEntry": true
