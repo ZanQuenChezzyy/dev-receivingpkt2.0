@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ChunkedImportUploadController;
 use App\Http\Controllers\Admin\CombinedGrsVerificationController;
 use App\Http\Controllers\Admin\MaterialIssuePrintController;
 use App\Http\Controllers\Admin\QCTransmittalPrintController;
+use App\Http\Controllers\Admin\SparepartMirPrintController;
 use App\Http\Controllers\Admin\TransmittalPrintController;
 use App\Http\Controllers\Admin\UserImpersonationController;
 use App\Http\Controllers\LocaleController;
@@ -14,6 +15,7 @@ use App\Livewire\Frontend\DepartmentClarificationPortal;
 use App\Livewire\Frontend\Home;
 use App\Livewire\Frontend\PdNonstockList;
 use App\Livewire\Frontend\PublicMaterialIssueForm;
+use App\Livewire\Frontend\PublicSparepartMirForm;
 use App\Livewire\Frontend\VendorPoTracking;
 use App\Models\User;
 use App\Services\PortalAccessService;
@@ -26,6 +28,10 @@ Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale.
 Route::get('/', Home::class)->name('home');
 
 Route::get('/pengambilan-barang/mir', PublicMaterialIssueForm::class)->name('frontend.mir.create');
+Route::get('/pengambilan-barang/mir-sparepart', PublicSparepartMirForm::class)->name('frontend.mir-sparepart.create');
+Route::get('/pergudangan-sparepart/sparepart-issues/{sparepartIssue}/print', [SparepartMirPrintController::class, 'print'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.warehouse_sparepart.issues.print');
 Route::get('/list-material', PdNonstockList::class)->name('frontend.list-material');
 Route::get('/lacak-po-vendor', VendorPoTracking::class)->name('frontend.vendor.tracking');
 Route::get('/layanan-perencanaan/klarifikasi', DepartmentClarificationPortal::class)
