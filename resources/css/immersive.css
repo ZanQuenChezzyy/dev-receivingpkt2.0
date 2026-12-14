@@ -356,7 +356,12 @@ html.immersive-active .html-immersive-offset {
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-/* 7. Fallback Statis: Mode Ringan / Tanpa WebGL / Kurangi Gerakan */
+/* 7. Fallback Statis: Mode Ringan / Tanpa JS / Tanpa WebGL / Kurangi Gerakan */
+html:not(.immersive-active) #immersive-stage,
+html:not(.immersive-active) .immersive-chapter-rail,
+html:not(.immersive-active) .immersive-veil,
+html:not(.immersive-active) .immersive-hero-stage,
+html:not(.immersive-active):not(.immersive-off) #immersive-controls,
 html.immersive-off #immersive-stage,
 html.immersive-off .immersive-chapter-rail,
 html.immersive-off .immersive-veil,

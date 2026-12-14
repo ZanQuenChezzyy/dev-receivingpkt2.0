@@ -162,6 +162,11 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
     // Teardown sebelum Livewire mengganti DOM pada navigasi SPA
     document.addEventListener('livewire:navigating', () => {
         destroyActive();
+        document.documentElement.classList.remove(
+            'immersive-active',
+            'immersive-tier-low',
+            'immersive-tier-high'
+        );
     });
 
     // Mount ulang bila kembali ke "/" lewat Livewire SPA

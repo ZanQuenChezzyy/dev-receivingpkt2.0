@@ -1,10 +1,14 @@
 {{-- Panggung 3D Immersive, Veil Pemuatan, Indikator Bab & Kontrol Mode Ringan --}}
+{{-- Catatan: Jangan menaruh <noscript><style> di sini karena DOMParser Livewire wire:navigate
+     mem-parse isi <noscript> sebagai <style> aktif saat navigasi SPA. Fallback tanpa JS
+     ditangani otomatis melalui aturan CSS html:not(.immersive-active). --}}
 <script>
     (function () {
         try {
             var prefOff = localStorage.getItem('pkt-immersive') === 'off';
             var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             if (prefOff || reduced) {
+                document.documentElement.classList.remove('immersive-active', 'immersive-tier-high', 'immersive-tier-low');
                 document.documentElement.classList.add('immersive-off');
             }
         } catch (e) {}
@@ -21,18 +25,6 @@
         }, 850);
     })();
 </script>
-
-<noscript>
-    <style>
-        #immersive-stage,
-        #immersive-veil,
-        #immersive-chapter-rail,
-        #immersive-controls,
-        .immersive-hero-stage {
-            display: none !important;
-        }
-    </style>
-</noscript>
 
 {{-- Kanvas WebGL Fixed di Belakang Konten --}}
 <div id="immersive-stage" aria-hidden="true" wire:ignore>
