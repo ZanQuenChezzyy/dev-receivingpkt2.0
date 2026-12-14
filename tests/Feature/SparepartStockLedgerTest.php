@@ -1,5 +1,9 @@
 <?php
 
+use App\Filament\SparepartWarehouse\Resources\SparepartStocks\SparepartStockResource;
+use App\Models\SparepartMasterPlanner;
+use App\Models\SparepartMasterPlantArea;
+use App\Models\SparepartMasterUser;
 use App\Models\SparepartStock;
 use App\Models\SparepartStockCard;
 use App\Models\SparepartWarehouse;
@@ -9,8 +13,10 @@ use App\Services\PortalAccessService;
 use App\Services\SparepartStockLedgerService;
 use Database\Seeders\SparepartWarehouseRolesSeeder;
 use Database\Seeders\SparepartWarehouseSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -37,6 +43,17 @@ beforeEach(function (): void {
             $table->id();
             $table->string('name')->unique();
             $table->foreignId('pic_id')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('notifications')) {
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
             $table->timestamps();
         });
     }
@@ -197,4 +214,82 @@ test('SparepartStockLedgerService::adjustStock enforces write-scope for single-w
         ->toThrow(AuthorizationException::class);
 
     expect((float) $stock3c01->fresh()->qty_boh)->toBe(5.0);
+});
+
+test('Read-All / Write-Scoped policies allow Staff Gudang Sparepart 1 to view all 6 warehouses but edit only GS1', function (): void {
+    $this->seed(SparepartWarehouseSeeder::class);
+
+    $wh3b01 = SparepartWarehouse::query()->where('storage_location', '3B01')->firstOrFail();
+    $wh3c01 = SparepartWarehouse::query()->where('storage_location', '3C01')->firstOrFail();
+
+    $stock3b01 = SparepartStock::query()->create([
+        'sparepart_warehouse_id' => $wh3b01->id,
+        'material_code_sap' => '30000111',
+        'description' => 'SEAL MECHANICAL PUMP 3B01',
+        'uom' => 'EA',
+        'qty_boh' => 12,
+        'bin_lokasi' => 'R1-A2',
+    ]);
+
+    $stock3c01 = SparepartStock::query()->create([
+        'sparepart_warehouse_id' => $wh3c01->id,
+        'material_code_sap' => '30000222',
+        'description' => 'BOLT STUD BULK 3C01',
+        'uom' => 'EA',
+        'qty_boh' => 50,
+        'bin_lokasi' => 'BLK-05',
+    ]);
+
+    SparepartMasterUser::query()->create([
+        'npk' => '2100777',
+        'name' => 'Budi Teknisi',
+        'unit_kerja' => 'HARMEKANIK P1A',
+    ]);
+    SparepartMasterPlanner::query()->create(['name' => 'Hendra Planner']);
+    SparepartMasterPlantArea::query()->create(['pabrik' => 'Pabrik 1A', 'area' => 'Ammonia']);
+
+    $staff1 = User::factory()->create(['npk' => '3300001', 'is_active' => true]);
+    $staff1->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
+
+    $avp = User::factory()->create(['npk' => '3300002', 'is_active' => true]);
+    $avp->assignRole(PortalAccessService::ROLE_AVP_GUDANG_SP);
+
+    // Policy assertions for Staff 1
+    expect(Gate::forUser($staff1)->allows('viewAny', SparepartStock::class))->toBeTrue()
+        ->and(Gate::forUser($staff1)->allows('view', $stock3b01))->toBeTrue()
+        ->and(Gate::forUser($staff1)->allows('view', $stock3c01))->toBeTrue()
+        ->and(Gate::forUser($staff1)->allows('update', $stock3b01))->toBeTrue()
+        ->and(Gate::forUser($staff1)->allows('update', $stock3c01))->toBeFalse()
+        ->and(Gate::forUser($staff1)->allows('update', $wh3b01))->toBeFalse();
+
+    // Policy assertions for AVP
+    expect(Gate::forUser($avp)->allows('update', $stock3b01))->toBeTrue()
+        ->and(Gate::forUser($avp)->allows('update', $stock3c01))->toBeTrue()
+        ->and(Gate::forUser($avp)->allows('update', $wh3b01))->toBeTrue();
+
+    // HTTP Filament route enforcement for Staff 1
+    $this->actingAs($staff1);
+    Filament::setCurrentPanel(Filament::getPanel(PortalAccessService::PANEL_WAREHOUSE_SPAREPART));
+
+    $this->get(SparepartStockResource::getUrl('index'))
+        ->assertOk()
+        ->assertSee('Stok Barang per Gudang');
+
+    $this->get(SparepartStockResource::getUrl('edit', ['record' => $stock3b01]))
+        ->assertOk();
+
+    $this->get(SparepartStockResource::getUrl('edit', ['record' => $stock3c01]))
+        ->assertForbidden();
+
+    $this->get('/pergudangan-sparepart/sparepart-stock-cards')->assertOk();
+    $this->get('/pergudangan-sparepart/sparepart-warehouses')->assertOk();
+    $this->get('/pergudangan-sparepart/sparepart-master-users')->assertOk();
+    $this->get('/pergudangan-sparepart/sparepart-master-planners')->assertOk();
+    $this->get('/pergudangan-sparepart/sparepart-master-plant-areas')->assertOk();
+    $this->get('/pergudangan-sparepart/sparepart-master-users/create')->assertForbidden();
+
+    // AVP can edit both 3B01 and 3C01 and create master data
+    $this->actingAs($avp);
+    $this->get(SparepartStockResource::getUrl('edit', ['record' => $stock3c01]))->assertOk();
+    $this->get('/pergudangan-sparepart/sparepart-master-users/create')->assertOk();
 });

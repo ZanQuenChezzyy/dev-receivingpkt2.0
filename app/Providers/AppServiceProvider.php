@@ -4,7 +4,11 @@ namespace App\Providers;
 
 use App\Http\Responses\PortalLoginResponse;
 use App\Http\Responses\PortalLogoutResponse;
+use App\Models\SparepartMasterPlanner;
+use App\Models\SparepartMasterPlantArea;
+use App\Models\SparepartMasterUser;
 use App\Models\User;
+use App\Policies\SparepartMasterPolicy;
 use Filament\Actions\ActionGroup;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse;
@@ -35,6 +39,10 @@ class AppServiceProvider extends ServiceProvider
 
             return null;
         });
+
+        Gate::policy(SparepartMasterUser::class, SparepartMasterPolicy::class);
+        Gate::policy(SparepartMasterPlanner::class, SparepartMasterPolicy::class);
+        Gate::policy(SparepartMasterPlantArea::class, SparepartMasterPolicy::class);
 
         DatePicker::configureUsing(function (DatePicker $component) {
             $component->displayFormat('d F Y');
