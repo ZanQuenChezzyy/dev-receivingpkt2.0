@@ -2261,12 +2261,91 @@
     </section>
     @endauth
 
-    <!-- 5. KATEGORI MATERIAL GUDANG (ZSP, ZRM, ZPM, ZSM, ZFP) -->
-    <section id="tipe-material" data-scene-chapter="5" data-scene-title="{{ __('Tipe Material') }}" class="relative z-10 py-6 sm:py-8">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <div x-reveal class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <!-- 5. PANGGUNG 3D INTERAKTIF 5 TIPE MATERIAL GUDANG PKT (ZSP, ZRM, ZPM, ZSM, ZFP) -->
+    <section
+        id="tipe-material"
+        data-scene-chapter="5"
+        data-scene-title="{{ __('Tipe Material 3D') }}"
+        data-npk-texture="/images/materials/npk-pelangi.png"
+        class="relative z-10 py-10 sm:py-14"
+    >
+        @php
+            $materialCatalog = [
+                [
+                    'code' => 'ZSP',
+                    'title' => __('Sparepart'),
+                    'model' => __('3D Sparepart'),
+                    'tag' => __('Mesin & Instrumen'),
+                    'desc' => __('Suku cadang mesin, roda gigi, bearing, katup flensa, dan instrumen pabrik untuk pemeliharaan rutin maupun turn-around.'),
+                    'badgeClass' => 'bg-[#F47920]/15 text-[#C95B0C] dark:text-orange-300 border-[#F47920]/25',
+                    'ringClass' => 'ring-[#F47920]/50 border-[#F47920]/45',
+                ],
+                [
+                    'code' => 'ZRM',
+                    'title' => __('Raw Material'),
+                    'model' => __('3D Kapal Muatan'),
+                    'tag' => __('Bahan Baku Utama'),
+                    'desc' => __('Bahan baku primer curah yang dipasok melalui kapal muatan (bulk carrier) menuju dermaga pabrik Urea, Amoniak, dan NPK.'),
+                    'badgeClass' => 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
+                    'ringClass' => 'ring-emerald-500/50 border-emerald-500/45',
+                ],
+                [
+                    'code' => 'ZPM',
+                    'title' => __('Packaging Material'),
+                    'model' => __('3D Karung'),
+                    'tag' => __('Karung & Kemasan'),
+                    'desc' => __('Material kemasan kantong/karung pupuk 50kg, jumbo bag FIBC 1 ton bertali angkat, inner bag, dan benang jahit industri.'),
+                    'badgeClass' => 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/25',
+                    'ringClass' => 'ring-violet-500/50 border-violet-500/45',
+                ],
+                [
+                    'code' => 'ZSM',
+                    'title' => __('Support Material'),
+                    'model' => __('3D IBC Tank'),
+                    'tag' => __('Utilitas & Pembantu'),
+                    'desc' => __('Material penolong operasional seperti bahan kimia dalam IBC Tank 1000L (water treatment, catalyst) dan sarana utilitas pabrik.'),
+                    'badgeClass' => 'bg-[#0054A6]/15 text-[#0054A6] dark:text-[#93C5FD] border-[#0054A6]/25',
+                    'ringClass' => 'ring-[#0054A6]/50 border-[#0054A6]/45',
+                ],
+                [
+                    'code' => 'ZFP',
+                    'title' => __('Finish Product'),
+                    'model' => __('3D Pupuk NPK Pelangi'),
+                    'tag' => __('Produk Jadi Pupuk'),
+                    'desc' => __('Produk akhir pupuk siap jual PT Pupuk Kalimantan Timur (NPK Pelangi 16-16-16 50 Kg, Urea Prill, Urea Granul).'),
+                    'badgeClass' => 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/25',
+                    'ringClass' => 'ring-amber-500/50 border-amber-500/45',
+                ],
+            ];
+        @endphp
+
+        <div
+            x-data="{
+                codes: ['ZSP', 'ZRM', 'ZPM', 'ZSM', 'ZFP'],
+                active: 'ZSP',
+                labels: {
+                    ZSP: 'ZSP · 3D Sparepart (Roda Gigi, Bearing & Katup)',
+                    ZRM: 'ZRM · 3D Kapal Muatan Curah (Bulk Carrier)',
+                    ZPM: 'ZPM · 3D Karung Kemasan & FIBC Jumbo Bag',
+                    ZSM: 'ZSM · 3D IBC Tank 1000L Bahan Kimia Penolong',
+                    ZFP: 'ZFP · 3D Pupuk NPK Pelangi 16-16-16 (50 Kg)',
+                },
+                select(code) {
+                    this.active = code;
+                    window.dispatchEvent(new CustomEvent('pkt-immersive:material-pick', { detail: code }));
+                },
+                step(dir) {
+                    const idx = this.codes.indexOf(this.active);
+                    const next = (idx + dir + this.codes.length) % this.codes.length;
+                    this.select(this.codes[next]);
+                }
+            }"
+            x-on:pkt-immersive:material-sync.window="if ($event.detail) active = $event.detail"
+            class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6"
+        >
+            <div x-reveal class="alpine-section-banner flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
-                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#93C5FD]">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
                         {{ __('Standar SAP Material Type (MTART)') }}
                     </span>
@@ -2275,118 +2354,125 @@
                     </h2>
                 </div>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md sm:text-right leading-relaxed">
-                    {{ __('Lima kategori material terstandarisasi SAP yang dikelola lintas Perencanaan, Receiving, dan Pergudangan.') }}
+                    {{ __('Pilih atau gulir untuk meninjau kelima kategori material terstandarisasi SAP dalam tampilan 3D interaktif.') }}
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                <!-- 1. ZSP: Sparepart -->
-                <div data-material="ZSP" tabindex="0" x-reveal="{ delay: 0 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F47920]/40">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3.5">
-                            <span class="w-10 h-10 rounded-xl bg-[#F47920]/12 text-[#F47920] inline-flex items-center justify-center">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                            </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F47920]/12 text-[#C95B0C] dark:text-orange-300">ZSP</span>
-                        </div>
-                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Sparepart') }}</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            {{ __('Suku cadang mesin, instrumen, dan komponen pabrik untuk pemeliharaan rutin maupun turn-around.') }}
-                        </p>
-                    </div>
-                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
-                        {{ __('Mesin & Instrumen') }}
-                    </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Kiri (5 Kolom): Daftar 5 Kartu Material Interaktif -->
+                <div class="lg:col-span-5 space-y-3">
+                    @foreach ($materialCatalog as $mat)
+                        <button
+                            type="button"
+                            data-material="{{ $mat['code'] }}"
+                            @click="select('{{ $mat['code'] }}')"
+                            @focus="select('{{ $mat['code'] }}')"
+                            :class="active === '{{ $mat['code'] }}' ? 'ring-2 {{ $mat['ringClass'] }} scale-[1.01]' : 'opacity-90 hover:opacity-100'"
+                            class="w-full text-left pkt-bento-card p-4 sm:p-5 transition-all duration-200 cursor-pointer focus:outline-none"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border {{ $mat['badgeClass'] }}">
+                                            {{ $mat['code'] }}
+                                        </span>
+                                        <span class="text-xs font-bold text-[#0054A6] dark:text-[#93C5FD]">
+                                            {{ $mat['model'] }}
+                                        </span>
+                                    </div>
+                                    <h3 class="text-sm sm:text-base font-extrabold text-[#10141A] dark:text-white">
+                                        {{ $mat['title'] }}
+                                    </h3>
+                                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                        {{ $mat['desc'] }}
+                                    </p>
+                                </div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 shrink-0 pt-1">
+                                    {{ $mat['tag'] }}
+                                </span>
+                            </div>
+                        </button>
+                    @endforeach
                 </div>
 
-                <!-- 2. ZRM: Raw Material -->
-                <div data-material="ZRM" tabindex="0" x-reveal="{ delay: 60 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3.5">
-                            <span class="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+                <!-- Kanan (7 Kolom): Panggung Terbuka Drag-to-Orbit 3D (transparan pada Mode 3D; pratinjau rapi pada Mode Ringan) -->
+                <div class="lg:col-span-7 lg:sticky lg:top-24">
+                    <div
+                        data-orbit-pad="materials"
+                        class="alpine-orbit-pad rounded-3xl border border-white/18 bg-[#0D1B38]/28 backdrop-blur-[2px] min-h-[380px] sm:min-h-[460px] lg:min-h-[540px] p-5 flex flex-col justify-between"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/78 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white shadow-lg">
+                                <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
+                                <span x-text="labels[active]">ZSP · 3D Sparepart (Roda Gigi, Bearing &amp; Katup)</span>
                             </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">ZRM</span>
-                        </div>
-                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Raw Material') }}</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            {{ __('Bahan baku primer proses manufaktur kimia dan pupuk (Urea, Amoniak, dan NPK).') }}
-                        </p>
-                    </div>
-                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
-                        {{ __('Bahan Baku Utama') }}
-                    </div>
-                </div>
 
-                <!-- 3. ZPM: Packaging Material -->
-                <div data-material="ZPM" tabindex="0" x-reveal="{ delay: 120 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-violet-500/40">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3.5">
-                            <span class="w-10 h-10 rounded-xl bg-violet-500/12 text-violet-700 dark:text-violet-300 inline-flex items-center justify-center">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                            </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-500/12 text-violet-700 dark:text-violet-300">ZPM</span>
+                            <div class="inline-flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    @click="step(-1)"
+                                    aria-label="{{ __('Material sebelumnya') }}"
+                                    class="w-8 h-8 rounded-full bg-[#0D1B38]/78 hover:bg-[#F47920] text-white border border-white/20 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="step(1)"
+                                    aria-label="{{ __('Material berikutnya') }}"
+                                    class="w-8 h-8 rounded-full bg-[#0D1B38]/78 hover:bg-[#F47920] text-white border border-white/20 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                                </button>
+                            </div>
                         </div>
-                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Packaging Material') }}</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            {{ __('Material kemasan kantong/karung pupuk 50kg, jumbo bag 1 ton, inner bag, dan benang jahit industri.') }}
-                        </p>
-                    </div>
-                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
-                        {{ __('Karung & Kemasan') }}
-                    </div>
-                </div>
 
-                <!-- 4. ZSM: Support Material -->
-                <div data-material="ZSM" tabindex="0" x-reveal="{ delay: 180 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0054A6]/40">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3.5">
-                            <span class="w-10 h-10 rounded-xl bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
-                            </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD]">ZSM</span>
+                        <!-- Pratinjau khusus Mode Ringan (tersembunyi otomatis saat panggung 3D aktif) -->
+                        <div class="alpine-light-preview my-6 flex flex-col items-center justify-center text-center gap-3 p-6 rounded-2xl bg-white/95 dark:bg-[#151B24]/95 border border-black/[0.06] dark:border-white/[0.08]">
+                            <img
+                                x-show="active === 'ZFP'"
+                                src="{{ asset('images/materials/npk-pelangi.png') }}"
+                                alt="{{ __('Pupuk NPK Pelangi 16-16-16 50 Kg') }}"
+                                class="h-56 w-auto object-contain drop-shadow-md"
+                            >
+                            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300" x-text="labels[active]"></p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                {{ __('Aktifkan mode 3D di pojok kiri bawah untuk memutar model 3D secara langsung.') }}
+                            </p>
                         </div>
-                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Support Material') }}</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            {{ __('Material penolong operasional, bahan kimia pembantu (water treatment, catalyst), dan sarana utilitas.') }}
-                        </p>
-                    </div>
-                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
-                        {{ __('Utilitas & Pembantu') }}
-                    </div>
-                </div>
 
-                <!-- 5. ZFP: Finish Product -->
-                <div data-material="ZFP" tabindex="0" x-reveal="{ delay: 240 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500/40">
-                    <div>
-                        <div class="flex items-center justify-between gap-2 mb-3.5">
-                            <span class="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center">
-                                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
+                                <svg class="w-3.5 h-3.5 text-[#FDBA74]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                                <span>{{ __('Geser area ini untuk memutar objek 3D') }}</span>
                             </span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/12 text-amber-700 dark:text-amber-300">ZFP</span>
+
+                            <div class="inline-flex items-center gap-1">
+                                @foreach (['ZSP', 'ZRM', 'ZPM', 'ZSM', 'ZFP'] as $dotCode)
+                                    <button
+                                        type="button"
+                                        @click="select('{{ $dotCode }}')"
+                                        :class="active === '{{ $dotCode }}' ? 'bg-[#F47920] text-white border-[#F47920]' : 'bg-[#0D1B38]/70 text-white/80 border-white/20 hover:bg-white/20'"
+                                        class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors cursor-pointer"
+                                    >{{ $dotCode }}</button>
+                                @endforeach
+                            </div>
                         </div>
-                        <h3 class="text-sm font-extrabold text-[#10141A] dark:text-white mb-1">{{ __('Finish Product') }}</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                            {{ __('Produk akhir pupuk siap jual (Urea Prill, Urea Granul, NPK) yang disalurkan ke gudang pengantongan.') }}
-                        </p>
-                    </div>
-                    <div class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] text-[11px] font-semibold text-slate-400">
-                        {{ __('Produk Jadi Pupuk') }}
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- 6. ASISTEN ALEX SPOTLIGHT (BENTO CARD) -->
-    <section data-scene-chapter="6" data-scene-title="{{ __('Asisten ALEX') }}" class="relative z-10 py-6 sm:py-10 pb-14">
+    <!-- 6. PENUTUP & SPOTLIGHT 3D DRONE INSPEKSI ASISTEN ALEX -->
+    <section data-scene-chapter="6" data-scene-title="{{ __('Asisten ALEX') }}" class="relative z-10 py-10 sm:py-16 pb-24">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div x-reveal x-tilt="{ max: 4 }" class="pkt-bento-card relative overflow-hidden p-6 sm:p-8">
-                <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_100%,rgba(244,121,32,0.065),transparent_48%),radial-gradient(circle_at_100%_0%,rgba(0,84,166,0.065),transparent_48%)]"></div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                <!-- Kiri (6 Kolom): Kartu Informasi & Simulasi Percakapan ALEX -->
+                <div x-reveal x-tilt="{ max: 4 }" class="lg:col-span-6 pkt-bento-card relative overflow-hidden p-6 sm:p-8 space-y-5">
+                    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_100%,rgba(244,121,32,0.065),transparent_48%),radial-gradient(circle_at_100%_0%,rgba(0,84,166,0.065),transparent_48%)]"></div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-                    <!-- Left: Description & Action -->
-                    <div class="lg:col-span-7 space-y-4">
+                    <div class="relative z-10 space-y-4">
                         @if ($aiSettingActive ?? false)
                             <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
                                 <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -2403,13 +2489,50 @@
                             <span class="text-[#F47920]">{{ __('ALEX') }}</span> — {{ __('Asisten Layanan Receiving') }}
                         </h2>
 
-                        <p class="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
+                        <p class="text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed">
                             @if ($aiSettingActive ?? false)
                                 {{ __('Periksa status kedatangan material dengan menanyakan nomor PO atau DO melalui jendela asisten ALEX di pojok kanan bawah layar.') }}
                             @else
                                 {{ __('Layanan asisten ALEX saat ini sedang dalam pemeliharaan. Anda tetap dapat mengecek kedatangan barang melalui menu Daftar Material atau mengajukan MIR secara manual.') }}
                             @endif
                         </p>
+
+                        <!-- Simulasi Percakapan Ringkas -->
+                        <div class="pkt-bento-tile p-4 space-y-3">
+                            <div class="flex items-center justify-between pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08]">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-xl bg-[#F47920] text-white flex items-center justify-center font-extrabold text-xs">
+                                        AI
+                                    </div>
+                                    <div class="leading-tight">
+                                        <h4 class="text-xs sm:text-sm font-bold text-[#10141A] dark:text-white">{{ __('ALEX • Asisten Receiving') }}</h4>
+                                        @if ($aiSettingActive ?? false)
+                                            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">{{ __('Online • Siap Membantu') }}</p>
+                                        @else
+                                            <p class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">{{ __('Offline • Pemeliharaan') }}</p>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <div class="bg-[#0054A6] text-white text-xs font-medium py-2 px-3.5 rounded-2xl rounded-tr-sm max-w-[88%]">
+                                    {{ __('Halo ALEX, apakah nomor PO') }} <span class="font-bold">5300065922</span> {{ __('sudah tiba di gudang?') }}
+                                </div>
+                            </div>
+
+                            <div class="flex items-start gap-2">
+                                <div class="w-6 h-6 rounded-full bg-[#F47920]/15 text-[#F47920] flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
+                                    A
+                                </div>
+                                <div class="bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-slate-700 dark:text-slate-200 text-xs py-2 px-3.5 rounded-2xl rounded-tl-sm leading-relaxed">
+                                    <p class="font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">{{ __('Material Sudah Terbit GRS') }}</p>
+                                    <p class="text-slate-600 dark:text-slate-300">
+                                        {{ __('Item: PEWARNA UREA; RED 3% ORG (Qty: 50.000). Dokumen GRS telah terbit dan barang berada di Depan Gudang Chemical. Anda dapat langsung mengajukan MIR.') }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
 
                         <div class="flex flex-wrap items-center gap-3 pt-1">
                             @if ($aiSettingActive ?? false)
@@ -2436,52 +2559,30 @@
                             </a>
                         </div>
                     </div>
+                </div>
 
-                    <!-- Right: Clean Simulated Chat Preview -->
-                    <div class="lg:col-span-5">
-                        <div class="pkt-bento-tile p-4 sm:p-5 space-y-3.5">
-                            <div class="flex items-center justify-between pb-3 border-b border-black/[0.06] dark:border-white/[0.08]">
-                                <div class="flex items-center gap-2.5">
-                                    <div class="w-8 h-8 rounded-xl bg-[#F47920] text-white flex items-center justify-center font-extrabold text-xs">
-                                        AI
-                                    </div>
-                                    <div class="leading-tight">
-                                        <h4 class="text-xs sm:text-sm font-bold text-[#10141A] dark:text-white">{{ __('ALEX • Asisten Receiving') }}</h4>
-                                        @if ($aiSettingActive ?? false)
-                                            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">{{ __('Online • Siap Membantu') }}</p>
-                                        @else
-                                            <p class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold">{{ __('Offline • Pemeliharaan') }}</p>
-                                        @endif
-                                    </div>
-                                </div>
-                            </div>
+                <!-- Kanan (6 Kolom): Panggung Terbuka 3D Drone Inspeksi & Telemetri ALEX -->
+                <div class="lg:col-span-6">
+                    <div
+                        data-orbit-pad="alex"
+                        class="alpine-orbit-pad rounded-3xl border border-white/18 bg-[#0D1B38]/24 backdrop-blur-[2px] min-h-[340px] sm:min-h-[420px] p-5 flex flex-col justify-between"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/78 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white">
+                                <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+                                <span>{{ __('3D Drone Inspeksi & Telemetri ALEX') }}</span>
+                            </span>
+                        </div>
 
-                            <div class="flex justify-end">
-                                <div class="bg-[#0054A6] text-white text-xs font-medium py-2.5 px-3.5 rounded-2xl rounded-tr-sm max-w-[88%]">
-                                    {{ __('Halo ALEX, apakah nomor PO') }} <span class="font-bold">5300065922</span> {{ __('sudah tiba di gudang?') }}
-                                </div>
-                            </div>
+                        <div class="alpine-light-preview my-6 p-5 rounded-2xl bg-white/95 dark:bg-[#151B24]/95 border border-black/[0.06] dark:border-white/[0.08] text-center space-y-1.5">
+                            <p class="text-sm font-extrabold text-[#10141A] dark:text-white">{{ __('Drone Inspeksi Logistik ALEX') }}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Pemindaian status PO/DO, lokasi rak gudang, dan panduan pengajuan MIR Departemen PP&P.') }}</p>
+                        </div>
 
-                            <div class="flex items-start gap-2">
-                                <div class="w-6 h-6 rounded-full bg-[#F47920]/15 text-[#F47920] flex items-center justify-center text-[11px] font-bold shrink-0 mt-0.5">
-                                    A
-                                </div>
-                                <div class="bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-slate-700 dark:text-slate-200 text-xs py-2.5 px-3.5 rounded-2xl rounded-tl-sm leading-relaxed">
-                                    <p class="font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">{{ __('Material Sudah Terbit GRS') }}</p>
-                                    <p class="text-slate-600 dark:text-slate-300">
-                                        {{ __('Item: PEWARNA UREA; RED 3% ORG (Qty: 50.000). Dokumen GRS telah terbit dan barang berada di Depan Gudang Chemical. Anda dapat langsung mengajukan MIR.') }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="pt-1 flex flex-wrap gap-1.5">
-                                <a href="{{ route('frontend.mir.create') }}" wire:navigate class="px-3 py-1 rounded-full bg-[#F47920]/12 hover:bg-[#F47920]/20 text-[#C95B0C] dark:text-orange-300 text-[11px] font-bold transition-colors">
-                                    {{ __('Ajukan MIR Online') }}
-                                </a>
-                                <a href="{{ route('frontend.list-material') }}" wire:navigate class="px-3 py-1 rounded-full bg-white dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] text-slate-600 dark:text-slate-300 text-[11px] font-semibold hover:text-[#10141A] dark:hover:text-white transition-colors">
-                                    {{ __('Lihat Lokasi Rak') }}
-                                </a>
-                            </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
+                                <span>{{ __('Geser untuk memutar 3D Drone Inspeksi ALEX') }}</span>
+                            </span>
                         </div>
                     </div>
                 </div>

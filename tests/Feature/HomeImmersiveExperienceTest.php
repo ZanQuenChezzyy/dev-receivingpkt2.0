@@ -139,3 +139,45 @@ test('unit ppp and alur kerja sections expose sequential building waypoints and 
         ->assertSee('data-alpine-stop="flow-5"', false)
         ->assertSee('pkt-immersive:refresh', false);
 });
+
+test('material showcase and alex chapter expose interactive 3d pbr stage with npk pelangi texture and all six model builders', function (): void {
+    $response = $this->get('/');
+
+    $response->assertOk()
+        ->assertSee('data-npk-texture="/images/materials/npk-pelangi.png"', false)
+        ->assertSee('data-orbit-pad="materials"', false)
+        ->assertSee('data-orbit-pad="alex"', false)
+        ->assertSee('data-material="ZSP"', false)
+        ->assertSee('data-material="ZRM"', false)
+        ->assertSee('data-material="ZPM"', false)
+        ->assertSee('data-material="ZSM"', false)
+        ->assertSee('data-material="ZFP"', false)
+        ->assertSee('3D Sparepart')
+        ->assertSee('3D Kapal Muatan')
+        ->assertSee('3D Karung')
+        ->assertSee('3D IBC Tank')
+        ->assertSee('3D Pupuk NPK Pelangi')
+        ->assertSee('Drone Inspeksi');
+
+    $modelsPath = resource_path('js/immersive/scene/ShowcaseModels.js');
+    expect(file_exists($modelsPath))->toBeTrue();
+
+    $modelsJs = file_get_contents($modelsPath);
+    expect($modelsJs)->toContain('export function buildZspSparepart')
+        ->and($modelsJs)->toContain('export function buildZrmCargoShip')
+        ->and($modelsJs)->toContain('export function buildZpmPackagingSacks')
+        ->and($modelsJs)->toContain('export function buildZsmIbcTank')
+        ->and($modelsJs)->toContain('export function buildZfpNpkPelangiSack')
+        ->and($modelsJs)->toContain('export function buildAlexDrone');
+
+    $sceneJs = file_get_contents(resource_path('js/immersive/scene/LogisticsScene.js'));
+    expect($sceneJs)->toContain('RoomEnvironment')
+        ->and($sceneJs)->toContain('PMREMGenerator')
+        ->and($sceneJs)->toContain('setShowcaseMode')
+        ->and($sceneJs)->toContain('addOrbitDelta');
+
+    $directorJs = file_get_contents(resource_path('js/immersive/scroll/director.js'));
+    expect($directorJs)->toContain('pkt-immersive:refresh')
+        ->and($directorJs)->toContain('setTimeline')
+        ->and($directorJs)->toContain('setStationMeta');
+});

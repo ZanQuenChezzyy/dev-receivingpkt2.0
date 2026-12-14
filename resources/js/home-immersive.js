@@ -147,7 +147,11 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
         const skipBtn = target.closest('[data-immersive-skip]');
         if (skipBtn instanceof HTMLElement) {
             event.preventDefault();
-            const mainContent = document.getElementById('hero-bento-main') || document.getElementById('unit-ppp');
+            const heroBento = document.getElementById('hero-bento-main');
+            const mainContent =
+                heroBento && heroBento.offsetParent !== null
+                    ? heroBento
+                    : document.getElementById('unit-ppp');
             if (mainContent) {
                 if (activeHandle && typeof activeHandle.scrollTo === 'function') {
                     activeHandle.scrollTo(mainContent);

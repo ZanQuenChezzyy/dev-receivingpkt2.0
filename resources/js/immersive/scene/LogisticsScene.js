@@ -1,113 +1,46 @@
 /**
- * Scene Controller 3D Kompleks Pabrik & Pergudangan Departemen PP&P PKT
+ * Scene Controller WebGL Three.js PBR untuk Hybrid Alpine Tower Ride Beranda PKT
  *
- * Mengelola WebGLRenderer, pencahayaan golden-hour / daylight industrial,
- * 7 keyframe kamera sinematik, pointer parallax, dan teardown penuh.
+ * - Pencahayaan studio PBR menggunakan RoomEnvironment + PMREMGenerator + ACESFilmicToneMapping.
+ * - Mode 'ambient' (Bab 0–4): partikel atmosfer halus di atas 7 diorama HD tanpa menutupi gedung.
+ * - Mode 'materials' (Bab 5): panggung pedestal interaktif 5 Tipe Material SAP (ZSP, ZRM, ZPM, ZSM, ZFP + npk-pelangi.png).
+ * - Mode 'alex' (Bab 6): panggung interaktif 3D Drone Inspeksi & Inti Telemetri ALEX.
+ * - Mendukung drag-to-orbit (addOrbitDelta) dan teardown bersih penuh pada dispose().
  */
 import {
     ACESFilmicToneMapping,
     AmbientLight,
-    Color,
+    BufferAttribute,
+    BufferGeometry,
+    CylinderGeometry,
     DirectionalLight,
-    FogExp2,
+    Group,
     HemisphereLight,
+    Mesh,
+    MeshStandardMaterial,
     PerspectiveCamera,
+    PMREMGenerator,
     PointLight,
+    Points,
+    PointsMaterial,
     Scene,
     SRGBColorSpace,
+    TorusGeometry,
     Vector3,
     WebGLRenderer,
 } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
-    buildAlexOrb,
-    buildConveyor,
-    buildCrateStacks,
-    buildGround,
-    buildMaterialCrates,
-    buildParticles,
-    buildPktPlantComplex,
-    buildScannerGate,
-    buildUnitBuildings,
-    PKT_COLORS,
-} from './builders.js';
+    buildAlexDrone,
+    buildZfpNpkPelangiSack,
+    buildZpmPackagingSacks,
+    buildZrmCargoShip,
+    buildZsmIbcTank,
+    buildZspSparepart,
+    PKT_PALETTE,
+} from './ShowcaseModels.js';
 
-/**
- * 7 Keyframe Kamera Sinematik menyusuri Pabrik -> 3 Gedung Unit -> Konveyor -> Pos QR -> Material -> ALEX
- */
-export const CHAPTER_KEYFRAMES = {
-    0: {
-        // Hero: panorama sinematik kompleks Pabrik PKT (menara distilasi, tangki silo, flare stack, gudang & truk)
-        startPos: [-2.2, 8.2, 18.8],
-        endPos: [1.4, 5.2, 13.5],
-        startTarget: [-0.8, 3.8, -1.5],
-        endTarget: [0.4, 3.2, -5.5],
-        startFov: 48,
-        endFov: 44,
-    },
-    1: {
-        // #unit-ppp: mengorbit 3 bangunan unit PP&P (Gedung Perencanaan, Hangar Receiving + Truk, Gudang + Forklift)
-        startPos: [-9.2, 6.4, -4.5],
-        endPos: [9.2, 5.8, -5.2],
-        startTarget: [-1.2, 3.0, -17.5],
-        endTarget: [1.2, 3.0, -17.5],
-        startFov: 46,
-        endFov: 45,
-    },
-    2: {
-        // #alur-kerja-ppp: dolly menyusuri konveyor roller 5 stasiun mengikuti palet kargo
-        startPos: [-9.2, 5.4, -20.2],
-        endPos: [9.2, 5.1, -20.8],
-        startTarget: [-7.5, 2.2, -30.2],
-        endTarget: [7.5, 2.2, -30.2],
-        startFov: 45,
-        endFov: 45,
-    },
-    3: {
-        // #fitur-layanan (login): mendekati Gerbang Pemindai QR Pintu Receiving & truk pemeriksaan
-        startPos: [-2.0, 4.2, -34.5],
-        endPos: [1.5, 3.6, -40.2],
-        startTarget: [0, 2.6, -45.5],
-        endTarget: [0, 2.6, -46.2],
-        startFov: 44,
-        endFov: 42,
-    },
-    4: {
-        // #alur-proses (login): kamera aerial tenang & scene diredupkan agar diagram SOP SVG tetap tajam
-        startPos: [0, 10.5, -46.5],
-        endPos: [0, 11.4, -50.8],
-        startTarget: [0, 2.4, -55.5],
-        endTarget: [0, 2.2, -57.5],
-        startFov: 46,
-        endFov: 46,
-    },
-    5: {
-        // #tipe-material: busur pameran 5 model fisik SAP MTART (Roda Gigi, Drum, Karung, Tabung, Silo Pupuk)
-        startPos: [-4.6, 3.8, -50.4],
-        endPos: [4.6, 3.6, -50.8],
-        startTarget: [-0.8, 2.0, -60],
-        endTarget: [0.8, 2.0, -60],
-        startFov: 42,
-        endFov: 42,
-    },
-    6: {
-        // ALEX Spotlight: mendekat ke menara & orb telemetri ALEX
-        startPos: [-2.2, 4.0, -63.8],
-        endPos: [1.5, 3.15, -66.2],
-        startTarget: [3.8, 2.8, -74.5],
-        endTarget: [4.3, 2.9, -74.5],
-        startFov: 41,
-        endFov: 39,
-    },
-};
-
-function easeInOutCubic(t) {
-    const x = Math.max(0, Math.min(1, t));
-    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
-}
-
-function lerp(a, b, t) {
-    return a + (b - a) * t;
-}
+const MATERIAL_CODES = ['ZSP', 'ZRM', 'ZPM', 'ZSM', 'ZFP'];
 
 function getStageSize(canvas) {
     const parent = canvas.parentElement;
@@ -125,16 +58,107 @@ function getStageSize(canvas) {
 }
 
 /**
- * Buat SceneController untuk kanvas WebGL beranda.
+ * Bangun partikel atmosfer halus yang tidak mengganggu keterbacaan diorama HD.
+ *
+ * @param {number} count
+ * @returns {{ points: Points, update: (elapsed: number) => void }}
+ */
+function buildAmbientParticles(count) {
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 18;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2;
+    }
+
+    const geo = new BufferGeometry();
+    geo.setAttribute('position', new BufferAttribute(positions, 3));
+    const mat = new PointsMaterial({
+        color: 0xe0f2fe,
+        size: 0.045,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+    });
+
+    const points = new Points(geo, mat);
+    return {
+        points,
+        update(elapsed) {
+            points.rotation.y = elapsed * 0.018;
+            points.position.y = Math.sin(elapsed * 0.25) * 0.16;
+        },
+    };
+}
+
+/**
+ * Bangun pedestal pameran industri bercahaya untuk menopang model 3D.
+ *
+ * @returns {{ group: Group, ring: Mesh }}
+ */
+function buildShowcasePedestal() {
+    const group = new Group();
+
+    const base = new Mesh(
+        new CylinderGeometry(1.75, 1.92, 0.16, 48),
+        new MeshStandardMaterial({
+            color: 0x0f1f3d,
+            metalness: 0.72,
+            roughness: 0.28,
+        })
+    );
+    base.position.y = -0.09;
+
+    const topPlate = new Mesh(
+        new CylinderGeometry(1.62, 1.66, 0.04, 48),
+        new MeshStandardMaterial({
+            color: 0x1e3a6d,
+            metalness: 0.65,
+            roughness: 0.22,
+        })
+    );
+    topPlate.position.y = 0.01;
+
+    const ring = new Mesh(
+        new TorusGeometry(1.68, 0.022, 12, 64),
+        new MeshStandardMaterial({
+            color: PKT_PALETTE.orange,
+            emissive: PKT_PALETTE.orange,
+            emissiveIntensity: 1.15,
+            roughness: 0.2,
+        })
+    );
+    ring.rotation.x = Math.PI * 0.5;
+    ring.position.y = 0.025;
+
+    const outerHalo = new Mesh(
+        new TorusGeometry(1.94, 0.012, 10, 64),
+        new MeshStandardMaterial({
+            color: PKT_PALETTE.blueBright,
+            emissive: PKT_PALETTE.blueBright,
+            emissiveIntensity: 0.65,
+            transparent: true,
+            opacity: 0.55,
+        })
+    );
+    outerHalo.rotation.x = Math.PI * 0.5;
+    outerHalo.position.y = -0.08;
+
+    group.add(base, topPlate, ring, outerHalo);
+    return { group, ring };
+}
+
+/**
+ * Buat SceneController PBR untuk kanvas WebGL beranda.
  *
  * @param {HTMLCanvasElement} canvas
- * @param {{ tier: 'low' | 'high', isDark: boolean, onContextLost?: () => void }} opts
+ * @param {{ tier: 'low' | 'high', isDark: boolean, npkTextureUrl?: string, onContextLost?: () => void }} opts
  */
 export function createLogisticsScene(canvas, opts) {
     const tier = opts?.tier === 'high' ? 'high' : 'low';
     const onContextLostCallback = typeof opts?.onContextLost === 'function' ? opts.onContextLost : null;
+    const npkTextureUrl = opts?.npkTextureUrl || '/images/materials/npk-pelangi.png';
     let isDark = Boolean(opts?.isDark);
-    const isCoarsePointer = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
     const renderer = new WebGLRenderer({
         canvas,
@@ -143,12 +167,12 @@ export function createLogisticsScene(canvas, opts) {
         powerPreference: 'high-performance',
     });
 
-    const maxDpr = tier === 'high' ? 2 : 1.25;
+    const maxDpr = tier === 'high' ? 1.75 : 1.25;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isDark ? 1.15 : 1.06;
+    renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = SRGBColorSpace;
-    renderer.shadowMap.enabled = tier === 'high';
+    renderer.setClearColor(0x000000, 0);
 
     const initialSize = getStageSize(canvas);
     let lastWidth = initialSize.width;
@@ -156,83 +180,82 @@ export function createLogisticsScene(canvas, opts) {
     renderer.setSize(lastWidth, lastHeight, false);
 
     const scene = new Scene();
-    const bgColor = new Color(isDark ? 0x0d1117 : 0xe6eaef);
-    scene.fog = new FogExp2(bgColor.getHex(), isDark ? 0.0135 : 0.0115);
 
-    const camera = new PerspectiveCamera(48, lastWidth / lastHeight, 0.1, 180);
-    camera.position.set(-2.2, 8.2, 18.8);
+    // Studio IBL PBR via RoomEnvironment + PMREMGenerator
+    const pmremGenerator = new PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envRenderTarget.texture;
+    roomEnv.dispose();
 
-    // Pencahayaan golden-hour / arsitektural industri PKT
-    const hemiLight = new HemisphereLight(
-        isDark ? 0x93c5fd : 0xf8fafc,
-        isDark ? 0x0d1117 : 0x94a3b8,
-        isDark ? 0.95 : 1.45
-    );
-    scene.add(hemiLight);
+    const camera = new PerspectiveCamera(38, lastWidth / lastHeight, 0.1, 80);
+    camera.position.set(0, 2.25, 6.4);
 
-    const ambientLight = new AmbientLight(isDark ? 0x1e293b : 0xffffff, isDark ? 0.5 : 0.55);
-    scene.add(ambientLight);
+    // Pencahayaan studio 3-titik untuk menonjolkan logam, kaca, HDPE, dan karung
+    const hemiLight = new HemisphereLight(0xf8fafc, 0x1e293b, 0.85);
+    const ambientLight = new AmbientLight(0xffffff, 0.35);
 
-    // Cahaya matahari hangat keemasan (menyerupai pencahayaan senja kompleks pabrik PKT di Bontang)
-    const keyLight = new DirectionalLight(isDark ? 0xffd6a5 : 0xfff7ed, isDark ? 1.35 : 1.65);
-    keyLight.position.set(-18, 22, 18);
-    if (tier === 'high') {
-        keyLight.castShadow = true;
-        keyLight.shadow.mapSize.set(1024, 1024);
-    }
-    scene.add(keyLight);
+    const keyLight = new DirectionalLight(0xfff5e6, 1.9);
+    keyLight.position.set(5, 8, 6);
 
-    // Rim light biru sejuk dari sisi kanan untuk kontras baja & kaca
-    const rimLight = new DirectionalLight(PKT_COLORS.blueBright, isDark ? 0.85 : 0.55);
-    rimLight.position.set(16, 14, -10);
-    scene.add(rimLight);
+    const rimLight = new DirectionalLight(0x93c5fd, 1.25);
+    rimLight.position.set(-6, 5, -5);
 
-    // Cahaya lokal flare stack & pos receiving
-    const flareLight = new PointLight(PKT_COLORS.orange, isDark ? 4.2 : 1.8, 36, 1.4);
-    flareLight.position.set(10.5, 13.5, -4.5);
-    scene.add(flareLight);
+    const accentPoint = new PointLight(PKT_PALETTE.orange, 2.2, 16, 1.5);
+    accentPoint.position.set(2.5, 3.2, 3.5);
 
-    const receivingLight = new PointLight(PKT_COLORS.orange, isDark ? 3.2 : 1.5, 34, 1.4);
-    receivingLight.position.set(0, 5.5, -15.5);
-    scene.add(receivingLight);
+    scene.add(hemiLight, ambientLight, keyLight, rimLight, accentPoint);
 
-    const materialLight = new PointLight(PKT_COLORS.blueBright, isDark ? 3.4 : 1.8, 36, 1.4);
-    materialLight.position.set(0, 6.5, -55);
-    scene.add(materialLight);
+    // 1. Partikel atmosfer ringan
+    const ambientParticles = buildAmbientParticles(tier === 'high' ? 280 : 120);
+    scene.add(ambientParticles.points);
 
-    // Bangun dunia 3D Kompleks Pabrik & Logistik PKT
-    const ground = buildGround(isDark);
-    const plantComplex = buildPktPlantComplex(isDark);
-    const logisticsYard = buildCrateStacks(tier === 'high' ? 80 : 32, isDark);
-    const unitBuildings = buildUnitBuildings(isDark);
-    const conveyor = buildConveyor(5);
-    const scannerGate = buildScannerGate();
-    const materialShowcase = buildMaterialCrates();
-    const alexHub = buildAlexOrb();
-    const particles = buildParticles(tier === 'high' ? 1800 : 480, isDark);
+    // 2. Panggung Showcase 3D (diposisikan ke sisi terbuka viewport agar tidak tertindih kartu)
+    const showcaseAnchor = new Group();
+    showcaseAnchor.visible = false;
+    scene.add(showcaseAnchor);
 
-    scene.add(
-        ground.group,
-        plantComplex.group,
-        logisticsYard.mesh,
-        unitBuildings.group,
-        conveyor.group,
-        scannerGate.group,
-        materialShowcase.group,
-        alexHub.group,
-        particles.points
-    );
+    const turntable = new Group();
+    showcaseAnchor.add(turntable);
 
-    // State kamera & animasi
-    let currentChapter = 0;
-    let currentProgress = 0;
-    let conveyorProgress = 0;
-    let unitProgress = 0;
+    const pedestal = buildShowcasePedestal();
+    turntable.add(pedestal.group);
 
-    const desiredCamPos = new Vector3(-2.2, 8.2, 18.8);
-    const desiredLookAt = new Vector3(-0.8, 3.8, -1.5);
-    const currentLookAt = new Vector3(-0.8, 3.8, -1.5);
-    let desiredFov = 48;
+    // Bangun seluruh 5 model material + 1 drone ALEX
+    const materialEntries = {
+        ZSP: buildZspSparepart(),
+        ZRM: buildZrmCargoShip(),
+        ZPM: buildZpmPackagingSacks(),
+        ZSM: buildZsmIbcTank(),
+        ZFP: buildZfpNpkPelangiSack(npkTextureUrl),
+    };
+
+    const materialHolder = new Group();
+    turntable.add(materialHolder);
+
+    MATERIAL_CODES.forEach((code) => {
+        const entry = materialEntries[code];
+        entry.group.visible = code === 'ZSP';
+        entry.group.scale.setScalar(code === 'ZSP' ? 1 : 0.001);
+        materialHolder.add(entry.group);
+    });
+
+    const alexEntry = buildAlexDrone();
+    alexEntry.group.visible = false;
+    alexEntry.group.scale.setScalar(0.001);
+    turntable.add(alexEntry.group);
+
+    // State interaksi & animasi
+    /** @type {'ambient' | 'materials' | 'alex'} */
+    let showcaseMode = 'ambient';
+    let activeMaterialCode = 'ZSP';
+    let targetShowcaseScale = 0;
+    let currentShowcaseScale = 0;
+
+    let orbitYaw = 0;
+    let orbitPitch = 0.08;
+    let targetOrbitYaw = 0;
+    let targetOrbitPitch = 0.08;
 
     let pointerX = 0;
     let pointerY = 0;
@@ -242,272 +265,260 @@ export function createLogisticsScene(canvas, opts) {
     let desiredDim = 0;
     let currentDim = 0;
 
+    const lookAtVec = new Vector3(0, 0.9, 0);
+
     let rafId = null;
     let running = false;
     let isPageHidden = document.hidden;
-    let isCanvasVisible = true;
     let lastTimestamp = 0;
     let elapsed = 0;
     let resizeTimer = null;
     let disposed = false;
 
+    function updateStageAnchorPlacement() {
+        const isDesktop = lastWidth >= 1024;
+        if (showcaseMode === 'materials') {
+            // Desktop: kanan terbuka (x = +1.38); Mobile: bagian atas terbuka (x = 0, y = +0.15)
+            showcaseAnchor.position.set(isDesktop ? 1.38 : 0, isDesktop ? -0.95 : -0.45, 0);
+        } else if (showcaseMode === 'alex') {
+            showcaseAnchor.position.set(isDesktop ? 1.48 : 0, isDesktop ? -0.82 : -0.4, 0);
+        } else {
+            showcaseAnchor.position.set(0, -1.2, 0);
+        }
+    }
+
     function applyDimStyle(amount) {
         const clamped = Math.max(0, Math.min(1, amount));
-        canvas.style.opacity = String(1 - clamped * 0.72);
+        canvas.style.opacity = String(1 - clamped * 0.78);
     }
 
-    function updateDesiredCamera() {
-        const kf = CHAPTER_KEYFRAMES[currentChapter] || CHAPTER_KEYFRAMES[0];
-        const eased = easeInOutCubic(currentProgress);
-
-        desiredCamPos.set(
-            lerp(kf.startPos[0], kf.endPos[0], eased),
-            lerp(kf.startPos[1], kf.endPos[1], eased),
-            lerp(kf.startPos[2], kf.endPos[2], eased)
-        );
-        desiredLookAt.set(
-            lerp(kf.startTarget[0], kf.endTarget[0], eased),
-            lerp(kf.startTarget[1], kf.endTarget[1], eased),
-            lerp(kf.startTarget[2], kf.endTarget[2], eased)
-        );
-        desiredFov = lerp(kf.startFov, kf.endFov, eased);
-    }
-
-    function renderFrame(timestamp) {
+    function renderLoop(timestamp) {
         if (!running || disposed) {
             return;
         }
+        rafId = window.requestAnimationFrame(renderLoop);
 
-        rafId = window.requestAnimationFrame(renderFrame);
-
-        if (isPageHidden || !isCanvasVisible) {
-            lastTimestamp = timestamp;
+        if (isPageHidden) {
             return;
         }
 
-        const dt = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0.016;
+        const dt = lastTimestamp ? Math.min(0.05, (timestamp - lastTimestamp) / 1000) : 0.016;
         lastTimestamp = timestamp;
         elapsed += dt;
 
-        const damp = Math.min(1, dt * 5.2);
+        // Smooth pointer & orbit
+        smoothPointerX += (pointerX - smoothPointerX) * 0.07;
+        smoothPointerY += (pointerY - smoothPointerY) * 0.07;
+        orbitYaw += (targetOrbitYaw - orbitYaw) * 0.12;
+        orbitPitch += (targetOrbitPitch - orbitPitch) * 0.12;
 
-        // Pointer parallax halus
-        smoothPointerX += (pointerX - smoothPointerX) * damp;
-        smoothPointerY += (pointerY - smoothPointerY) * damp;
-
-        const targetPosX = desiredCamPos.x + smoothPointerX * 1.25;
-        const targetPosY = desiredCamPos.y + smoothPointerY * 0.65;
-        const targetPosZ = desiredCamPos.z;
-
-        camera.position.x += (targetPosX - camera.position.x) * damp;
-        camera.position.y += (targetPosY - camera.position.y) * damp;
-        camera.position.z += (targetPosZ - camera.position.z) * damp;
-
-        currentLookAt.x += (desiredLookAt.x + smoothPointerX * 0.4 - currentLookAt.x) * damp;
-        currentLookAt.y += (desiredLookAt.y + smoothPointerY * 0.25 - currentLookAt.y) * damp;
-        currentLookAt.z += (desiredLookAt.z - currentLookAt.z) * damp;
-
-        if (Math.abs(camera.fov - desiredFov) > 0.02) {
-            camera.fov += (desiredFov - camera.fov) * damp;
-            camera.updateProjectionMatrix();
-        }
-
-        camera.lookAt(currentLookAt);
-
-        if (Math.abs(currentDim - desiredDim) > 0.004) {
-            currentDim += (desiredDim - currentDim) * damp;
+        // Dim smoothing
+        if (Math.abs(desiredDim - currentDim) > 0.002) {
+            currentDim += (desiredDim - currentDim) * 0.12;
             applyDimStyle(currentDim);
         }
 
-        // Animasi dunia industri
-        plantComplex.update(elapsed);
-        unitBuildings.update(elapsed, unitProgress);
-        conveyor.update(elapsed, conveyorProgress);
-        scannerGate.update(elapsed);
-        materialShowcase.update(elapsed, dt);
-        alexHub.update(elapsed);
-        particles.update(elapsed);
+        // Partikel atmosfer lembut selalu aktif
+        ambientParticles.update(elapsed);
 
-        flareLight.intensity = (isDark ? 4.0 : 1.7) + Math.sin(elapsed * 14) * 0.6;
+        // Transisi skala panggung showcase (0 saat ambient, 1 saat materials/alex)
+        targetShowcaseScale = showcaseMode === 'ambient' ? 0 : 1;
+        currentShowcaseScale += (targetShowcaseScale - currentShowcaseScale) * 0.11;
+
+        const showStage = currentShowcaseScale > 0.015;
+        showcaseAnchor.visible = showStage;
+
+        if (showStage) {
+            const responsiveBaseScale = lastWidth >= 1024 ? 1.0 : 0.78;
+            showcaseAnchor.scale.setScalar(currentShowcaseScale * responsiveBaseScale);
+            updateStageAnchorPlacement();
+
+            // Putaran otomatis halus + offset drag-to-orbit + sedikit parallax pointer
+            turntable.rotation.y = elapsed * 0.34 + orbitYaw + smoothPointerX * 0.18;
+            turntable.rotation.x = orbitPitch + smoothPointerY * 0.08;
+
+            const showMaterials = showcaseMode === 'materials';
+            const showAlex = showcaseMode === 'alex';
+
+            pedestal.group.visible = showMaterials;
+
+            MATERIAL_CODES.forEach((code) => {
+                const entry = materialEntries[code];
+                const targetS = showMaterials && code === activeMaterialCode ? 1 : 0;
+                const nextS = entry.group.scale.x + (targetS - entry.group.scale.x) * 0.14;
+                if (nextS < 0.01) {
+                    entry.group.visible = false;
+                    entry.group.scale.setScalar(0.001);
+                } else {
+                    entry.group.visible = true;
+                    entry.group.scale.setScalar(nextS);
+                    entry.update(elapsed);
+                }
+            });
+
+            const alexTargetS = showAlex ? 1 : 0;
+            const nextAlexS = alexEntry.group.scale.x + (alexTargetS - alexEntry.group.scale.x) * 0.14;
+            if (nextAlexS < 0.01) {
+                alexEntry.group.visible = false;
+                alexEntry.group.scale.setScalar(0.001);
+            } else {
+                alexEntry.group.visible = true;
+                alexEntry.group.scale.setScalar(nextAlexS);
+                alexEntry.update(elapsed);
+            }
+        }
+
+        // Kamera ringan mengikuti pointer
+        camera.position.x = smoothPointerX * 0.25;
+        camera.position.y = 2.18 + smoothPointerY * 0.16;
+        camera.position.z = lastWidth >= 1024 ? 6.35 : 7.1;
+        lookAtVec.set(0, 0.15, 0);
+        camera.lookAt(lookAtVec);
 
         renderer.render(scene, camera);
     }
 
-    function doResize(force = false) {
+    function handleResize() {
         if (disposed) {
             return;
         }
-        const size = getStageSize(canvas);
-        if (!force && isCoarsePointer && size.width === lastWidth && Math.abs(size.height - lastHeight) < 140) {
+        const { width, height } = getStageSize(canvas);
+        if (width === lastWidth && height === lastHeight) {
             return;
         }
-        lastWidth = size.width;
-        lastHeight = size.height;
-        camera.aspect = lastWidth / lastHeight;
+        lastWidth = width;
+        lastHeight = height;
+        camera.aspect = width / height;
         camera.updateProjectionMatrix();
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-        renderer.setSize(lastWidth, lastHeight, false);
+        renderer.setSize(width, height, false);
+        updateStageAnchorPlacement();
     }
 
-    function onResizeDebounced() {
+    const onWindowResize = () => {
         if (resizeTimer) {
             window.clearTimeout(resizeTimer);
         }
-        resizeTimer = window.setTimeout(() => doResize(false), 150);
-    }
+        resizeTimer = window.setTimeout(handleResize, 120);
+    };
 
-    function onVisibilityChange() {
+    const onVisibilityChange = () => {
         isPageHidden = document.hidden;
-    }
+        if (!isPageHidden) {
+            lastTimestamp = 0;
+        }
+    };
 
-    function onContextLost(event) {
+    const onContextLost = (event) => {
         event.preventDefault();
-        stop();
-        if (onContextLostCallback) {
-            onContextLostCallback();
-        } else {
-            document.documentElement.classList.remove('immersive-active', 'immersive-tier-high', 'immersive-tier-low');
-            document.documentElement.classList.add('immersive-off');
-        }
-    }
-
-    window.addEventListener('resize', onResizeDebounced, { passive: true });
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    canvas.addEventListener('webglcontextlost', onContextLost, false);
-
-    let intersectionObserver = null;
-    if (typeof IntersectionObserver === 'function') {
-        intersectionObserver = new IntersectionObserver(
-            (entries) => {
-                if (entries[0]) {
-                    isCanvasVisible = entries[0].isIntersecting;
-                }
-            },
-            { threshold: 0.01 }
-        );
-        intersectionObserver.observe(canvas);
-    }
-
-    function start() {
-        if (running || disposed) {
-            return;
-        }
-        running = true;
-        lastTimestamp = 0;
-        rafId = window.requestAnimationFrame(renderFrame);
-    }
-
-    function stop() {
         running = false;
         if (rafId !== null) {
             window.cancelAnimationFrame(rafId);
             rafId = null;
         }
-    }
+        if (onContextLostCallback) {
+            onContextLostCallback();
+        }
+    };
 
-    function disposeObjectTree(rootObj) {
-        rootObj.traverse((node) => {
-            if (node.geometry && typeof node.geometry.dispose === 'function') {
-                node.geometry.dispose();
-            }
-            if (node.material) {
-                const mats = Array.isArray(node.material) ? node.material : [node.material];
-                mats.forEach((m) => {
-                    if (m.map && typeof m.map.dispose === 'function') {
-                        m.map.dispose();
-                    }
-                    if (typeof m.dispose === 'function') {
-                        m.dispose();
-                    }
-                });
-            }
-        });
-    }
-
-    updateDesiredCamera();
-    applyDimStyle(0);
+    window.addEventListener('resize', onWindowResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    canvas.addEventListener('webglcontextlost', onContextLost, false);
 
     return {
-        setChapter(index, progress) {
-            currentChapter = index;
-            currentProgress = Math.max(0, Math.min(1, progress));
-            if (index === 1) {
-                unitProgress = currentProgress;
+        start() {
+            if (disposed || running) {
+                return;
             }
-            if (index === 2) {
-                conveyorProgress = currentProgress;
+            running = true;
+            lastTimestamp = 0;
+            rafId = window.requestAnimationFrame(renderLoop);
+        },
+        setChapter(chapterIndex) {
+            if (chapterIndex === 5) {
+                showcaseMode = 'materials';
+            } else if (chapterIndex === 6) {
+                showcaseMode = 'alex';
+            } else {
+                showcaseMode = 'ambient';
             }
-            updateDesiredCamera();
+            updateStageAnchorPlacement();
         },
-
-        setPointer(x, y) {
-            pointerX = Math.max(-1, Math.min(1, x));
-            pointerY = Math.max(-1, Math.min(1, y));
+        setShowcaseMode(mode) {
+            if (mode === 'materials' || mode === 'alex' || mode === 'ambient') {
+                showcaseMode = mode;
+                updateStageAnchorPlacement();
+            }
         },
-
-        setTheme(dark) {
-            isDark = Boolean(dark);
-            const hex = isDark ? 0x0d1117 : 0xe6eaef;
-            scene.fog = new FogExp2(hex, isDark ? 0.0135 : 0.0115);
-            renderer.toneMappingExposure = isDark ? 1.15 : 1.06;
-
-            hemiLight.color.setHex(isDark ? 0x93c5fd : 0xf8fafc);
-            hemiLight.groundColor.setHex(isDark ? 0x0d1117 : 0x94a3b8);
-            hemiLight.intensity = isDark ? 0.95 : 1.45;
-
-            ambientLight.color.setHex(isDark ? 0x1e293b : 0xffffff);
-            ambientLight.intensity = isDark ? 0.5 : 0.55;
-
-            keyLight.color.setHex(isDark ? 0xffd6a5 : 0xfff7ed);
-            keyLight.intensity = isDark ? 1.35 : 1.65;
-            rimLight.intensity = isDark ? 0.85 : 0.55;
-            receivingLight.intensity = isDark ? 3.2 : 1.5;
-            materialLight.intensity = isDark ? 3.4 : 1.8;
-
-            ground.setTheme(isDark);
-            plantComplex.setTheme(isDark);
-            logisticsYard.setTheme(isDark);
-            unitBuildings.setTheme(isDark);
-            particles.setTheme(isDark);
-        },
-
         highlightMaterial(code) {
-            materialShowcase.setHighlight(code || null);
+            if (code && MATERIAL_CODES.includes(code)) {
+                activeMaterialCode = code;
+            }
         },
-
+        addOrbitDelta(dx, dy) {
+            targetOrbitYaw += (Number(dx) || 0) * 0.0085;
+            targetOrbitPitch = Math.max(-0.42, Math.min(0.55, targetOrbitPitch + (Number(dy) || 0) * 0.0055));
+        },
+        setPointer(nx, ny) {
+            pointerX = Math.max(-1, Math.min(1, Number(nx) || 0));
+            pointerY = Math.max(-1, Math.min(1, Number(ny) || 0));
+        },
+        setTheme(darkFlag) {
+            isDark = Boolean(darkFlag);
+            renderer.toneMappingExposure = isDark ? 1.18 : 1.08;
+        },
         setDim(amount) {
             desiredDim = Math.max(0, Math.min(1, Number(amount) || 0));
         },
-
-        resize() {
-            doResize(true);
-        },
-
-        start,
-        stop,
-
         dispose() {
             if (disposed) {
                 return;
             }
             disposed = true;
-            stop();
+            running = false;
 
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+                rafId = null;
+            }
             if (resizeTimer) {
                 window.clearTimeout(resizeTimer);
                 resizeTimer = null;
             }
 
-            window.removeEventListener('resize', onResizeDebounced);
+            window.removeEventListener('resize', onWindowResize);
             document.removeEventListener('visibilitychange', onVisibilityChange);
             canvas.removeEventListener('webglcontextlost', onContextLost);
 
-            if (intersectionObserver) {
-                intersectionObserver.disconnect();
-                intersectionObserver = null;
+            // Bersihkan tekstur khusus (termasuk npk-pelangi.png) & model builder
+            MATERIAL_CODES.forEach((code) => {
+                if (typeof materialEntries[code].dispose === 'function') {
+                    materialEntries[code].dispose();
+                }
+            });
+            if (typeof alexEntry.dispose === 'function') {
+                alexEntry.dispose();
             }
 
-            disposeObjectTree(scene);
+            scene.traverse((obj) => {
+                if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+                    obj.geometry.dispose();
+                }
+                if (obj.material) {
+                    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                    mats.forEach((mat) => {
+                        if (mat.map && typeof mat.map.dispose === 'function') {
+                            mat.map.dispose();
+                        }
+                        if (typeof mat.dispose === 'function') {
+                            mat.dispose();
+                        }
+                    });
+                }
+            });
+
+            scene.environment = null;
+            envRenderTarget.dispose();
+            pmremGenerator.dispose();
             renderer.dispose();
             canvas.style.opacity = '';
         },

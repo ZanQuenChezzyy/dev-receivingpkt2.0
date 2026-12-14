@@ -1,9 +1,10 @@
 /**
- * Scroll Director Sinematik (GSAP ScrollTrigger + Lenis)
+ * Scroll Director Sinematik Hybrid Alpine Tower Ride (GSAP ScrollTrigger + Lenis)
  *
- * Memetakan setiap section [data-scene-chapter] ke progres kamera 3D,
- * menyinkronkan indikator bab di sisi kanan, dan menjaga kompatibilitas
- * anchor link serta tur Shepherd.js.
+ * Menghubungkan progres scroll setiap bab [data-scene-chapter] dan setiap waypoint
+ * gedung [data-alpine-stop] ke:
+ *  - AlpineStageController (7 diorama HD 16:9, pin bangunan, rolling counter, light trace)
+ *  - LogisticsScene (partikel atmosfer, panggung 3D PBR 5 Material ZSP–ZFP & Drone ALEX)
  */
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -12,25 +13,34 @@ import Lenis from 'lenis';
 gsap.registerPlugin(ScrollTrigger);
 
 const NAVBAR_OFFSET = -88;
+const MATERIAL_SEQUENCE = ['ZSP', 'ZRM', 'ZPM', 'ZSM', 'ZFP'];
 
 const DEFAULT_CHAPTER_TITLES = {
-    0: 'Beranda',
+    0: 'Drone View PKT',
     1: '3 Unit PP&P',
     2: 'Alur Bisnis',
     3: 'Layanan Receiving',
     4: 'Diagram SOP',
-    5: 'Tipe Material',
+    5: 'Tipe Material 3D',
     6: 'Asisten ALEX',
 };
 
 /**
  * Buat Scroll Director untuk halaman beranda.
  *
- * @param {{ root: HTMLElement, scene: { setChapter: Function, setDim: Function }, tier: 'low' | 'high' }} opts
+ * @param {{
+ *   root: HTMLElement,
+ *   scene: { setChapter: Function, setShowcaseMode?: Function, highlightMaterial?: Function, setDim: Function },
+ *   alpineStage?: { setTimeline: Function, setStationMeta: Function, setDim: Function, resize?: Function },
+ *   tier: 'low' | 'high'
+ * }} opts
  * @returns {{ destroy: () => void, scrollTo: (target: string | HTMLElement) => void }}
  */
-export function createScrollDirector({ root, scene, tier }) {
+export function createScrollDirector({ root, scene, alpineStage, tier }) {
     const sections = Array.from(root.querySelectorAll('[data-scene-chapter]')).filter(
+        (el) => el instanceof HTMLElement
+    );
+    const waypoints = Array.from(root.querySelectorAll('[data-alpine-stop]')).filter(
         (el) => el instanceof HTMLElement
     );
 
@@ -88,7 +98,28 @@ export function createScrollDirector({ root, scene, tier }) {
         }
     }
 
-    // Bangun indikator bab vertikal (sisi kanan, desktop)
+    function setBothDim(amount) {
+        if (scene && typeof scene.setDim === 'function') {
+            scene.setDim(amount);
+        }
+        if (alpineStage && typeof alpineStage.setDim === 'function') {
+            alpineStage.setDim(amount);
+        }
+    }
+
+    function setAlpineMeta(meta) {
+        if (alpineStage && typeof alpineStage.setStationMeta === 'function') {
+            alpineStage.setStationMeta(meta);
+        }
+    }
+
+    function setAlpineTime(t) {
+        if (alpineStage && typeof alpineStage.setTimeline === 'function') {
+            alpineStage.setTimeline(t);
+        }
+    }
+
+    // Bangun indikator bab vertikal (Station Rail sisi kanan, desktop)
     const rail = document.querySelector('[data-chapter-rail]');
     /** @type {Map<number, HTMLButtonElement>} */
     const dotButtons = new Map();
@@ -134,7 +165,25 @@ export function createScrollDirector({ root, scene, tier }) {
     }
 
     let activeChapterIndex = sections.length > 0 ? Number(sections[0].getAttribute('data-scene-chapter')) || 0 : 0;
-    let sopSectionActive = false;
+    let userPickedMaterial = null;
+    let lastAutoMaterial = 'ZSP';
+
+    const onManualMaterialPick = (event) => {
+        if (event.detail && MATERIAL_SEQUENCE.includes(event.detail)) {
+            userPickedMaterial = event.detail;
+            const idx = MATERIAL_SEQUENCE.indexOf(event.detail);
+            setAlpineMeta({
+                eyebrow: 'STANDAR MTART SAP',
+                word: event.detail,
+                num: `0${idx + 1}`,
+                railLabel: event.detail,
+                statValue: `${idx + 1} / 5`,
+                statLabel: 'MATERIAL 3D',
+            });
+        }
+    };
+    window.addEventListener('pkt-immersive:material-pick', onManualMaterialPick);
+    cleanups.push(() => window.removeEventListener('pkt-immersive:material-pick', onManualMaterialPick));
 
     function setActiveChapterUI(chapterIndex) {
         activeChapterIndex = chapterIndex;
@@ -145,53 +194,213 @@ export function createScrollDirector({ root, scene, tier }) {
         });
     }
 
-    // Buat satu ScrollTrigger per section berdasarkan nilai data-scene-chapter
+    // 1. Trigger per [data-alpine-stop] (3 Unit Kerja + 5 Tahap Alur Bisnis)
+    waypoints.forEach((stopEl) => {
+        const centerT = Number(stopEl.getAttribute('data-stop-t'));
+        if (Number.isNaN(centerT)) {
+            return;
+        }
+
+        const meta = {
+            eyebrow: stopEl.getAttribute('data-stop-eyebrow') || 'DEPARTEMEN PP&P',
+            word: stopEl.getAttribute('data-stop-word') || 'STASIUN',
+            num: stopEl.getAttribute('data-stop-num') || '01',
+            railLabel: stopEl.getAttribute('data-stop-rail') || 'GEDUNG',
+            statValue: stopEl.getAttribute('data-stop-stat') || '',
+            statLabel: stopEl.getAttribute('data-stop-stat-label') || '',
+        };
+
+        const st = ScrollTrigger.create({
+            trigger: stopEl,
+            start: 'top 62%',
+            end: 'bottom 38%',
+            onEnter: () => {
+                setBothDim(0);
+                if (scene && typeof scene.setShowcaseMode === 'function') {
+                    scene.setShowcaseMode('ambient');
+                }
+                setAlpineMeta(meta);
+            },
+            onEnterBack: () => {
+                setBothDim(0);
+                if (scene && typeof scene.setShowcaseMode === 'function') {
+                    scene.setShowcaseMode('ambient');
+                }
+                setAlpineMeta(meta);
+            },
+            onUpdate: (self) => {
+                if (!self.isActive || stopEl.offsetParent === null) {
+                    return;
+                }
+                const mappedT = centerT - 0.34 + self.progress * 0.68;
+                setAlpineTime(mappedT);
+            },
+        });
+
+        triggers.push(st);
+    });
+
+    // 2. Trigger per section [data-scene-chapter]
     sections.forEach((sectionEl) => {
         const chapterIndex = Number(sectionEl.getAttribute('data-scene-chapter'));
         if (Number.isNaN(chapterIndex)) {
             return;
         }
 
-        const isSopSection = sectionEl.id === 'alur-proses' || chapterIndex === 4;
+        const isDimmedAuthSection = chapterIndex === 3 || chapterIndex === 4;
 
         const st = ScrollTrigger.create({
             trigger: sectionEl,
-            start: chapterIndex === 0 ? 'top top' : 'top 52%',
-            end: chapterIndex === 0 ? 'bottom 48%' : 'bottom 48%',
+            start: chapterIndex === 0 ? 'top top' : 'top 54%',
+            end: 'bottom 46%',
             onEnter: () => {
                 setActiveChapterUI(chapterIndex);
-                if (isSopSection) {
-                    sopSectionActive = true;
-                    scene.setDim(0.75);
+                if (chapterIndex === 0) {
+                    setBothDim(0);
+                    scene.setChapter(0, 0);
+                    setAlpineMeta({
+                        eyebrow: 'KOMPLEKS PKT BONTANG',
+                        word: 'DRONE VIEW',
+                        num: '00',
+                        railLabel: 'PANORAMA',
+                        statValue: '3 UNIT',
+                        statLabel: 'DEPT. PP&P',
+                    });
+                } else if (isDimmedAuthSection) {
+                    scene.setChapter(chapterIndex, 0);
+                    setBothDim(0.8);
+                    setAlpineTime(8.66);
+                    setAlpineMeta({
+                        eyebrow: 'STANDAR OPERASIONAL',
+                        word: chapterIndex === 3 ? 'RECEIVING' : 'SOP BAGAN',
+                        num: chapterIndex === 3 ? '03' : '04',
+                        railLabel: chapterIndex === 3 ? 'LAYANAN' : 'SOP 7 UNIT',
+                        statValue: '16 BERKAS',
+                        statLabel: 'MITRAKU',
+                    });
+                } else if (chapterIndex === 5) {
+                    userPickedMaterial = null;
+                    setBothDim(0);
+                    scene.setChapter(5, 0);
+                    if (typeof scene.setShowcaseMode === 'function') {
+                        scene.setShowcaseMode('materials');
+                    }
+                    setAlpineTime(8.88);
+                } else if (chapterIndex === 6) {
+                    setBothDim(0);
+                    scene.setChapter(6, 0);
+                    if (typeof scene.setShowcaseMode === 'function') {
+                        scene.setShowcaseMode('alex');
+                    }
+                    setAlpineMeta({
+                        eyebrow: 'ASISTEN LOGISTIK PKT',
+                        word: 'DRONE',
+                        num: 'AI',
+                        railLabel: 'ALEX',
+                        statValue: 'ONLINE',
+                        statLabel: 'TELEMETRI',
+                    });
                 }
             },
             onEnterBack: () => {
                 setActiveChapterUI(chapterIndex);
-                if (isSopSection) {
-                    sopSectionActive = true;
-                    scene.setDim(0.75);
+                if (chapterIndex === 0) {
+                    setBothDim(0);
+                    scene.setChapter(0, 0);
+                    setAlpineMeta({
+                        eyebrow: 'KOMPLEKS PKT BONTANG',
+                        word: 'DRONE VIEW',
+                        num: '00',
+                        railLabel: 'PANORAMA',
+                        statValue: '3 UNIT',
+                        statLabel: 'DEPT. PP&P',
+                    });
+                } else if (isDimmedAuthSection) {
+                    scene.setChapter(chapterIndex, 0);
+                    setBothDim(0.8);
+                    setAlpineTime(8.66);
+                } else if (chapterIndex === 5) {
+                    setBothDim(0);
+                    scene.setChapter(5, 0);
+                    if (typeof scene.setShowcaseMode === 'function') {
+                        scene.setShowcaseMode('materials');
+                    }
+                } else if (chapterIndex === 6) {
+                    setBothDim(0);
+                    scene.setChapter(6, 0);
+                    if (typeof scene.setShowcaseMode === 'function') {
+                        scene.setShowcaseMode('alex');
+                    }
+                    setAlpineMeta({
+                        eyebrow: 'ASISTEN LOGISTIK PKT',
+                        word: 'DRONE',
+                        num: 'AI',
+                        railLabel: 'ALEX',
+                        statValue: 'ONLINE',
+                        statLabel: 'TELEMETRI',
+                    });
                 }
             },
             onLeave: () => {
-                if (isSopSection) {
-                    sopSectionActive = false;
-                    scene.setDim(0);
+                if (isDimmedAuthSection) {
+                    setBothDim(0);
                 }
             },
             onLeaveBack: () => {
-                if (isSopSection) {
-                    sopSectionActive = false;
-                    scene.setDim(0);
+                if (isDimmedAuthSection) {
+                    setBothDim(0);
                 }
             },
             onUpdate: (self) => {
                 sectionEl.style.setProperty('--chapter-progress', self.progress.toFixed(4));
-                if (self.isActive) {
-                    scene.setChapter(chapterIndex, self.progress);
-                    if (activeChapterIndex !== chapterIndex) {
-                        setActiveChapterUI(chapterIndex);
+                if (!self.isActive) {
+                    return;
+                }
+
+                if (activeChapterIndex !== chapterIndex) {
+                    setActiveChapterUI(chapterIndex);
+                }
+
+                if (chapterIndex === 0) {
+                    setBothDim(0);
+                    setAlpineTime(self.progress * 0.96);
+                } else if (chapterIndex === 2) {
+                    // Saat tab Struktur Organisasi / Pedoman Kerja aktif (waypoint flow tersembunyi),
+                    // jaga diorama tetap hangat pada Gedung Perencanaan/Invoicing dan tidak meredup gelap
+                    const visibleFlow = sectionEl.querySelector('[data-alpine-stop="flow-1"]');
+                    if (visibleFlow instanceof HTMLElement && visibleFlow.offsetParent === null) {
+                        setBothDim(0.35);
+                        setAlpineTime(8.02);
                     }
-                    scene.setDim(sopSectionActive || isSopSection ? 0.75 : 0);
+                } else if (chapterIndex === 5) {
+                    setBothDim(0);
+                    setAlpineTime(8.72 + self.progress * 0.5);
+
+                    if (!userPickedMaterial) {
+                        const matIndex = Math.min(
+                            MATERIAL_SEQUENCE.length - 1,
+                            Math.floor(self.progress * MATERIAL_SEQUENCE.length)
+                        );
+                        const code = MATERIAL_SEQUENCE[matIndex];
+                        if (code !== lastAutoMaterial) {
+                            lastAutoMaterial = code;
+                            if (typeof scene.highlightMaterial === 'function') {
+                                scene.highlightMaterial(code);
+                            }
+                            window.dispatchEvent(new CustomEvent('pkt-immersive:material-sync', { detail: code }));
+                            setAlpineMeta({
+                                eyebrow: 'STANDAR MTART SAP',
+                                word: code,
+                                num: `0${matIndex + 1}`,
+                                railLabel: code,
+                                statValue: `${matIndex + 1} / 5`,
+                                statLabel: 'MATERIAL 3D',
+                            });
+                        }
+                    }
+                } else if (chapterIndex === 6) {
+                    setBothDim(0);
+                    setAlpineTime(9.22 + self.progress * 0.78);
                 }
             },
         });
@@ -201,6 +410,7 @@ export function createScrollDirector({ root, scene, tier }) {
 
     setActiveChapterUI(activeChapterIndex);
     scene.setChapter(activeChapterIndex, 0);
+    setAlpineTime(0);
 
     // Intersep klik anchor internal (#unit-ppp, /#unit-ppp, /#alur-proses, dll.) pada halaman yang sama
     const onAnchorClick = (event) => {
@@ -240,7 +450,6 @@ export function createScrollDirector({ root, scene, tier }) {
     document.addEventListener('click', onAnchorClick);
     cleanups.push(() => document.removeEventListener('click', onAnchorClick));
 
-    // Dengarkan event custom scroll dari tombol interaktif (mis. #alur-barang-tolak)
     const onCustomScroll = (event) => {
         if (event.detail) {
             scrollTo(event.detail);
@@ -249,7 +458,7 @@ export function createScrollDirector({ root, scene, tier }) {
     window.addEventListener('pkt-immersive:scroll-to', onCustomScroll);
     cleanups.push(() => window.removeEventListener('pkt-immersive:scroll-to', onCustomScroll));
 
-    // Jeda Lenis selama tur Shepherd.js berjalan dengan pengaman sawTourActive + timeout
+    // Jeda Lenis selama tur Shepherd.js berjalan
     const originalStartAiTour = typeof window.startAiTour === 'function' ? window.startAiTour : null;
     /** @type {MutationObserver | null} */
     let shepherdObserver = null;
@@ -258,7 +467,6 @@ export function createScrollDirector({ root, scene, tier }) {
 
     if (lenis && originalStartAiTour) {
         const wrappedStartAiTour = function (...args) {
-            // Jangan hentikan Lenis bila Shepherd gagal dimuat
             if (typeof window.Shepherd === 'undefined') {
                 return originalStartAiTour.apply(this, args);
             }
@@ -312,7 +520,6 @@ export function createScrollDirector({ root, scene, tier }) {
                 childList: true,
             });
 
-            // Pengaman: bila tur tidak pernah muncul dalam 1.5 detik, aktifkan Lenis kembali
             shepherdFallbackTimer = window.setTimeout(() => {
                 if (!sawTourActive) {
                     resumeLenis();
@@ -338,7 +545,7 @@ export function createScrollDirector({ root, scene, tier }) {
         });
     }
 
-    // Refresh ScrollTrigger saat tinggi halaman berubah (misal saat tab Alpine berpindah)
+    // Refresh ScrollTrigger saat tinggi halaman berubah atau tab Alpine berpindah
     let refreshTimer = null;
     const scheduleRefresh = () => {
         if (refreshTimer) {
@@ -346,8 +553,14 @@ export function createScrollDirector({ root, scene, tier }) {
         }
         refreshTimer = window.setTimeout(() => {
             ScrollTrigger.refresh();
-        }, 180);
+            if (alpineStage && typeof alpineStage.resize === 'function') {
+                alpineStage.resize();
+            }
+        }, 120);
     };
+
+    window.addEventListener('pkt-immersive:refresh', scheduleRefresh);
+    cleanups.push(() => window.removeEventListener('pkt-immersive:refresh', scheduleRefresh));
 
     const resizeObserver =
         typeof ResizeObserver === 'function'
@@ -362,7 +575,7 @@ export function createScrollDirector({ root, scene, tier }) {
 
     const initRefreshId = window.setTimeout(() => {
         ScrollTrigger.refresh();
-    }, 250);
+    }, 220);
 
     return {
         scrollTo,

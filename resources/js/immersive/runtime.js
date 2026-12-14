@@ -1,9 +1,9 @@
 /**
- * Runtime Pengalaman 3D Beranda Departemen PP&P
+ * Runtime Pengalaman Hybrid Alpine Tower Ride + 3D PBR Beranda Departemen PP&P
  *
  * Mendeteksi kemampuan perangkat secara otomatis (high / low / off),
- * memuat modul WebGL + GSAP + Lenis secara dinamis setelah first paint,
- * dan menjamin pembersihan penuh (dispose) saat navigasi Livewire SPA.
+ * memasang AlpineStageController (7 diorama HD) + LogisticsScene (WebGL PBR) + ScrollDirector,
+ * menghubungkan interaksi drag-to-orbit, dan menjamin pembersihan penuh (dispose) saat navigasi SPA.
  */
 import { initDomDepth } from './dom/depth.js';
 
@@ -16,7 +16,7 @@ const activeMounts = new WeakMap();
 let cachedWebGLSupport = null;
 
 /**
- * Periksa dukungan WebGL2 atau WebGL1 pada browser (hasil di-cache agar tidak membuat konteks berulang).
+ * Periksa dukungan WebGL2 atau WebGL1 pada browser.
  *
  * @returns {boolean}
  */
@@ -152,7 +152,7 @@ function dismissLoadingVeil(root) {
 }
 
 /**
- * Ganti elemen <canvas> di dalam #immersive-stage agar konteks WebGL baru bersih saat remount/recovery.
+ * Ganti elemen <canvas> di dalam #immersive-stage agar konteks WebGL baru bersih saat remount.
  *
  * @param {HTMLElement} stage
  * @returns {HTMLCanvasElement}
@@ -209,7 +209,6 @@ export function mountImmersiveHome(root) {
 
         await waitForIdlePaint();
 
-        // Pastikan root masih terpasang di DOM (belum ditinggalkan saat navigasi cepat)
         if (!document.body.contains(root)) {
             return null;
         }
@@ -223,6 +222,7 @@ export function mountImmersiveHome(root) {
 
         const canvas = ensureFreshCanvas(stage);
 
+        let alpineStage = null;
         let scene = null;
         let director = null;
         let depthController = null;
@@ -256,6 +256,11 @@ export function mountImmersiveHome(root) {
             }
             director = null;
 
+            if (alpineStage && typeof alpineStage.destroy === 'function') {
+                alpineStage.destroy();
+            }
+            alpineStage = null;
+
             if (scene && typeof scene.dispose === 'function') {
                 scene.dispose();
             }
@@ -265,7 +270,8 @@ export function mountImmersiveHome(root) {
         };
 
         try {
-            const [sceneModule, directorModule] = await Promise.all([
+            const [alpineModule, sceneModule, directorModule] = await Promise.all([
+                import('./scene/AlpineStageController.js'),
                 import('./scene/LogisticsScene.js'),
                 import('./scroll/director.js'),
             ]);
@@ -275,9 +281,18 @@ export function mountImmersiveHome(root) {
             }
 
             const isDark = document.documentElement.classList.contains('dark');
+            const npkNode = root.querySelector('[data-npk-texture]');
+            const npkTextureUrl =
+                npkNode instanceof HTMLElement
+                    ? npkNode.getAttribute('data-npk-texture') || '/images/materials/npk-pelangi.png'
+                    : '/images/materials/npk-pelangi.png';
+
+            alpineStage = alpineModule.createAlpineStage(stage, { reducedMotion: false });
+
             scene = sceneModule.createLogisticsScene(canvas, {
                 tier,
                 isDark,
+                npkTextureUrl,
                 onContextLost: () => {
                     teardown();
                     ensureFreshCanvas(stage);
@@ -286,16 +301,14 @@ export function mountImmersiveHome(root) {
             });
 
             if (!scene) {
+                teardown();
                 applyTierDocumentClasses('off');
                 dismissLoadingVeil(root);
                 return null;
             }
 
-            // Mulai loop render dan pasang scroll director
             scene.start();
-            director = directorModule.createScrollDirector({ root, scene, tier });
-
-            // Pasang interaksi DOM tambahan (parallax data-depth, CTA magnetik, highlight MTART)
+            director = directorModule.createScrollDirector({ root, scene, alpineStage, tier });
             depthController = initDomDepth({ root, scene, tier });
 
             // Sinkronkan perubahan tema terang/gelap secara real-time
@@ -325,14 +338,71 @@ export function mountImmersiveHome(root) {
                 cleanups.push(() => window.removeEventListener('pointermove', onPointerMove));
             }
 
-            // Dengarkan event sorotan peti MTART
-            const onMaterialHighlight = (event) => {
-                if (scene) {
-                    scene.highlightMaterial(event.detail ?? null);
+            // Interaksi Drag-to-Orbit pada panggung 3D (#tipe-material & ALEX)
+            root.querySelectorAll('[data-orbit-pad]').forEach((pad) => {
+                if (!(pad instanceof HTMLElement)) {
+                    return;
+                }
+                let dragging = false;
+                let lastX = 0;
+                let lastY = 0;
+
+                const onDown = (ev) => {
+                    if (ev.target instanceof Element && ev.target.closest('button, a')) {
+                        return;
+                    }
+                    dragging = true;
+                    lastX = ev.clientX;
+                    lastY = ev.clientY;
+                    if (typeof pad.setPointerCapture === 'function') {
+                        try {
+                            pad.setPointerCapture(ev.pointerId);
+                        } catch {
+                            // Abaikan bila pointer capture tidak didukung
+                        }
+                    }
+                };
+                const onMove = (ev) => {
+                    if (!dragging || !scene) {
+                        return;
+                    }
+                    const dx = ev.clientX - lastX;
+                    const dy = ev.clientY - lastY;
+                    lastX = ev.clientX;
+                    lastY = ev.clientY;
+                    scene.addOrbitDelta(dx, dy);
+                };
+                const onUp = () => {
+                    dragging = false;
+                };
+
+                pad.addEventListener('pointerdown', onDown);
+                pad.addEventListener('pointermove', onMove);
+                pad.addEventListener('pointerup', onUp);
+                pad.addEventListener('pointercancel', onUp);
+                pad.addEventListener('pointerleave', onUp);
+
+                cleanups.push(() => {
+                    pad.removeEventListener('pointerdown', onDown);
+                    pad.removeEventListener('pointermove', onMove);
+                    pad.removeEventListener('pointerup', onUp);
+                    pad.removeEventListener('pointercancel', onUp);
+                    pad.removeEventListener('pointerleave', onUp);
+                });
+            });
+
+            // Dengarkan event sorotan / pemilihan model 3D MTART
+            const onMaterialEvent = (event) => {
+                if (scene && event.detail) {
+                    scene.highlightMaterial(event.detail);
                 }
             };
-            window.addEventListener('pkt-immersive:material', onMaterialHighlight);
-            cleanups.push(() => window.removeEventListener('pkt-immersive:material', onMaterialHighlight));
+            window.addEventListener('pkt-immersive:material', onMaterialEvent);
+            window.addEventListener('pkt-immersive:material-pick', onMaterialEvent);
+            cleanups.push(() => {
+                window.removeEventListener('pkt-immersive:material', onMaterialEvent);
+                window.removeEventListener('pkt-immersive:material-pick', onMaterialEvent);
+            });
 
             // Dukungan parameter debug ?chapter=N untuk melompat cepat saat inspeksi
             const params = new URLSearchParams(window.location.search);
