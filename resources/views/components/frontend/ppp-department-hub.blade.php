@@ -173,11 +173,11 @@
                         <span aria-hidden="true">&rarr;</span>
                     </a>
                     <a
-                        href="{{ route('frontend.mir.create') }}"
+                        href="{{ route('frontend.mir-sparepart.create') }}"
                         wire:navigate
                         class="inline-flex items-center px-3 py-1.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-emerald-500/12 hover:text-emerald-700 dark:hover:text-emerald-300 transition-colors"
                     >
-                        {{ __('Pengambilan (MIR)') }}
+                        {{ __('MIR Sparepart') }}
                     </a>
                 </div>
             </article>

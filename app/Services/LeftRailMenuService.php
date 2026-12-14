@@ -40,7 +40,16 @@ use App\Filament\Resources\Vendors\VendorResource;
 use App\Filament\Resources\WarehouseDeliveryBatches\WarehouseDeliveryBatchResource;
 use App\Filament\Resources\WarehouseDestinations\WarehouseDestinationResource;
 use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
+use App\Filament\SparepartWarehouse\Pages\ScanReceiveTransmittal;
 use App\Filament\SparepartWarehouse\Pages\SparepartDashboard;
+use App\Filament\SparepartWarehouse\Resources\SparepartIssuedHistories\SparepartIssuedHistoryResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartLoanReceipts\SparepartLoanReceiptResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartReceipts\SparepartReceiptResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartRoutineIssues\SparepartRoutineIssueResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartStockCards\SparepartStockCardResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartStocks\SparepartStockResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartTaIssues\SparepartTaIssueResource;
+use App\Filament\SparepartWarehouse\Resources\SparepartWarehouses\SparepartWarehouseResource;
 use App\Models\User;
 use Filament\Facades\Filament;
 
@@ -70,6 +79,12 @@ class LeftRailMenuService
 
         if ($this->isSparepartWarehousePanel()) {
             return [
+                'sparepart_scan_receive',
+                'sparepart_stocks',
+                'sparepart_stock_cards',
+                'sparepart_routine_issues',
+                'sparepart_ta_issues',
+                'sparepart_loans',
                 'sparepart_users',
             ];
         }
@@ -581,6 +596,15 @@ class LeftRailMenuService
             'planning_vendors' => __('Rekanan'),
             'planning_po_refs' => __('Ref. PO'),
             'planning_users' => __('Pengguna'),
+            'sparepart_scan_receive' => __('Scan'),
+            'sparepart_stocks' => __('Stok'),
+            'sparepart_stock_cards' => __('Kartu'),
+            'sparepart_receipts' => __('Terima'),
+            'sparepart_loans' => __('Pinjam'),
+            'sparepart_routine_issues' => __('Rutin'),
+            'sparepart_ta_issues' => __('TA'),
+            'sparepart_histories' => __('Issued'),
+            'sparepart_warehouses' => __('Gudang'),
             'sparepart_users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
@@ -678,6 +702,87 @@ class LeftRailMenuService
                 'icon' => 'heroicon-o-squares-2x2',
                 'exact' => true,
                 'locked' => true,
+            ],
+            [
+                'key' => 'sparepart_scan_receive',
+                'label' => __('Scan Terima Transmittal'),
+                'group' => __('Penerimaan & Serah Terima'),
+                'class' => ScanReceiveTransmittal::class,
+                'icon' => 'heroicon-o-qr-code',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_receipts',
+                'label' => __('Daftar Penerimaan Barang'),
+                'group' => __('Penerimaan & Serah Terima'),
+                'class' => SparepartReceiptResource::class,
+                'icon' => 'heroicon-o-inbox-arrow-down',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_loans',
+                'label' => __('Penerimaan Peminjaman User'),
+                'group' => __('Penerimaan & Serah Terima'),
+                'class' => SparepartLoanReceiptResource::class,
+                'icon' => 'heroicon-o-arrows-right-left',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_stocks',
+                'label' => __('Stok Barang per Gudang'),
+                'group' => __('Stok & Inventaris'),
+                'class' => SparepartStockResource::class,
+                'icon' => 'heroicon-o-archive-box',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_stock_cards',
+                'label' => __('Kartu Stok (Mutasi)'),
+                'group' => __('Stok & Inventaris'),
+                'class' => SparepartStockCardResource::class,
+                'icon' => 'heroicon-o-clipboard-document-list',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_routine_issues',
+                'label' => __('Pengambilan Rutin (Aktif)'),
+                'group' => __('Pengeluaran (MIR)'),
+                'class' => SparepartRoutineIssueResource::class,
+                'icon' => 'heroicon-o-arrow-right-start-on-rectangle',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_ta_issues',
+                'label' => __('Pengambilan TA (Aktif)'),
+                'group' => __('Pengeluaran (MIR)'),
+                'class' => SparepartTaIssueResource::class,
+                'icon' => 'heroicon-o-wrench-screwdriver',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_histories',
+                'label' => __('Riwayat Issued Rutin & TA'),
+                'group' => __('Pengeluaran (MIR)'),
+                'class' => SparepartIssuedHistoryResource::class,
+                'icon' => 'heroicon-o-archive-box-arrow-down',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_warehouses',
+                'label' => __('Master Gudang & SLoc'),
+                'group' => __('Data Master'),
+                'class' => SparepartWarehouseResource::class,
+                'icon' => 'heroicon-o-building-storefront',
+                'exact' => false,
+                'locked' => false,
             ],
             [
                 'key' => 'sparepart_users',

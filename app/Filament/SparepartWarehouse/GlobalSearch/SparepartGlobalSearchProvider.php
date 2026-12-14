@@ -4,6 +4,9 @@ namespace App\Filament\SparepartWarehouse\GlobalSearch;
 
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\MemberProfile;
+use App\Filament\SparepartWarehouse\Resources\SparepartStocks\SparepartStockResource;
+use App\Models\SparepartIssue;
+use App\Models\SparepartStock;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\GlobalSearch\GlobalSearchResult;
@@ -59,6 +62,16 @@ class SparepartGlobalSearchProvider implements GlobalSearchProvider
         $menuResults = $this->searchNavigationMenus($terms);
         if ($menuResults->isNotEmpty()) {
             $builder->category(__('Menu & Halaman'), $menuResults);
+        }
+
+        $stockResults = $this->searchStocks($terms);
+        if ($stockResults->isNotEmpty()) {
+            $builder->category(__('Stok Barang per Gudang (6 SLoc)'), $stockResults);
+        }
+
+        $issueResults = $this->searchIssues($terms);
+        if ($issueResults->isNotEmpty()) {
+            $builder->category(__('MIR / Pengambilan Sparepart'), $issueResults);
         }
 
         $userResults = $this->searchUsers($terms);
@@ -129,6 +142,62 @@ class SparepartGlobalSearchProvider implements GlobalSearchProvider
         }
 
         return collect($matches);
+    }
+
+    /**
+     * @param  list<string>  $terms
+     * @return Collection<int, GlobalSearchResult>
+     */
+    private function searchStocks(array $terms): Collection
+    {
+        if (! $this->hasTable('sparepart_stocks') || ! SparepartStockResource::canAccess()) {
+            return collect();
+        }
+
+        $query = SparepartStock::query()->with('warehouse:id,storage_location,name');
+        $this->applyTermFilter($query, $terms, ['material_code_sap', 'description', 'bin_lokasi', 'old_stock_no']);
+
+        return $query->orderBy('material_code_sap')
+            ->limit(self::MAX_RESULTS_PER_CATEGORY)
+            ->get()
+            ->map(static fn (SparepartStock $stock): GlobalSearchResult => new GlobalSearchResult(
+                title: $stock->material_code_sap.' — '.Str::limit((string) $stock->description, 55),
+                url: SparepartStockResource::canEdit($stock)
+                    ? SparepartStockResource::getUrl('edit', ['record' => $stock])
+                    : SparepartStockResource::getUrl('index', ['tableSearch' => $stock->material_code_sap]),
+                details: array_filter([
+                    'SLoc' => $stock->warehouse?->storage_location,
+                    'BOH' => number_format((float) $stock->qty_boh, 2, ',', '.').' '.$stock->uom,
+                    'Bin' => $stock->bin_lokasi,
+                ]),
+            ));
+    }
+
+    /**
+     * @param  list<string>  $terms
+     * @return Collection<int, GlobalSearchResult>
+     */
+    private function searchIssues(array $terms): Collection
+    {
+        if (! $this->hasTable('sparepart_issues')) {
+            return collect();
+        }
+
+        $query = SparepartIssue::query()->with('warehouse:id,storage_location');
+        $this->applyTermFilter($query, $terms, ['mir_number', 'reservation_no', 'requester_name', 'requester_npk', 'unit_kerja']);
+
+        return $query->latest('id')
+            ->limit(self::MAX_RESULTS_PER_CATEGORY)
+            ->get()
+            ->map(static fn (SparepartIssue $issue): GlobalSearchResult => new GlobalSearchResult(
+                title: $issue->mir_number.' — '.($issue->requester_name ?: 'Tanpa Nama'),
+                url: route('filament.warehouse_sparepart.issues.print', $issue),
+                details: array_filter([
+                    'SLoc' => $issue->warehouse?->storage_location,
+                    'Kategori' => strtoupper((string) $issue->issue_type),
+                    'Reservasi' => $issue->reservation_no,
+                ]),
+            ));
     }
 
     /**

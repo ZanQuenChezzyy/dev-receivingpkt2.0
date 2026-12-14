@@ -2,6 +2,7 @@
     $navUnit = match (true) {
         request()->routeIs('home') => \App\Support\UnitBrandCatalog::UNIT_PORTAL,
         request()->routeIs('frontend.planning.*') => \App\Support\UnitBrandCatalog::UNIT_PERENCANAAN,
+        request()->routeIs('frontend.mir-sparepart.*') => \App\Support\UnitBrandCatalog::UNIT_PERGUDANGAN,
         default => \App\Support\UnitBrandCatalog::UNIT_RECEIVING,
     };
     $navHasLogo = \App\Support\UnitBrandCatalog::hasLogoImage($navUnit);
@@ -20,7 +21,7 @@
     $isHome = request()->routeIs('home');
     $isMaterial = request()->routeIs('frontend.list-material*');
     $isVendor = request()->routeIs('frontend.vendor.tracking*');
-    $isServiceMenuActive = request()->routeIs('frontend.mir.*') || request()->routeIs('frontend.planning.*');
+    $isServiceMenuActive = request()->routeIs('frontend.mir.*') || request()->routeIs('frontend.mir-sparepart.*') || request()->routeIs('frontend.planning.*');
 @endphp
 
 <header
@@ -160,7 +161,17 @@
                                     </span>
                                     <span class="flex-1 min-w-0">
                                         <span class="block truncate">{{ __('Pengambilan Barang (MIR)') }}</span>
-                                        <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate">{{ __('Formulir Material Issue Request') }}</span>
+                                        <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate">{{ __('Formulir Material Issue Request Receiving') }}</span>
+                                    </span>
+                                </a>
+
+                                <a href="{{ route('frontend.mir-sparepart.create') }}" wire:navigate @click="closeMenu()" class="pkt-mega-item">
+                                    <span class="pkt-mega-item-icon">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
+                                    </span>
+                                    <span class="flex-1 min-w-0">
+                                        <span class="block truncate">{{ __('MIR Gudang Sparepart') }}</span>
+                                        <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate">{{ __('Pengambilan Rutin & TA per SLoc (3B01–3C02)') }}</span>
                                     </span>
                                 </a>
 
