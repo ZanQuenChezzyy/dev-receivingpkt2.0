@@ -84,17 +84,18 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
      *
      * @param {string | HTMLElement} target
      */
-    function scrollTo(target) {
+    function scrollTo(target, opts = {}) {
+        const immediate = Boolean(opts && opts.immediate);
         const el = typeof target === 'string' ? document.querySelector(target) : target;
         if (!(el instanceof HTMLElement)) {
             return;
         }
 
         if (lenis) {
-            lenis.scrollTo(el, { offset: NAVBAR_OFFSET });
+            lenis.scrollTo(el, { offset: NAVBAR_OFFSET, immediate });
         } else {
             const top = el.getBoundingClientRect().top + window.scrollY + NAVBAR_OFFSET;
-            window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+            window.scrollTo({ top: Math.max(0, top), behavior: immediate ? 'auto' : 'smooth' });
         }
     }
 
@@ -311,6 +312,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('alex');
                     }
+                    setAlpineTime(9.62);
                     setAlpineMeta({
                         eyebrow: 'ASISTEN LOGISTIK PKT',
                         word: 'DRONE',
@@ -361,6 +363,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('alex');
                     }
+                    setAlpineTime(9.62);
                     setAlpineMeta({
                         eyebrow: 'ASISTEN LOGISTIK PKT',
                         word: 'DRONE',
@@ -428,7 +431,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     }
                 } else if (chapterIndex === 6) {
                     setBothDim(0);
-                    setAlpineTime(9.22 + self.progress * 0.78);
+                    setAlpineTime(9.45 + self.progress * 0.55);
                 }
             },
         });
@@ -479,7 +482,12 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
     cleanups.push(() => document.removeEventListener('click', onAnchorClick));
 
     const onCustomScroll = (event) => {
-        if (event.detail) {
+        if (!event.detail) {
+            return;
+        }
+        if (typeof event.detail === 'object' && event.detail.target) {
+            scrollTo(event.detail.target, { immediate: Boolean(event.detail.immediate) });
+        } else {
             scrollTo(event.detail);
         }
     };

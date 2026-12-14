@@ -189,7 +189,7 @@ test('whole-branch review hardening covers auth dimming, tab scroll guard, tag z
     $response->assertOk()
         ->assertSee('id="alpine-tags-layer"', false)
         ->assertSee('alpine-orbit-only', false)
-        ->assertSee("pkt-immersive:scroll-to', { detail: '#alur-kerja-ppp' }", false);
+        ->assertSee("target: '#alur-kerja-ppp', immediate: true", false);
 
     $homeBlade = file_get_contents(resource_path('views/livewire/frontend/home.blade.php'));
     expect($homeBlade)->toContain('id="fitur-layanan"')
@@ -201,7 +201,8 @@ test('whole-branch review hardening covers auth dimming, tab scroll guard, tag z
         ->and($alpineJs)->toContain('Math.max(136');
 
     $modelsJs = file_get_contents(resource_path('js/immersive/scene/ShowcaseModels.js'));
-    expect($modelsJs)->not->toContain('transmission:');
+    expect($modelsJs)->not->toContain('transmission:')
+        ->and($modelsJs)->toContain('Math.max(0, Math.sin(u * Math.PI))');
 
     $sceneJs = file_get_contents(resource_path('js/immersive/scene/LogisticsScene.js'));
     expect($sceneJs)->toContain('new Set')

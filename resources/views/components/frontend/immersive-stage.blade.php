@@ -40,7 +40,7 @@
     $alpineTags = [
         ['text' => 'MENARA PRILLING UREA', 'k' => 0, 'u' => '0.55', 'v' => '0.33', 'windows' => '0.00-0.96'],
         ['text' => 'DERMAGA & KONVEYOR LAUT', 'k' => 0, 'u' => '0.20', 'v' => '0.58', 'windows' => '0.00-0.92'],
-        ['text' => 'ZONA GUDANG & TANGKI', 'k' => 0, 'u' => '0.80', 'v' => '0.54', 'windows' => '0.00-0.92'],
+        ['text' => 'ZONA GUDANG & TANGKI', 'k' => 0, 'u' => '0.72', 'v' => '0.54', 'windows' => '0.00-0.92'],
         ['text' => 'GEDUNG PERENCANAAN · 3 LANTAI', 'k' => 1, 'u' => '0.61', 'v' => '0.38', 'windows' => '1.15-1.92,4.12-4.82'],
         ['text' => 'KANAL MR/SR & PR SAP', 'k' => 1, 'u' => '0.54', 'v' => '0.63', 'windows' => '1.22-1.92,4.20-4.82'],
         ['text' => 'SENTRAL PENGADAAN & PO', 'k' => 2, 'u' => '0.42', 'v' => '0.37', 'windows' => '5.05-5.72'],

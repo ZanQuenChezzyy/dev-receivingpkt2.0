@@ -422,15 +422,18 @@
         x-data="{
             activePanel: 'alur',
             switchPanel(panel) {
+                const section = document.getElementById('alur-kerja-ppp');
+                const shouldAnchor = Boolean(
+                    section &&
+                    document.documentElement.classList.contains('immersive-active') &&
+                    section.getBoundingClientRect().top < 40
+                );
                 this.activePanel = panel;
                 this.$nextTick(() => {
-                    const section = document.getElementById('alur-kerja-ppp');
-                    if (
-                        section &&
-                        document.documentElement.classList.contains('immersive-active') &&
-                        section.getBoundingClientRect().top < 40
-                    ) {
-                        window.dispatchEvent(new CustomEvent('pkt-immersive:scroll-to', { detail: '#alur-kerja-ppp' }));
+                    if (shouldAnchor) {
+                        window.dispatchEvent(new CustomEvent('pkt-immersive:scroll-to', {
+                            detail: { target: '#alur-kerja-ppp', immediate: true }
+                        }));
                     }
                     window.dispatchEvent(new CustomEvent('pkt-immersive:refresh'));
                 });
