@@ -60,3 +60,24 @@ test('layout does not trap fixed immersive controls inside main stacking context
     expect($css)->not->toContain('contain: strict')
         ->and($css)->toContain('html:not(.immersive-active) .immersive-hero-stage');
 });
+
+test('hd alpine diorama webp renders and official npk pelangi texture exist with optimized sizes', function (): void {
+    $assets = [
+        public_path('images/materials/npk-pelangi.png'),
+        public_path('images/immersive/00-pkt-drone-overview.webp'),
+        public_path('images/immersive/01-gedung-perencanaan.webp'),
+        public_path('images/immersive/02-gedung-pengadaan.webp'),
+        public_path('images/immersive/03-gedung-receiving.webp'),
+        public_path('images/immersive/04-gedung-pergudangan.webp'),
+        public_path('images/immersive/05-gedung-invoicing.webp'),
+        public_path('images/immersive/06-pkt-twilight-finale.webp'),
+    ];
+
+    foreach ($assets as $assetPath) {
+        expect(file_exists($assetPath))->toBeTrue("Missing HD immersive asset: {$assetPath}");
+
+        $size = filesize($assetPath);
+        expect($size)->toBeGreaterThan(8 * 1024, "Asset too small: {$assetPath}")
+            ->and($size)->toBeLessThan(900 * 1024, "Asset too large: {$assetPath}");
+    }
+});
