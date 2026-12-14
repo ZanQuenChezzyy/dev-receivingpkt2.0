@@ -424,6 +424,14 @@
             switchPanel(panel) {
                 this.activePanel = panel;
                 this.$nextTick(() => {
+                    const section = document.getElementById('alur-kerja-ppp');
+                    if (
+                        section &&
+                        document.documentElement.classList.contains('immersive-active') &&
+                        section.getBoundingClientRect().top < 40
+                    ) {
+                        window.dispatchEvent(new CustomEvent('pkt-immersive:scroll-to', { detail: '#alur-kerja-ppp' }));
+                    }
                     window.dispatchEvent(new CustomEvent('pkt-immersive:refresh'));
                 });
             }

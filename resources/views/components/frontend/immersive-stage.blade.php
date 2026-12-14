@@ -78,8 +78,8 @@
     <div id="alpine-shade" aria-hidden="true"></div>
 </div>
 
-{{-- HUD Sinematik Gaya Alpine Tower Ride: Pin Bangunan (u, v), Rolling Counter & Station Meta --}}
-<div id="alpine-hud" aria-hidden="true" wire:ignore>
+{{-- Lapisan Pin Bangunan (u, v) di z-5 (di belakang kartu konten z-10 agar tidak pernah menutupi teks) --}}
+<div id="alpine-tags-layer" aria-hidden="true" wire:ignore>
     @foreach ($alpineTags as $tag)
         <div
             class="alpine-tag"
@@ -93,7 +93,10 @@
             <b></b>
         </div>
     @endforeach
+</div>
 
+{{-- HUD Sinematik Gaya Alpine Tower Ride: Rolling Counter & Station Meta --}}
+<div id="alpine-hud" aria-hidden="true" wire:ignore>
     {{-- Rolling Counter Kiri Bawah (tepat di atas tombol Mode Ringan) --}}
     <div id="alpine-counter" class="alpine-counter">
         <div id="alpine-counter-eyebrow" class="alpine-counter-sm">

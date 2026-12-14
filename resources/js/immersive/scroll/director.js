@@ -167,19 +167,30 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
     let activeChapterIndex = sections.length > 0 ? Number(sections[0].getAttribute('data-scene-chapter')) || 0 : 0;
     let userPickedMaterial = null;
     let lastAutoMaterial = 'ZSP';
+    /** @type {Set<number>} */
+    const activeAuthDimChapters = new Set();
+
+    function syncAuthDim() {
+        setBothDim(activeAuthDimChapters.size > 0 ? 0.8 : 0);
+    }
+
+    function syncMaterialHud(code) {
+        const idx = Math.max(0, MATERIAL_SEQUENCE.indexOf(code));
+        setAlpineMeta({
+            eyebrow: 'STANDAR MTART SAP',
+            word: code,
+            num: `0${idx + 1}`,
+            railLabel: code,
+            statValue: `${idx + 1} / 5`,
+            statLabel: 'MATERIAL 3D',
+        });
+    }
 
     const onManualMaterialPick = (event) => {
         if (event.detail && MATERIAL_SEQUENCE.includes(event.detail)) {
             userPickedMaterial = event.detail;
-            const idx = MATERIAL_SEQUENCE.indexOf(event.detail);
-            setAlpineMeta({
-                eyebrow: 'STANDAR MTART SAP',
-                word: event.detail,
-                num: `0${idx + 1}`,
-                railLabel: event.detail,
-                statValue: `${idx + 1} / 5`,
-                statLabel: 'MATERIAL 3D',
-            });
+            lastAutoMaterial = event.detail;
+            syncMaterialHud(event.detail);
         }
     };
     window.addEventListener('pkt-immersive:material-pick', onManualMaterialPick);
@@ -215,6 +226,9 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
             start: 'top 62%',
             end: 'bottom 38%',
             onEnter: () => {
+                if (stopEl.offsetParent === null) {
+                    return;
+                }
                 setBothDim(0);
                 if (scene && typeof scene.setShowcaseMode === 'function') {
                     scene.setShowcaseMode('ambient');
@@ -222,6 +236,9 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 setAlpineMeta(meta);
             },
             onEnterBack: () => {
+                if (stopEl.offsetParent === null) {
+                    return;
+                }
                 setBothDim(0);
                 if (scene && typeof scene.setShowcaseMode === 'function') {
                     scene.setShowcaseMode('ambient');
@@ -267,8 +284,9 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                         statLabel: 'DEPT. PP&P',
                     });
                 } else if (isDimmedAuthSection) {
+                    activeAuthDimChapters.add(chapterIndex);
                     scene.setChapter(chapterIndex, 0);
-                    setBothDim(0.8);
+                    syncAuthDim();
                     setAlpineTime(8.66);
                     setAlpineMeta({
                         eyebrow: 'STANDAR OPERASIONAL',
@@ -286,6 +304,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                         scene.setShowcaseMode('materials');
                     }
                     setAlpineTime(8.88);
+                    syncMaterialHud(lastAutoMaterial);
                 } else if (chapterIndex === 6) {
                     setBothDim(0);
                     scene.setChapter(6, 0);
@@ -316,15 +335,26 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                         statLabel: 'DEPT. PP&P',
                     });
                 } else if (isDimmedAuthSection) {
+                    activeAuthDimChapters.add(chapterIndex);
                     scene.setChapter(chapterIndex, 0);
-                    setBothDim(0.8);
+                    syncAuthDim();
                     setAlpineTime(8.66);
+                    setAlpineMeta({
+                        eyebrow: 'STANDAR OPERASIONAL',
+                        word: chapterIndex === 3 ? 'RECEIVING' : 'SOP BAGAN',
+                        num: chapterIndex === 3 ? '03' : '04',
+                        railLabel: chapterIndex === 3 ? 'LAYANAN' : 'SOP 7 UNIT',
+                        statValue: '16 BERKAS',
+                        statLabel: 'MITRAKU',
+                    });
                 } else if (chapterIndex === 5) {
+                    userPickedMaterial = null;
                     setBothDim(0);
                     scene.setChapter(5, 0);
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('materials');
                     }
+                    syncMaterialHud(lastAutoMaterial);
                 } else if (chapterIndex === 6) {
                     setBothDim(0);
                     scene.setChapter(6, 0);
@@ -343,12 +373,14 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
             },
             onLeave: () => {
                 if (isDimmedAuthSection) {
-                    setBothDim(0);
+                    activeAuthDimChapters.delete(chapterIndex);
+                    syncAuthDim();
                 }
             },
             onLeaveBack: () => {
                 if (isDimmedAuthSection) {
-                    setBothDim(0);
+                    activeAuthDimChapters.delete(chapterIndex);
+                    syncAuthDim();
                 }
             },
             onUpdate: (self) => {
@@ -364,13 +396,16 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 if (chapterIndex === 0) {
                     setBothDim(0);
                     setAlpineTime(self.progress * 0.96);
+                } else if (isDimmedAuthSection) {
+                    activeAuthDimChapters.add(chapterIndex);
+                    syncAuthDim();
                 } else if (chapterIndex === 2) {
-                    // Saat tab Struktur Organisasi / Pedoman Kerja aktif (waypoint flow tersembunyi),
-                    // jaga diorama tetap hangat pada Gedung Perencanaan/Invoicing dan tidak meredup gelap
                     const visibleFlow = sectionEl.querySelector('[data-alpine-stop="flow-1"]');
                     if (visibleFlow instanceof HTMLElement && visibleFlow.offsetParent === null) {
                         setBothDim(0.35);
                         setAlpineTime(8.02);
+                    } else {
+                        setBothDim(0);
                     }
                 } else if (chapterIndex === 5) {
                     setBothDim(0);
@@ -388,14 +423,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                                 scene.highlightMaterial(code);
                             }
                             window.dispatchEvent(new CustomEvent('pkt-immersive:material-sync', { detail: code }));
-                            setAlpineMeta({
-                                eyebrow: 'STANDAR MTART SAP',
-                                word: code,
-                                num: `0${matIndex + 1}`,
-                                railLabel: code,
-                                statValue: `${matIndex + 1} / 5`,
-                                statLabel: 'MATERIAL 3D',
-                            });
+                            syncMaterialHud(code);
                         }
                     }
                 } else if (chapterIndex === 6) {
@@ -552,6 +580,9 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
             window.clearTimeout(refreshTimer);
         }
         refreshTimer = window.setTimeout(() => {
+            if (lenis && typeof lenis.resize === 'function') {
+                lenis.resize();
+            }
             ScrollTrigger.refresh();
             if (alpineStage && typeof alpineStage.resize === 'function') {
                 alpineStage.resize();

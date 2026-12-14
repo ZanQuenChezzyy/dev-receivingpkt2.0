@@ -45,7 +45,7 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
         document.documentElement.classList.toggle('immersive-unsupported', !webglSupported);
 
         const tier = detectQualityTier();
-        const isOff = tier === 'off';
+        const isOff = tier === 'off' || document.documentElement.classList.contains('immersive-off');
         const isUserOff = isImmersiveDisabledByUser();
 
         document.querySelectorAll('[data-immersive-toggle]').forEach((btn) => {
@@ -116,8 +116,8 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
     }
 
     // Sinkronkan tombol bila runtime melakukan fallback (misal webglcontextlost)
-    window.addEventListener('pkt-immersive:tier', () => {
-        if (detectQualityTier() === 'off') {
+    window.addEventListener('pkt-immersive:tier', (event) => {
+        if (event.detail === 'off' || detectQualityTier() === 'off') {
             activeHandle = null;
             activeRoot = null;
             mountingRoot = null;

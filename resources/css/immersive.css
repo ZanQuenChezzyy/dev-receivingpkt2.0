@@ -124,11 +124,19 @@ html.immersive-active.dark .glass-panel {
         0 24px 50px -18px rgba(0, 0, 0, 0.74);
 }
 
-/* 2. HUD Sinematik Alpine Tower Ride: Pin Bangunan (u, v), Rolling Counter & Station Meta */
+/* 2. Lapisan Pin Bangunan (z-5 di belakang kartu z-10) & HUD Sinematik (z-25) */
+#alpine-tags-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    overflow: hidden;
+}
+
 #alpine-hud {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: 25;
     pointer-events: none;
     overflow: hidden;
 }
@@ -458,6 +466,30 @@ html.immersive-active .alpine-sticky-header {
     cursor: grabbing;
 }
 
+/* Saat Mode Ringan aktif, rapikan orbit pad menjadi kartu ringkas tanpa ruang gelap kosong */
+html:not(.immersive-active) .alpine-orbit-pad,
+html.immersive-off .alpine-orbit-pad {
+    min-height: auto !important;
+    cursor: default;
+    background: rgba(255, 255, 255, 0.9);
+    border-color: rgba(16, 20, 26, 0.08);
+}
+
+html:not(.immersive-active).dark .alpine-orbit-pad,
+html.immersive-off.dark .alpine-orbit-pad {
+    background: rgba(21, 27, 36, 0.9);
+    border-color: rgba(255, 255, 255, 0.1);
+}
+
+/* Permukaan solid untuk seksi SOP #alur-proses pada Mode 3D agar bagan SVG kontras tinggi di Light Mode */
+html.immersive-active #alur-proses {
+    background-color: rgba(241, 245, 249, 0.94);
+}
+
+html.immersive-active.dark #alur-proses {
+    background-color: rgba(15, 23, 38, 0.92);
+}
+
 /* Responsif layar kecil (< 1024px): kartu di paruh bawah agar paruh atas menampilkan gedung HD */
 @media (max-width: 1023px) {
     html.immersive-active .alpine-waypoint {
@@ -768,14 +800,18 @@ html.immersive-active .html-immersive-offset {
 
 /* 9. Fallback Statis: Mode Ringan / Tanpa JS / Tanpa WebGL / Kurangi Gerakan */
 html:not(.immersive-active) #immersive-stage,
+html:not(.immersive-active) #alpine-tags-layer,
 html:not(.immersive-active) #alpine-hud,
+html:not(.immersive-active) .alpine-orbit-only,
 html:not(.immersive-active) .immersive-chapter-rail,
 html:not(.immersive-active) .immersive-veil,
 html:not(.immersive-active) .immersive-hero-stage,
 html:not(.immersive-active) .alpine-only-stage-spacer,
 html:not(.immersive-active):not(.immersive-off) #immersive-controls,
 html.immersive-off #immersive-stage,
+html.immersive-off #alpine-tags-layer,
 html.immersive-off #alpine-hud,
+html.immersive-off .alpine-orbit-only,
 html.immersive-off .immersive-chapter-rail,
 html.immersive-off .immersive-veil,
 html.immersive-off .immersive-hero-stage,
@@ -800,7 +836,9 @@ html.immersive-off .immersive-magnetic {
 
 @media (prefers-reduced-motion: reduce) {
     #immersive-stage,
+    #alpine-tags-layer,
     #alpine-hud,
+    .alpine-orbit-only,
     .immersive-chapter-rail,
     .immersive-veil,
     .immersive-hero-stage,

@@ -301,44 +301,6 @@ export function initDomDepth({ root, scene, tier }) {
         });
     }
 
-    // 3. Hover / fokus kartu MTART (#tipe-material) menyorot peti 3D yang sesuai
-    const materialCards = Array.from(root.querySelectorAll('[data-material]')).filter(
-        (el) => el instanceof HTMLElement
-    );
-
-    materialCards.forEach((card) => {
-        const code = card.getAttribute('data-material');
-        if (!code) {
-            return;
-        }
-
-        const onActivate = () => {
-            if (scene && typeof scene.highlightMaterial === 'function') {
-                scene.highlightMaterial(code);
-            }
-            window.dispatchEvent(new CustomEvent('pkt-immersive:material', { detail: code }));
-        };
-
-        const onDeactivate = () => {
-            if (scene && typeof scene.highlightMaterial === 'function') {
-                scene.highlightMaterial(null);
-            }
-            window.dispatchEvent(new CustomEvent('pkt-immersive:material', { detail: null }));
-        };
-
-        card.addEventListener('pointerenter', onActivate, { passive: true });
-        card.addEventListener('pointerleave', onDeactivate, { passive: true });
-        card.addEventListener('focusin', onActivate);
-        card.addEventListener('focusout', onDeactivate);
-
-        cleanups.push(() => {
-            card.removeEventListener('pointerenter', onActivate);
-            card.removeEventListener('pointerleave', onDeactivate);
-            card.removeEventListener('focusin', onActivate);
-            card.removeEventListener('focusout', onDeactivate);
-        });
-    });
-
     return {
         destroy() {
             cleanups.forEach((fn) => {

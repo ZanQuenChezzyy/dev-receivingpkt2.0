@@ -52,7 +52,7 @@
     "src": "_instrument-sans-600-normal-DMks36a2.woff"
   },
   "resources/css/app.css": {
-    "file": "assets/app-2rHinJLy.css",
+    "file": "assets/app-PpkkiG9F.css",
     "name": "app",
     "names": [
       "app.css"
@@ -61,7 +61,7 @@
     "isEntry": true
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-COmN5mNa.css",
+    "file": "assets/theme-CklXwfpe.css",
     "name": "theme",
     "names": [
       "theme.css"
@@ -70,7 +70,7 @@
     "isEntry": true
   },
   "resources/css/immersive.css": {
-    "file": "assets/immersive-DOEuQ3lV.css",
+    "file": "assets/immersive-ChPo-fjU.css",
     "name": "immersive",
     "names": [
       "immersive.css"
@@ -85,23 +85,30 @@
     "isEntry": true
   },
   "resources/js/home-immersive.js": {
-    "file": "assets/home-immersive-CEbSmQaY.js",
+    "file": "assets/home-immersive-jAv0spSv.js",
     "name": "home-immersive",
     "src": "resources/js/home-immersive.js",
     "isEntry": true,
     "dynamicImports": [
+      "resources/js/immersive/scene/AlpineStageController.js",
       "resources/js/immersive/scene/LogisticsScene.js",
       "resources/js/immersive/scroll/director.js"
     ]
   },
+  "resources/js/immersive/scene/AlpineStageController.js": {
+    "file": "assets/AlpineStageController-CPrH-f3i.js",
+    "name": "AlpineStageController",
+    "src": "resources/js/immersive/scene/AlpineStageController.js",
+    "isDynamicEntry": true
+  },
   "resources/js/immersive/scene/LogisticsScene.js": {
-    "file": "assets/LogisticsScene-CttzHFpx.js",
+    "file": "assets/LogisticsScene-Drdy9s2L.js",
     "name": "LogisticsScene",
     "src": "resources/js/immersive/scene/LogisticsScene.js",
     "isDynamicEntry": true
   },
   "resources/js/immersive/scroll/director.js": {
-    "file": "assets/director-BXcTTiyp.js",
+    "file": "assets/director-LUvZDJ2W.js",
     "name": "director",
     "src": "resources/js/immersive/scroll/director.js",
     "isDynamicEntry": true

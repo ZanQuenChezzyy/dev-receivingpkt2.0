@@ -33,16 +33,20 @@ export function computeCoverMetrics(viewportW, viewportH, imgAspect = IMG_ASPECT
     const h = Math.max(1, Number(viewportH) || 1);
     const ar = Math.max(0.1, Number(imgAspect) || IMG_ASPECT_DEFAULT);
 
-    if (w / h > ar) {
+    // Tambah overscan 2px proporsional agar subpixel rounding pada 21:9/zoom fraksional tidak menyisakan celah tepi
+    const safeW = w + 2;
+    const safeH = h + 2;
+
+    if (safeW / safeH > ar) {
         return {
-            iw: Math.ceil(w),
-            ih: Math.ceil(w / ar),
+            iw: Math.ceil(safeW),
+            ih: Math.ceil(safeW / ar),
         };
     }
 
     return {
-        iw: Math.ceil(h * ar),
-        ih: Math.ceil(h),
+        iw: Math.ceil(safeH * ar),
+        ih: Math.ceil(safeH),
     };
 }
 
@@ -96,7 +100,8 @@ export function projectTagToScreen(u, v, layerState, iw, ih, viewportW, viewport
 
     return {
         x: Math.max(minX, Math.min(maxX, rawX)),
-        y: Math.max(72, Math.min(viewportH - 44, rawY)),
+        y: Math.max(136, Math.min(viewportH - 44, rawY)),
+        rawX,
     };
 }
 
@@ -319,7 +324,7 @@ export function createAlpineStage(stageEl, opts = {}) {
     const reducedMotion = Boolean(opts.reducedMotion);
     const layersWrap = stageEl.querySelector('#alpine-layers');
     const traceEl = stageEl.querySelector('#alpine-trace');
-    const hudEl = document.getElementById('alpine-hud');
+    const tagsLayerEl = document.getElementById('alpine-tags-layer') || document.getElementById('alpine-hud');
 
     const counterEl = document.getElementById('alpine-counter');
     const counterEyebrow = document.getElementById('alpine-counter-eyebrow');
@@ -345,8 +350,8 @@ export function createAlpineStage(stageEl, opts = {}) {
 
     /** @type {Array<{ el: HTMLElement, k: number, u: number, v: number, windows: Array<[number, number]>, width: number }>} */
     const tags = [];
-    if (hudEl) {
-        hudEl.querySelectorAll('.alpine-tag').forEach((el) => {
+    if (tagsLayerEl) {
+        tagsLayerEl.querySelectorAll('.alpine-tag').forEach((el) => {
             if (!(el instanceof HTMLElement)) {
                 return;
             }
@@ -448,7 +453,7 @@ export function createAlpineStage(stageEl, opts = {}) {
         tags.forEach((tag) => {
             const layerState = activeLayerStates.get(tag.k);
             const inWindow = tag.windows.some(([start, end]) => t >= start && t <= end);
-            const shouldShow = !hideTagsForDim && inWindow && Boolean(layerState && layerState.opacity > 0.45);
+            let offscreenPortrait = false;
 
             if (layerState && layerState.opacity > 0.05) {
                 const pos = projectTagToScreen(
@@ -461,10 +466,13 @@ export function createAlpineStage(stageEl, opts = {}) {
                     viewportH,
                     tag.width
                 );
+                offscreenPortrait = isNarrowScreen && (pos.rawX < -24 || pos.rawX > viewportW + 24);
                 tag.el.style.left = `${pos.x.toFixed(1)}px`;
                 tag.el.style.top = `${pos.y.toFixed(1)}px`;
             }
 
+            const shouldShow =
+                !hideTagsForDim && !offscreenPortrait && inWindow && Boolean(layerState && layerState.opacity > 0.45);
             tag.el.classList.toggle('is-shown', shouldShow);
         });
 
@@ -552,17 +560,39 @@ export function createAlpineStage(stageEl, opts = {}) {
         }
     }
 
-    let resizeTimer = null;
-    const onWindowResize = () => {
-        if (resizeTimer) {
-            window.clearTimeout(resizeTimer);
+    const syncLayoutImmediate = () => {
+        if (destroyed) {
+            return;
         }
-        resizeTimer = window.setTimeout(() => {
-            measureStage();
-            renderFrame(curT);
-        }, 120);
+        measureStage();
+        renderFrame(curT);
+    };
+
+    const onWindowResize = () => {
+        syncLayoutImmediate();
     };
     window.addEventListener('resize', onWindowResize, { passive: true });
+
+    const stageResizeObserver =
+        typeof ResizeObserver === 'function'
+            ? new ResizeObserver(() => {
+                  syncLayoutImmediate();
+              })
+            : null;
+    if (stageResizeObserver) {
+        stageResizeObserver.observe(stageEl);
+    }
+
+    const vv = window.visualViewport;
+    if (vv) {
+        vv.addEventListener('resize', syncLayoutImmediate, { passive: true });
+    }
+
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+            syncLayoutImmediate();
+        });
+    }
 
     measureStage();
     renderFrame(0);
@@ -630,9 +660,11 @@ export function createAlpineStage(stageEl, opts = {}) {
                 window.cancelAnimationFrame(rafId);
                 rafId = null;
             }
-            if (resizeTimer) {
-                window.clearTimeout(resizeTimer);
-                resizeTimer = null;
+            if (stageResizeObserver) {
+                stageResizeObserver.disconnect();
+            }
+            if (vv) {
+                vv.removeEventListener('resize', syncLayoutImmediate);
             }
             window.removeEventListener('resize', onWindowResize);
             layerElements.forEach((el) => {

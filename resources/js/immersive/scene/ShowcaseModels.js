@@ -288,8 +288,9 @@ export function buildZrmCargoShip() {
     const waterMat = new MeshPhysicalMaterial({
         color: 0x0c4a6e,
         roughness: 0.16,
-        metalness: 0.12,
-        transmission: 0.32,
+        metalness: 0.14,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12,
         transparent: true,
         opacity: 0.86,
     });
@@ -564,19 +565,22 @@ export function buildZsmIbcTank() {
     const hdpeMat = new MeshPhysicalMaterial({
         color: 0xf1f5f9,
         roughness: 0.24,
-        metalness: 0.02,
-        transmission: 0.34,
+        metalness: 0.04,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.22,
         transparent: true,
-        opacity: 0.84,
+        opacity: 0.42,
+        depthWrite: false,
     });
     const liquidMat = new MeshPhysicalMaterial({
         color: PKT_PALETTE.chemicalTeal,
         emissive: 0x0f766e,
-        emissiveIntensity: 0.18,
-        roughness: 0.14,
-        metalness: 0.05,
+        emissiveIntensity: 0.24,
+        roughness: 0.16,
+        metalness: 0.06,
+        clearcoat: 0.4,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.92,
     });
     const redCapMat = new MeshStandardMaterial({ color: PKT_PALETTE.capRed, roughness: 0.32, metalness: 0.12 });
     const placardMat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.08 });
@@ -596,12 +600,14 @@ export function buildZsmIbcTank() {
     // Cairan kimia di dalam tangki (75% penuh)
     const liquid = new Mesh(new BoxGeometry(1.24, 0.94, 1.06), liquidMat);
     liquid.position.y = 0.8;
+    liquid.renderOrder = 1;
     group.add(liquid);
 
     // Tangki kubus HDPE semi-transparan
     const tankGeo = createPillowedSackGeometry(1.36, 1.32, 1.16, 12, 12, 12);
     const tank = new Mesh(tankGeo, hdpeMat);
     tank.position.y = 0.96;
+    tank.renderOrder = 2;
     group.add(tank);
 
     // Kerangka kisi pipa baja galvanis (Tubular Steel Cage)
@@ -816,6 +822,8 @@ export function buildZfpNpkPelangiSack(textureUrl = '/images/materials/npk-pelan
         },
         dispose() {
             disposed = true;
+            frontFaceMat.map = null;
+            backFaceMat.map = null;
             if (loadedTexture) {
                 loadedTexture.dispose();
                 loadedTexture = null;

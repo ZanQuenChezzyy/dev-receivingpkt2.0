@@ -181,3 +181,44 @@ test('material showcase and alex chapter expose interactive 3d pbr stage with np
         ->and($directorJs)->toContain('setTimeline')
         ->and($directorJs)->toContain('setStationMeta');
 });
+
+test('whole-branch review hardening covers auth dimming, tab scroll guard, tag z-order, clean webgl disposal, and mode ringan orbit fallback', function (): void {
+    $user = new User(['name' => 'Penguji Review']);
+    $response = $this->actingAs($user)->get('/');
+
+    $response->assertOk()
+        ->assertSee('id="alpine-tags-layer"', false)
+        ->assertSee('alpine-orbit-only', false)
+        ->assertSee("pkt-immersive:scroll-to', { detail: '#alur-kerja-ppp' }", false);
+
+    $homeBlade = file_get_contents(resource_path('views/livewire/frontend/home.blade.php'));
+    expect($homeBlade)->toContain('id="fitur-layanan"')
+        ->and($homeBlade)->toContain('alpine-section-banner');
+
+    $alpineJs = file_get_contents(resource_path('js/immersive/scene/AlpineStageController.js'));
+    expect($alpineJs)->toContain('ResizeObserver')
+        ->and($alpineJs)->toContain('document.fonts')
+        ->and($alpineJs)->toContain('Math.max(136');
+
+    $modelsJs = file_get_contents(resource_path('js/immersive/scene/ShowcaseModels.js'));
+    expect($modelsJs)->not->toContain('transmission:');
+
+    $sceneJs = file_get_contents(resource_path('js/immersive/scene/LogisticsScene.js'));
+    expect($sceneJs)->toContain('new Set')
+        ->and($sceneJs)->toContain('scene.clear()')
+        ->and($sceneJs)->toContain('renderer.forceContextLoss()');
+
+    $depthJs = file_get_contents(resource_path('js/immersive/dom/depth.js'));
+    expect($depthJs)->not->toContain("querySelectorAll('[data-material]')");
+
+    $directorJs = file_get_contents(resource_path('js/immersive/scroll/director.js'));
+    expect($directorJs)->toContain('syncAuthDim')
+        ->and($directorJs)->toContain('lenis.resize()');
+
+    $entryJs = file_get_contents(resource_path('js/home-immersive.js'));
+    expect($entryJs)->toContain("event.detail === 'off'");
+
+    $css = file_get_contents(resource_path('css/immersive.css'));
+    expect($css)->toContain('#alpine-tags-layer')
+        ->and($css)->toContain('.alpine-orbit-only');
+});

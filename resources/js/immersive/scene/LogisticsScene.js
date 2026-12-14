@@ -329,7 +329,8 @@ export function createLogisticsScene(canvas, opts) {
         showcaseAnchor.visible = showStage;
 
         if (showStage) {
-            const responsiveBaseScale = lastWidth >= 1024 ? 1.0 : 0.78;
+            const aspect = lastWidth / Math.max(lastHeight, 1);
+            const responsiveBaseScale = lastWidth >= 1024 ? 1.0 : Math.min(0.84, Math.max(0.54, aspect * 1.12));
             showcaseAnchor.scale.setScalar(currentShowcaseScale * responsiveBaseScale);
             updateStageAnchorPlacement();
 
@@ -368,10 +369,11 @@ export function createLogisticsScene(canvas, opts) {
             }
         }
 
-        // Kamera ringan mengikuti pointer
+        // Kamera ringan mengikuti pointer & menyesuaikan jarak pada layar sempit
+        const aspect = lastWidth / Math.max(lastHeight, 1);
         camera.position.x = smoothPointerX * 0.25;
         camera.position.y = 2.18 + smoothPointerY * 0.16;
-        camera.position.z = lastWidth >= 1024 ? 6.35 : 7.1;
+        camera.position.z = lastWidth >= 1024 ? 6.35 : Math.max(7.2, 4.1 / Math.max(aspect, 0.42));
         lookAtVec.set(0, 0.15, 0);
         camera.lookAt(lookAtVec);
 
@@ -489,7 +491,7 @@ export function createLogisticsScene(canvas, opts) {
             document.removeEventListener('visibilitychange', onVisibilityChange);
             canvas.removeEventListener('webglcontextlost', onContextLost);
 
-            // Bersihkan tekstur khusus (termasuk npk-pelangi.png) & model builder
+            // Bersihkan tekstur khusus (termasuk npk-pelangi.png) & deduplikasi dispose agar bebas kebocoran
             MATERIAL_CODES.forEach((code) => {
                 if (typeof materialEntries[code].dispose === 'function') {
                     materialEntries[code].dispose();
@@ -499,26 +501,36 @@ export function createLogisticsScene(canvas, opts) {
                 alexEntry.dispose();
             }
 
+            const geometries = new Set();
+            const materials = new Set();
+            const textures = new Set();
+
             scene.traverse((obj) => {
                 if (obj.geometry && typeof obj.geometry.dispose === 'function') {
-                    obj.geometry.dispose();
+                    geometries.add(obj.geometry);
                 }
                 if (obj.material) {
                     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
                     mats.forEach((mat) => {
-                        if (mat.map && typeof mat.map.dispose === 'function') {
-                            mat.map.dispose();
-                        }
-                        if (typeof mat.dispose === 'function') {
-                            mat.dispose();
+                        if (mat && typeof mat.dispose === 'function') {
+                            materials.add(mat);
+                            if (mat.map && typeof mat.map.dispose === 'function') {
+                                textures.add(mat.map);
+                            }
                         }
                     });
                 }
             });
 
+            textures.forEach((tex) => tex.dispose());
+            materials.forEach((mat) => mat.dispose());
+            geometries.forEach((geo) => geo.dispose());
+
             scene.environment = null;
+            scene.clear();
             envRenderTarget.dispose();
             pmremGenerator.dispose();
+            renderer.forceContextLoss();
             renderer.dispose();
             canvas.style.opacity = '';
         },

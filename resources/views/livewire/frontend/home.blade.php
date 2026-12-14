@@ -15,13 +15,13 @@
 
         <div class="container mx-auto max-w-7xl relative z-10">
             <!-- Section Header -->
-            <div class="text-center max-w-3xl mx-auto mb-12">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F47920]/10 border border-[#F47920]/20 text-[#F47920] text-xs font-bold tracking-widest uppercase mb-4">
+            <div class="alpine-section-banner text-center max-w-3xl mx-auto mb-12">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F47920]/15 border border-[#F47920]/30 text-[#F47920] dark:text-[#FDBA74] text-xs font-bold tracking-widest uppercase mb-4">
                     {{ __('Bagian Receiving • Dept. PP&P') }}
                 </div>
                 <h2 class="text-3xl sm:text-4xl md:text-5xl font-black text-slate-800 dark:text-white tracking-tight mb-5">
                     {{ __('Alur Kerja Utama') }} <br class="hidden sm:inline">
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F47920] via-orange-400 to-[#BE5A27]">{{ __('Receiving Pupuk Kalimantan Timur') }}</span>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#F47920] via-orange-400 to-[#FDBA74]">{{ __('Receiving Pupuk Kalimantan Timur') }}</span>
                 </h2>
                 <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 font-medium">
                     {{ __('Tiga fungsi utama Bagian Receiving (Dept. PP&P): Penerimaan Barang, Invoicing Barang, serta Penerimaan & Invoicing Jasa (Service Acceptance).') }}
@@ -373,13 +373,13 @@
         class="relative z-10 py-24 px-5 md:px-12 lg:px-24 bg-slate-100/60 dark:bg-slate-900/40 border-y border-slate-200/70 dark:border-white/5">
         <div class="container mx-auto max-w-7xl">
             <!-- Section Header -->
-            <div class="text-center max-w-3xl mx-auto mb-10">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0A4F86]/10 dark:bg-[#0A4F86]/30 border border-[#0A4F86]/20 text-[#0A4F86] dark:text-blue-300 text-xs font-bold tracking-widest uppercase mb-4">
+            <div class="alpine-section-banner text-center max-w-3xl mx-auto mb-10">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0A4F86]/15 dark:bg-[#0A4F86]/30 border border-[#0A4F86]/30 text-[#0A4F86] dark:text-blue-300 text-xs font-bold tracking-widest uppercase mb-4">
                     {!! __('SOP Resmi Bagian Receiving • Dept. PP&amp;P') !!}
                 </div>
                 <h2 class="text-3xl sm:text-4xl md:text-5xl font-black text-slate-800 dark:text-white tracking-tight mb-5">
                     {!! __('Proses Kerja &amp; Kelengkapan Dokumen') !!} <br class="hidden sm:inline">
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#0A4F86] via-blue-500 to-[#F47920]">{{ __('Receiving Pupuk Kalimantan Timur') }}</span>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#60A5FA] via-sky-300 to-[#FDBA74]">{{ __('Receiving Pupuk Kalimantan Timur') }}</span>
                 </h2>
                 <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 font-medium">
                     {{ __('Pilih salah satu dari 3 pilar proses kerja Bagian Receiving di bawah ini untuk melihat bagan alur SOP lintas unit kerja serta daftar kelengkapan dokumen penagihan resmi.') }}
@@ -2442,7 +2442,7 @@
                         </div>
 
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
+                            <span class="alpine-orbit-only inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
                                 <svg class="w-3.5 h-3.5 text-[#FDBA74]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                 <span>{{ __('Geser area ini untuk memutar objek 3D') }}</span>
                             </span>
@@ -2579,7 +2579,7 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Pemindaian status PO/DO, lokasi rak gudang, dan panduan pengajuan MIR Departemen PP&P.') }}</p>
                         </div>
 
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="alpine-orbit-only flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
                                 <span>{{ __('Geser untuk memutar 3D Drone Inspeksi ALEX') }}</span>
                             </span>
