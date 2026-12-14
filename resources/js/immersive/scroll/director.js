@@ -156,8 +156,8 @@ export function createScrollDirector({ root, scene, tier }) {
 
         const st = ScrollTrigger.create({
             trigger: sectionEl,
-            start: chapterIndex === 0 ? 'top top' : 'top 80%',
-            end: 'bottom 20%',
+            start: chapterIndex === 0 ? 'top top' : 'top 52%',
+            end: chapterIndex === 0 ? 'bottom 48%' : 'bottom 48%',
             onEnter: () => {
                 setActiveChapterUI(chapterIndex);
                 if (isSopSection) {
