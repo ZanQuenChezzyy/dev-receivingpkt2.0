@@ -431,9 +431,13 @@
                 this.activePanel = panel;
                 this.$nextTick(() => {
                     if (shouldAnchor) {
-                        window.dispatchEvent(new CustomEvent('pkt-immersive:scroll-to', {
-                            detail: { target: '#alur-kerja-ppp', immediate: true }
-                        }));
+                        const anchorTop = () => {
+                            window.dispatchEvent(new CustomEvent('pkt-immersive:scroll-to', {
+                                detail: { target: '#alur-kerja-ppp', immediate: true }
+                            }));
+                        };
+                        anchorTop();
+                        window.requestAnimationFrame(anchorTop);
                     }
                     window.dispatchEvent(new CustomEvent('pkt-immersive:refresh'));
                 });

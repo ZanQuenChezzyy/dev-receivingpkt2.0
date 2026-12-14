@@ -91,11 +91,24 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
             return;
         }
 
+        if (immediate) {
+            if (lenis && typeof lenis.resize === 'function') {
+                lenis.resize();
+            }
+            const top = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY + NAVBAR_OFFSET));
+            window.scrollTo({ top, behavior: 'auto' });
+            if (lenis) {
+                lenis.scrollTo(top, { immediate: true, force: true });
+            }
+            ScrollTrigger.update();
+            return;
+        }
+
         if (lenis) {
-            lenis.scrollTo(el, { offset: NAVBAR_OFFSET, immediate });
+            lenis.scrollTo(el, { offset: NAVBAR_OFFSET });
         } else {
             const top = el.getBoundingClientRect().top + window.scrollY + NAVBAR_OFFSET;
-            window.scrollTo({ top: Math.max(0, top), behavior: immediate ? 'auto' : 'smooth' });
+            window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
         }
     }
 
@@ -269,8 +282,8 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
 
         const st = ScrollTrigger.create({
             trigger: sectionEl,
-            start: chapterIndex === 0 ? 'top top' : 'top 54%',
-            end: 'bottom 46%',
+            start: chapterIndex === 0 ? 'top top' : chapterIndex === 6 ? 'top 82%' : 'top 54%',
+            end: chapterIndex === 6 ? 'bottom bottom' : 'bottom 46%',
             onEnter: () => {
                 setActiveChapterUI(chapterIndex);
                 if (chapterIndex === 0) {
@@ -300,6 +313,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 } else if (chapterIndex === 5) {
                     userPickedMaterial = null;
                     setBothDim(0);
+                    document.getElementById('alpine-counter')?.classList.add('is-hidden-for-cards');
                     scene.setChapter(5, 0);
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('materials');
@@ -308,6 +322,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     syncMaterialHud(lastAutoMaterial);
                 } else if (chapterIndex === 6) {
                     setBothDim(0);
+                    document.getElementById('alpine-counter')?.classList.remove('is-hidden-for-cards');
                     scene.setChapter(6, 0);
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('alex');
@@ -327,6 +342,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 setActiveChapterUI(chapterIndex);
                 if (chapterIndex === 0) {
                     setBothDim(0);
+                    document.getElementById('alpine-counter')?.classList.remove('is-hidden-for-cards');
                     scene.setChapter(0, 0);
                     setAlpineMeta({
                         eyebrow: 'KOMPLEKS PKT BONTANG',
@@ -338,6 +354,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     });
                 } else if (isDimmedAuthSection) {
                     activeAuthDimChapters.add(chapterIndex);
+                    document.getElementById('alpine-counter')?.classList.remove('is-hidden-for-cards');
                     scene.setChapter(chapterIndex, 0);
                     syncAuthDim();
                     setAlpineTime(8.66);
@@ -352,6 +369,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 } else if (chapterIndex === 5) {
                     userPickedMaterial = null;
                     setBothDim(0);
+                    document.getElementById('alpine-counter')?.classList.add('is-hidden-for-cards');
                     scene.setChapter(5, 0);
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('materials');
@@ -359,6 +377,7 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     syncMaterialHud(lastAutoMaterial);
                 } else if (chapterIndex === 6) {
                     setBothDim(0);
+                    document.getElementById('alpine-counter')?.classList.remove('is-hidden-for-cards');
                     scene.setChapter(6, 0);
                     if (typeof scene.setShowcaseMode === 'function') {
                         scene.setShowcaseMode('alex');
@@ -375,12 +394,18 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                 }
             },
             onLeave: () => {
+                if (chapterIndex === 5) {
+                    document.getElementById('alpine-counter')?.classList.remove('is-hidden-for-cards');
+                }
                 if (isDimmedAuthSection) {
                     activeAuthDimChapters.delete(chapterIndex);
                     syncAuthDim();
                 }
             },
             onLeaveBack: () => {
+                if (chapterIndex === 5) {
+                    document.getElementById('alpine-counter')?.classList.remove('is-hidden-for-cards');
+                }
                 if (isDimmedAuthSection) {
                     activeAuthDimChapters.delete(chapterIndex);
                     syncAuthDim();

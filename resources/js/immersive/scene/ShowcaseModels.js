@@ -447,12 +447,12 @@ function createPillowedSackGeometry(width, height, depth, segX = 24, segY = 32, 
         const sinU = Math.max(0, Math.sin(u * Math.PI));
         const sinV = Math.max(0, Math.sin(v * Math.PI));
 
-        // Perut karung menggembung di tengah, pipih terjahit rapat di bibir atas & bawah
+        // Perut karung menggembung mulus & konveks di tengah, pipih terjahit rapat di bibir atas & bawah
         const belly = sinU * sinV;
         const verticalPinch = Math.pow(sinV, 0.55);
         const horizontalSoft = 0.28 + 0.72 * Math.pow(sinU, 0.45);
 
-        z = nz * halfD * (0.14 + 0.86 * verticalPinch * horizontalSoft) + Math.sign(nz || 1) * belly * halfD * 0.26;
+        z = nz * halfD * (0.14 + 0.86 * verticalPinch * horizontalSoft + belly * 0.32);
 
         // Sedikit "kuping" sudut karung di bagian atas/bawah + pinggang halus
         const earFlare = 1 + Math.pow(Math.abs(ny), 3) * 0.065 - Math.sin(v * Math.PI) * 0.03;

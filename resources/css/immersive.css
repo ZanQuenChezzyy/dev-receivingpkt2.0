@@ -232,6 +232,12 @@ html.immersive-active.dark .glass-panel {
     opacity: 0.22;
 }
 
+#alpine-counter.is-hidden-for-cards {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+}
+
 .alpine-counter-sm {
     position: relative;
     height: 15px;
