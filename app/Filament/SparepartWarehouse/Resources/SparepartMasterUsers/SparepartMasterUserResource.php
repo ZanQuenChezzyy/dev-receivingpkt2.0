@@ -50,8 +50,7 @@ class SparepartMasterUserResource extends Resource
                         TextInput::make('npk')
                             ->label('NPK SAP')
                             ->required()
-                            ->maxLength(64)
-                            ->unique(ignoreRecord: true),
+                            ->maxLength(64),
                         TextInput::make('name')
                             ->label('Nama Lengkap')
                             ->required()

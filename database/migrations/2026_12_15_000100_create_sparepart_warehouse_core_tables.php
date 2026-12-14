@@ -86,12 +86,14 @@ return new class extends Migration
         if (! Schema::hasTable('sparepart_master_users')) {
             Schema::create('sparepart_master_users', function (Blueprint $table): void {
                 $table->id();
-                $table->string('npk', 64)->unique();
+                $table->string('npk', 64)->index();
                 $table->string('name', 180)->index();
                 $table->string('unit_kerja', 180)->nullable()->index();
                 $table->string('no_hp', 50)->nullable();
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();
+
+                $table->unique(['npk', 'name'], 'sp_master_users_npk_name_unique');
             });
         }
 
