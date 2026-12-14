@@ -1,9 +1,10 @@
 /* =========================================================
-   Pengalaman 3D Immersive Beranda Departemen PP&P PKT
+   Pengalaman Hybrid Alpine Tower Ride + 3D Material Showcase HD
+   Beranda Departemen PP&P — PT Pupuk Kalimantan Timur
    Dimuat khusus pada route "/" — tidak memengaruhi halaman lain
    ========================================================= */
 
-/* 1. Panggung Kanvas WebGL Fixed di Belakang Konten */
+/* 1. Panggung Fixed Hybrid: 7 Layer Diorama 3D HD + Kanvas WebGL PBR */
 #immersive-stage {
     position: fixed;
     inset: 0;
@@ -13,9 +14,44 @@
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
+    background: #172a4a;
+}
+
+#alpine-layers {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+}
+
+.alpine-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    visibility: hidden;
+    will-change: transform, opacity;
+    transform-origin: 50% 50%;
+}
+
+.alpine-layer img {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--iw, 100vw);
+    height: var(--ih, 100vh);
+    max-width: none;
+    transform: translate(-50%, -50%);
+    display: block;
+    user-select: none;
+    pointer-events: none;
 }
 
 #immersive-stage canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
     display: block;
     width: 100%;
     height: 100%;
@@ -23,52 +59,404 @@
     transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Vinyet halus agar scene 3D tetap tegas namun konten depan tetap kontras pada tema terang & gelap */
-#immersive-stage::after {
-    content: "";
+/* Garis cahaya vertikal di tepi menara pada adegan penutup senja/malam */
+#alpine-trace {
+    position: absolute;
+    z-index: 3;
+    width: 3px;
+    margin-left: -1.5px;
+    border-radius: 9999px;
+    transform-origin: 50% 100%;
+    opacity: 0;
+    pointer-events: none;
+    background: linear-gradient(0deg, rgba(244, 121, 32, 0.2), #ffd9a8 70%, #ffffff 100%);
+    box-shadow:
+        0 0 12px rgba(244, 121, 32, 0.92),
+        0 0 28px rgba(255, 198, 128, 0.65);
+}
+
+/* Vinyet halus agar diorama & 3D tetap tegas dan teks depan selalu kontras */
+#alpine-shade {
     position: absolute;
     inset: 0;
+    z-index: 4;
     pointer-events: none;
     background:
-        radial-gradient(ellipse 78% 68% at 50% 42%, transparent 42%, rgba(230, 234, 239, 0.62) 100%),
-        linear-gradient(180deg, rgba(230, 234, 239, 0.32) 0%, transparent 20%, transparent 82%, rgba(230, 234, 239, 0.55) 100%);
+        linear-gradient(180deg, rgba(13, 27, 56, 0.46) 0%, rgba(13, 27, 56, 0.05) 22%, rgba(13, 27, 56, 0.05) 74%, rgba(13, 27, 56, 0.56) 100%),
+        radial-gradient(ellipse 84% 72% at 50% 48%, transparent 52%, rgba(11, 23, 46, 0.34) 100%);
 }
 
-.dark #immersive-stage::after {
+.dark #alpine-shade {
     background:
-        radial-gradient(ellipse 78% 68% at 50% 42%, transparent 38%, rgba(13, 17, 23, 0.72) 100%),
-        linear-gradient(180deg, rgba(13, 17, 23, 0.38) 0%, transparent 22%, transparent 80%, rgba(13, 17, 23, 0.72) 100%);
+        linear-gradient(180deg, rgba(8, 15, 30, 0.58) 0%, rgba(8, 15, 30, 0.14) 24%, rgba(8, 15, 30, 0.14) 74%, rgba(8, 15, 30, 0.72) 100%),
+        radial-gradient(ellipse 82% 70% at 50% 48%, transparent 46%, rgba(8, 15, 30, 0.48) 100%);
 }
 
-/* Saat mode 3D aktif, buat kanvas utama transparan agar scene WebGL terlihat utuh */
+/* Saat mode 3D aktif, jadikan latar body gelap-biru agar transisi mulus tanpa kilatan putih */
 html.immersive-active body.pkt-frontend-canvas {
-    background-color: #E6EAEF;
+    background-color: #132442;
     background-image: none;
 }
 
 html.immersive-active.dark body.pkt-frontend-canvas {
-    background-color: #0D1117;
+    background-color: #0b1426;
     background-image: none;
 }
 
-/* Kartu tetap opak dengan kedalaman bayangan arsitektural agar teks & diagram SOP tetap jelas */
+/* Kartu tetap solid-translusen dengan blur arsitektural agar teks tajam di atas diorama */
 html.immersive-active .pkt-bento-card,
 html.immersive-active .glass-panel {
-    background-color: rgba(255, 255, 255, 0.94);
+    background-color: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     box-shadow:
-        0 1px 2px rgba(16, 20, 26, 0.05),
-        0 18px 42px -18px rgba(10, 42, 74, 0.16);
+        0 1px 2px rgba(16, 20, 26, 0.06),
+        0 20px 44px -18px rgba(10, 32, 66, 0.28);
 }
 
 html.immersive-active.dark .pkt-bento-card,
 html.immersive-active.dark .glass-panel {
-    background-color: rgba(21, 27, 36, 0.92);
+    background-color: rgba(15, 23, 38, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
     box-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.36),
-        0 22px 48px -18px rgba(0, 0, 0, 0.68);
+        0 1px 3px rgba(0, 0, 0, 0.4),
+        0 24px 50px -18px rgba(0, 0, 0, 0.74);
 }
 
-/* 2. Veil Pemuatan Singkat (memudar <= 900ms) */
+/* 2. HUD Sinematik Alpine Tower Ride: Pin Bangunan (u, v), Rolling Counter & Station Meta */
+#alpine-hud {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.alpine-tag {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform: translate(-50%, -100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.42s ease;
+    will-change: left, top, opacity;
+}
+
+.alpine-tag span {
+    display: inline-block;
+    padding: 0.36rem 0.72rem;
+    border-radius: 0.4rem;
+    background: rgba(14, 28, 56, 0.74);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    color: #ffffff;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 10px 24px -10px rgba(7, 17, 36, 0.65);
+    transform: translateY(8px) scale(0.92);
+    transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.25);
+}
+
+.alpine-tag i {
+    display: block;
+    width: 1px;
+    height: 0;
+    background: rgba(255, 255, 255, 0.85);
+    transition: height 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s;
+}
+
+.alpine-tag b {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 2px solid #F47920;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.92), 0 0 18px rgba(244, 121, 32, 0.75);
+    transform: scale(0);
+    transition: transform 0.32s cubic-bezier(0.2, 0.9, 0.25, 1.25) 0.22s;
+}
+
+.alpine-tag.is-shown {
+    opacity: 1;
+}
+
+.alpine-tag.is-shown span {
+    transform: none;
+}
+
+.alpine-tag.is-shown i {
+    height: 36px;
+}
+
+.alpine-tag.is-shown b {
+    transform: scale(1);
+}
+
+/* Rolling Counter Kiri Bawah */
+#alpine-counter {
+    position: fixed;
+    left: 1rem;
+    bottom: 3.75rem;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.55rem 0.85rem;
+    border-radius: 0.95rem;
+    background: rgba(13, 27, 56, 0.74);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    box-shadow: 0 12px 28px -12px rgba(7, 17, 36, 0.6);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+#alpine-counter.is-dimmed {
+    opacity: 0.22;
+}
+
+.alpine-counter-sm {
+    position: relative;
+    height: 15px;
+    overflow: hidden;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(253, 186, 116, 0.96);
+    min-width: 11.5rem;
+}
+
+.alpine-counter-sm span {
+    position: absolute;
+    inset: 0 auto auto 0;
+    white-space: nowrap;
+    transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
+}
+
+.alpine-counter-big {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    line-height: 1;
+}
+
+.alpine-counter-word {
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(248, 250, 252, 0.92);
+}
+
+.alpine-counter-num {
+    position: relative;
+    display: inline-block;
+    width: 2.3rem;
+    height: 1.55rem;
+    overflow: hidden;
+    font-size: 1.45rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #ffffff;
+}
+
+.alpine-counter-num span {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.28s ease;
+}
+
+/* Station Meta di Samping Rail Kanan (Desktop) */
+.alpine-station-meta {
+    position: fixed;
+    right: 4.1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.35rem;
+    text-align: right;
+    color: #ffffff;
+    text-shadow: 0 2px 12px rgba(8, 16, 36, 0.72);
+}
+
+@media (min-width: 1280px) {
+    html.immersive-active .alpine-station-meta {
+        display: flex;
+    }
+}
+
+.alpine-rail-label {
+    position: relative;
+    height: 1.25rem;
+    min-width: 11rem;
+    overflow: hidden;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.alpine-rail-label span {
+    position: absolute;
+    right: 0;
+    top: 0;
+    white-space: nowrap;
+    transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.38s ease;
+}
+
+.alpine-rail-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 0.35rem 0.65rem;
+    border-radius: 0.65rem;
+    background: rgba(13, 27, 56, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    opacity: 0;
+    transform: translateX(8px);
+    transition: opacity 0.38s ease, transform 0.38s ease;
+}
+
+.alpine-rail-stat.is-shown {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.alpine-rail-stat strong {
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #ffffff;
+}
+
+.alpine-rail-stat small {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #FDBA74;
+    margin-top: 0.12rem;
+}
+
+/* 3. Tata Letak Edge-Docked Waypoint (Hanya Aktif di Mode 3D; Kompak di Mode Ringan) */
+.alpine-waypoint {
+    position: relative;
+}
+
+html.immersive-active .alpine-waypoint {
+    min-height: 92svh;
+    display: flex;
+    align-items: center;
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+}
+
+html.immersive-active .alpine-waypoint-left {
+    justify-content: flex-start;
+}
+
+html.immersive-active .alpine-waypoint-right {
+    justify-content: flex-end;
+}
+
+html.immersive-active .alpine-dock-card {
+    width: 100%;
+    max-width: 28rem;
+}
+
+/* Header mengambang bergaya editorial di atas diorama terbuka */
+html.immersive-active .alpine-section-banner {
+    background: rgba(13, 27, 56, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    border-radius: 1.5rem;
+    padding: 1.15rem 1.45rem;
+    box-shadow: 0 18px 36px -18px rgba(7, 17, 36, 0.65);
+}
+
+html.immersive-active .alpine-section-banner h2 {
+    color: #ffffff;
+}
+
+html.immersive-active .alpine-section-banner p {
+    color: rgba(226, 232, 240, 0.88);
+}
+
+/* Kartu khusus showcase 3D drag-to-orbit (#tipe-material & ALEX) */
+.alpine-orbit-pad {
+    position: relative;
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+}
+
+.alpine-orbit-pad:active {
+    cursor: grabbing;
+}
+
+/* Responsif layar kecil (< 1024px): kartu di paruh bawah agar paruh atas menampilkan gedung HD */
+@media (max-width: 1023px) {
+    html.immersive-active .alpine-waypoint {
+        min-height: 88svh;
+        align-items: flex-end;
+        justify-content: center;
+        padding-top: 38svh;
+        padding-bottom: 1.5rem;
+    }
+
+    html.immersive-active .alpine-dock-card {
+        max-width: 100%;
+    }
+
+    .alpine-tag span {
+        font-size: 0.58rem;
+        padding: 0.28rem 0.55rem;
+        letter-spacing: 0.12em;
+    }
+
+    .alpine-tag.is-shown i {
+        height: 22px;
+    }
+
+    #alpine-counter {
+        bottom: 3.45rem;
+        padding: 0.42rem 0.68rem;
+    }
+
+    .alpine-counter-sm {
+        font-size: 0.56rem;
+        min-width: 8.5rem;
+    }
+
+    .alpine-counter-word {
+        font-size: 0.76rem;
+    }
+
+    .alpine-counter-num {
+        font-size: 1.15rem;
+        height: 1.25rem;
+    }
+}
+
+/* 4. Veil Pemuatan Singkat (memudar <= 900ms) */
 .immersive-veil {
     position: fixed;
     inset: 0;
@@ -93,15 +481,15 @@ html.immersive-active.dark .glass-panel {
     visibility: hidden;
 }
 
-/* 3. Intro Sinematik Hero (setinggi viewport saat mode 3D aktif) */
+/* 5. Intro Sinematik Hero (setinggi viewport saat mode 3D aktif) */
 .immersive-hero-stage {
     position: relative;
     min-height: calc(100svh - 4.75rem);
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: space-between;
     padding-top: 5.5rem;
-    padding-bottom: 3rem;
+    padding-bottom: 2.25rem;
 }
 
 html.immersive-active .html-immersive-offset {
@@ -119,14 +507,10 @@ html.immersive-active .html-immersive-offset {
     width: 1.45rem;
     height: 2.3rem;
     border-radius: 9999px;
-    border: 2px solid rgba(0, 84, 166, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.65);
     display: flex;
     justify-content: center;
     padding-top: 0.35rem;
-}
-
-.dark .immersive-scroll-mouse {
-    border-color: rgba(147, 197, 253, 0.45);
 }
 
 .immersive-scroll-wheel {
@@ -152,7 +536,7 @@ html.immersive-active .html-immersive-offset {
     }
 }
 
-/* 4. Indikator Bab Vertikal di Sisi Kanan (Desktop) */
+/* 6. Station Rail / Indikator Bab Vertikal di Sisi Kanan (Desktop) */
 .immersive-chapter-rail {
     position: fixed;
     right: 1.25rem;
@@ -162,20 +546,14 @@ html.immersive-active .html-immersive-offset {
     display: none;
     flex-direction: column;
     align-items: flex-end;
-    gap: 0.5rem;
-    padding: 0.65rem 0.5rem;
+    gap: 0.55rem;
+    padding: 0.7rem 0.5rem;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.72);
+    background: rgba(13, 27, 56, 0.68);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(16, 20, 26, 0.08);
-    box-shadow: 0 10px 28px -12px rgba(16, 20, 26, 0.16);
-}
-
-.dark .immersive-chapter-rail {
-    background: rgba(21, 27, 36, 0.72);
-    border-color: rgba(255, 255, 255, 0.1);
-    box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 14px 32px -12px rgba(7, 17, 36, 0.65);
 }
 
 @media (min-width: 1280px) {
@@ -200,27 +578,19 @@ html.immersive-active .html-immersive-offset {
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 9999px;
-    background: rgba(100, 116, 139, 0.45);
+    background: rgba(226, 232, 240, 0.45);
     transition: transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1), height 0.28s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.dark .immersive-chapter-pip {
-    background: rgba(148, 163, 184, 0.4);
-}
-
 .immersive-chapter-dot:hover .immersive-chapter-pip {
-    background: #0054A6;
+    background: #93C5FD;
     transform: scale(1.25);
 }
 
-.dark .immersive-chapter-dot:hover .immersive-chapter-pip {
-    background: #93C5FD;
-}
-
 .immersive-chapter-dot.is-active .immersive-chapter-pip {
-    height: 1.45rem;
+    height: 1.55rem;
     background: #F47920;
-    box-shadow: 0 0 12px rgba(244, 121, 32, 0.55);
+    box-shadow: 0 0 0 3px rgba(244, 121, 32, 0.28), 0 0 14px rgba(244, 121, 32, 0.72);
 }
 
 .immersive-chapter-label {
@@ -231,20 +601,14 @@ html.immersive-active .html-immersive-offset {
     border-radius: 9999px;
     font-size: 0.7rem;
     font-weight: 700;
-    color: #10141A;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(16, 20, 26, 0.08);
-    box-shadow: 0 6px 16px -6px rgba(16, 20, 26, 0.16);
+    color: #ffffff;
+    background: rgba(13, 27, 56, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 6px 16px -6px rgba(7, 17, 36, 0.55);
     opacity: 0;
     transform: translateX(6px);
     pointer-events: none;
     transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.dark .immersive-chapter-label {
-    color: #F8FAFC;
-    background: rgba(21, 27, 36, 0.95);
-    border-color: rgba(255, 255, 255, 0.1);
 }
 
 .immersive-chapter-dot:hover .immersive-chapter-label,
@@ -253,7 +617,7 @@ html.immersive-active .html-immersive-offset {
     transform: translateX(0);
 }
 
-/* 5. Kontrol Mode Ringan (Pojok Kiri Bawah agar tidak menabrak tombol Chatbot ALEX di kanan bawah) */
+/* 7. Kontrol Mode Ringan (Pojok Kiri Bawah agar tidak menabrak tombol Chatbot ALEX di kanan bawah) */
 .immersive-controls {
     position: fixed;
     left: 1rem;
@@ -273,11 +637,11 @@ html.immersive-active .html-immersive-offset {
     font-size: 0.72rem;
     font-weight: 700;
     color: #334155;
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.9);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(16, 20, 26, 0.09);
-    box-shadow: 0 8px 20px -10px rgba(16, 20, 26, 0.22);
+    box-shadow: 0 8px 20px -10px rgba(16, 20, 26, 0.24);
     cursor: pointer;
     transition: transform 0.18s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
@@ -290,7 +654,7 @@ html.immersive-active .html-immersive-offset {
 
 .dark .immersive-mode-btn {
     color: #CBD5E1;
-    background: rgba(21, 27, 36, 0.88);
+    background: rgba(21, 27, 36, 0.9);
     border-color: rgba(255, 255, 255, 0.12);
     box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
 }
@@ -300,7 +664,7 @@ html.immersive-active .html-immersive-offset {
     border-color: rgba(244, 121, 32, 0.5);
 }
 
-/* 6. Lapisan Kedalaman DOM: Tilt 3D, Specular Highlight & Reveal */
+/* 8. Lapisan Kedalaman DOM: Tilt 3D, Specular Highlight & Reveal */
 .immersive-tilt-card {
     position: relative;
     transform-style: preserve-3d;
@@ -356,18 +720,27 @@ html.immersive-active .html-immersive-offset {
     transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 
-/* 7. Fallback Statis: Mode Ringan / Tanpa JS / Tanpa WebGL / Kurangi Gerakan */
+/* 9. Fallback Statis: Mode Ringan / Tanpa JS / Tanpa WebGL / Kurangi Gerakan */
 html:not(.immersive-active) #immersive-stage,
+html:not(.immersive-active) #alpine-hud,
 html:not(.immersive-active) .immersive-chapter-rail,
 html:not(.immersive-active) .immersive-veil,
 html:not(.immersive-active) .immersive-hero-stage,
+html:not(.immersive-active) .alpine-only-stage-spacer,
 html:not(.immersive-active):not(.immersive-off) #immersive-controls,
 html.immersive-off #immersive-stage,
+html.immersive-off #alpine-hud,
 html.immersive-off .immersive-chapter-rail,
 html.immersive-off .immersive-veil,
 html.immersive-off .immersive-hero-stage,
+html.immersive-off .alpine-only-stage-spacer,
 html.immersive-unsupported #immersive-controls {
     display: none !important;
+}
+
+/* Pratinjau mini gedung pada Mode Ringan otomatis tampil rapi dan tersembunyi di Mode 3D */
+html.immersive-active .alpine-light-preview {
+    display: none;
 }
 
 html.immersive-off .immersive-reveal-init,
@@ -381,9 +754,11 @@ html.immersive-off .immersive-magnetic {
 
 @media (prefers-reduced-motion: reduce) {
     #immersive-stage,
+    #alpine-hud,
     .immersive-chapter-rail,
     .immersive-veil,
     .immersive-hero-stage,
+    .alpine-only-stage-spacer,
     #immersive-controls {
         display: none !important;
     }

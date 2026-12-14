@@ -81,3 +81,46 @@ test('hd alpine diorama webp renders and official npk pelangi texture exist with
             ->and($size)->toBeLessThan(900 * 1024, "Asset too large: {$assetPath}");
     }
 });
+
+test('immersive stage renders seven alpine diorama layers, building pin tags, rolling counter, light trace, and controller module', function (): void {
+    $response = $this->get('/');
+
+    $response->assertOk()
+        ->assertSee('id="alpine-layers"', false)
+        ->assertSee('id="alpine-trace"', false)
+        ->assertSee('id="alpine-shade"', false)
+        ->assertSee('id="alpine-hud"', false)
+        ->assertSee('id="alpine-counter"', false)
+        ->assertSee('class="alpine-tag"', false)
+        ->assertSee('00-pkt-drone-overview.webp', false)
+        ->assertSee('01-gedung-perencanaan.webp', false)
+        ->assertSee('02-gedung-pengadaan.webp', false)
+        ->assertSee('03-gedung-receiving.webp', false)
+        ->assertSee('04-gedung-pergudangan.webp', false)
+        ->assertSee('05-gedung-invoicing.webp', false)
+        ->assertSee('06-pkt-twilight-finale.webp', false)
+        ->assertSee('MENARA PRILLING UREA')
+        ->assertSee('PINTU ROL RECEIVING')
+        ->assertSee('PINTU 3 · GUDANG SP 1/2')
+        ->assertDontSee('<noscript>', false);
+
+    for ($k = 0; $k <= 6; $k++) {
+        $response->assertSee('data-k="'.$k.'"', false);
+    }
+
+    $controllerPath = resource_path('js/immersive/scene/AlpineStageController.js');
+    expect(file_exists($controllerPath))->toBeTrue();
+
+    $controllerJs = file_get_contents($controllerPath);
+    expect($controllerJs)->toContain('export function computeCoverMetrics')
+        ->and($controllerJs)->toContain('export function clampLayerPan')
+        ->and($controllerJs)->toContain('export function projectTagToScreen')
+        ->and($controllerJs)->toContain('export function createAlpineStage');
+
+    $css = file_get_contents(resource_path('css/immersive.css'));
+    expect($css)->toContain('.alpine-layer')
+        ->and($css)->toContain('.alpine-tag')
+        ->and($css)->toContain('#alpine-counter')
+        ->and($css)->toContain('#alpine-trace')
+        ->and($css)->toContain('.alpine-waypoint');
+});
