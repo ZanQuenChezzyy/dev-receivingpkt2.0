@@ -5,6 +5,9 @@ namespace App\Filament\Resources\MaterialIssues\Tables;
 use App\Filament\Exports\ExportMaterialIssueBulkAction;
 use App\Filament\Exports\MaterialIssueExporter;
 use App\Models\MaterialIssue;
+use App\Models\SparepartWarehouse;
+use App\Models\User;
+use App\Services\SparepartLoanHandoverService;
 use App\Services\UserBadgeRenderer;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -15,6 +18,11 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
@@ -23,6 +31,8 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class MaterialIssuesTable
@@ -151,6 +161,61 @@ class MaterialIssuesTable
                     ->openUrlInNewTab()
                     ->visible(fn ($record) => $record->jenis_mir === 'digital'),
                 ActionGroup::make([
+                    Action::make('handoff_loan_to_sparepart_warehouse')
+                        ->label('Serahkan Peminjaman ke Pergudangan')
+                        ->icon('heroicon-o-arrows-right-left')
+                        ->color('success')
+                        ->visible(fn (): bool => Schema::hasTable('sparepart_warehouses') && Schema::hasTable('sparepart_loan_receipts'))
+                        ->fillForm(fn (MaterialIssue $record): array => [
+                            'borrower_name' => $record->diminta_oleh,
+                            'borrower_npk' => $record->npk,
+                            'borrower_unit' => trim(($record->departemen ?? '').' '.($record->bagian ?? '')),
+                            'material_code_sap' => $record->materialIssueDetails()->first()?->deliveryOrderReceiptDetail?->material_code ?? '',
+                            'description' => $record->materialIssueDetails()->first()?->deliveryOrderReceiptDetail?->description ?? '',
+                            'qty_borrowed' => (float) ($record->materialIssueDetails()->first()?->quantity_issued ?? 1),
+                            'uom' => $record->materialIssueDetails()->first()?->deliveryOrderReceiptDetail?->uoi ?? 'EA',
+                        ])
+                        ->schema([
+                            Select::make('sparepart_warehouse_id')
+                                ->label('Gudang Sparepart Tujuan (SLoc)')
+                                ->options(fn (): array => SparepartWarehouse::query()
+                                    ->where('is_active', true)
+                                    ->orderBy('storage_location')
+                                    ->get()
+                                    ->mapWithKeys(fn (SparepartWarehouse $wh): array => [
+                                        $wh->id => "{$wh->storage_location} — {$wh->name} ({$wh->group_name})",
+                                    ])
+                                    ->all())
+                                ->searchable()
+                                ->required(),
+                            TextInput::make('material_code_sap')->label('Kode Material SAP')->required(),
+                            TextInput::make('description')->label('Deskripsi Material')->required(),
+                            TextInput::make('qty_borrowed')->label('Qty Dipinjam')->numeric()->step('any')->required(),
+                            TextInput::make('uom')->label('Satuan (UoM)')->default('EA')->required(),
+                            TextInput::make('borrower_name')->label('Nama Peminjam')->required(),
+                            TextInput::make('borrower_npk')->label('NPK Peminjam'),
+                            TextInput::make('borrower_unit')->label('Unit Kerja Peminjam'),
+                            DatePicker::make('return_due_date')->label('Batas Pengembalian'),
+                            Textarea::make('notes')->label('Catatan Serah Terima')->rows(2),
+                        ])
+                        ->action(function (MaterialIssue $record, array $data): void {
+                            $user = Auth::user();
+                            if (! $user instanceof User) {
+                                return;
+                            }
+
+                            $loan = app(SparepartLoanHandoverService::class)->handoffFromReceiving([
+                                ...$data,
+                                'source_type' => 'receiving_loan',
+                                'material_issue_id' => $record->id,
+                            ], $user);
+
+                            Notification::make()
+                                ->title('Diserahkan ke Pergudangan Sparepart')
+                                ->body("Dokumen peminjaman {$loan->loan_no} telah dibuat dan menunggu konfirmasi gudang tujuan.")
+                                ->success()
+                                ->send();
+                        }),
                     ViewAction::make()
                         ->color('gray')
                         ->slideOver(),
