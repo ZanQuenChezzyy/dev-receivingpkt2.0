@@ -21,11 +21,11 @@
 @endphp
 
 <!-- 1. BENTO GRID 3 UNIT KERJA & FUNGSI PENDUKUNG DEPARTEMEN PP&P -->
-<section id="unit-ppp" class="relative z-10 py-6 sm:py-8">
+<section id="unit-ppp" data-scene-chapter="1" data-scene-title="{{ __('3 Unit PP&P') }}" class="relative z-10 py-6 sm:py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
 
         <!-- Calm Editorial Section Header -->
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div x-reveal class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
@@ -44,7 +44,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
             <!-- Card 1: Perencanaan PP&P -->
-            <article class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+            <article x-reveal="{ delay: 0 }" x-tilt="{ max: 7 }" class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
                 <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#0054A6]"></div>
 
                 <div class="space-y-4">
@@ -89,7 +89,7 @@
             </article>
 
             <!-- Card 2: Receiving PP&P -->
-            <article class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+            <article x-reveal="{ delay: 80 }" x-tilt="{ max: 7 }" class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
                 <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-[#F47920]"></div>
 
                 <div class="space-y-4">
@@ -135,7 +135,7 @@
             </article>
 
             <!-- Card 3: Pergudangan PP&P -->
-            <article class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
+            <article x-reveal="{ delay: 160 }" x-tilt="{ max: 7 }" class="pkt-bento-card relative overflow-hidden p-6 flex flex-col justify-between gap-5">
                 <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-emerald-600 dark:bg-emerald-500"></div>
 
                 <div class="space-y-4">
@@ -185,7 +185,7 @@
         <!-- Row 2: 2 Complementary Horizontal Bento Tiles (ISM & Vendor Management) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <!-- ISM Card -->
-            <div class="lg:col-span-6 pkt-bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4">
+            <div x-reveal="{ delay: 40 }" x-tilt="{ max: 5 }" class="lg:col-span-6 pkt-bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4">
                 <div class="w-11 h-11 rounded-2xl bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center shrink-0">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
@@ -207,7 +207,7 @@
             </div>
 
             <!-- Vendor Management Card -->
-            <div class="lg:col-span-6 pkt-bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4">
+            <div x-reveal="{ delay: 110 }" x-tilt="{ max: 5 }" class="lg:col-span-6 pkt-bento-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-start gap-4">
                 <div class="w-11 h-11 rounded-2xl bg-[#F47920]/12 dark:bg-[#F47920]/20 text-[#F47920] dark:text-orange-300 inline-flex items-center justify-center shrink-0">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -240,10 +240,11 @@
 </section>
 
 <!-- 2. TATA KELOLA, ALUR BISNIS, STRUKTUR ORGANISASI & PEDOMAN KERJA (PROGRESSIVE DISCLOSURE BENTO CARD) -->
-<section id="alur-kerja-ppp" class="relative z-10 py-6 sm:py-8">
+<section id="alur-kerja-ppp" data-scene-chapter="2" data-scene-title="{{ __('Alur Bisnis') }}" class="relative z-10 py-6 sm:py-8">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div
             x-data="{ activePanel: 'alur', unitFlow: 'perencanaan' }"
+            x-reveal
             class="pkt-bento-card p-6 sm:p-8 space-y-6"
         >
             <!-- Top Header + Apple Segmented Control -->

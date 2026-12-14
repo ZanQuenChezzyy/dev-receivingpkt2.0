@@ -53,13 +53,73 @@
         : url('/portal/login');
 @endphp
 
-<section class="relative z-10 pt-24 sm:pt-28 pb-6 sm:pb-8">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<section data-scene-chapter="0" data-scene-title="{{ __('Beranda') }}" class="relative z-10 pb-6 sm:pb-8">
+    <!-- Intro Sinematik 3D (Setinggi layar saat mode 3D aktif; tersembunyi otomatis pada Mode Ringan) -->
+    <div class="immersive-hero-stage max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="max-w-3xl mx-auto text-center flex flex-col items-center gap-5">
+            <div data-depth="0.18" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 dark:bg-[#151B24]/80 backdrop-blur-md border border-black/[0.08] dark:border-white/[0.12] shadow-sm">
+                <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
+                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#93C5FD]">
+                    {{ __('Kompartemen Manajemen Logistik • PT Pupuk Kalimantan Timur') }}
+                </span>
+            </div>
+
+            <div data-depth="0.34" class="space-y-3">
+                <p class="text-xs sm:text-sm font-bold uppercase tracking-[0.22em] text-[#F47920]">
+                    {{ __('Perencanaan · Penerimaan · Pergudangan') }}
+                </p>
+                <h2 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-[-0.035em] leading-[1.08] text-[#10141A] dark:text-white">
+                    {{ __('Pusat Layanan') }}
+                    <span class="block text-[#0054A6] dark:text-[#93C5FD]">{{ __('Departemen PP&P') }}</span>
+                </h2>
+            </div>
+
+            <p data-depth="0.22" class="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl bg-white/65 dark:bg-[#0D1117]/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-black/[0.05] dark:border-white/[0.08]">
+                {{ __('Alur logistik material dan jasa terpadu dari perencanaan kebutuhan, penerimaan dan pengujian mutu, hingga penyimpanan serta distribusi gudang.') }}
+            </p>
+
+            <div data-depth="0.14" class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <a
+                    href="{{ $heroPrimaryUrl }}"
+                    class="uiverse-cta-btn immersive-magnetic px-6 py-3 text-sm rounded-full"
+                >
+                    <span>{{ __('Masuk Dashboard') }}</span>
+                    <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                    </svg>
+                </a>
+
+                <button
+                    type="button"
+                    data-immersive-skip
+                    class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-sm font-semibold text-[#10141A] dark:text-white bg-white/80 dark:bg-[#151B24]/80 hover:bg-white dark:hover:bg-[#1E2735] backdrop-blur-md border border-black/[0.08] dark:border-white/[0.12] transition-colors cursor-pointer"
+                >
+                    <span>{{ __('Lewati Animasi') }}</span>
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="mt-12 flex justify-center">
+            <a href="#hero-bento-main" class="immersive-scroll-cue group text-slate-500 dark:text-slate-400 hover:text-[#F47920] transition-colors">
+                <span class="immersive-scroll-mouse" aria-hidden="true">
+                    <span class="immersive-scroll-wheel"></span>
+                </span>
+                <span class="text-[11px] font-bold uppercase tracking-[0.14em]">
+                    {{ __('Gulir untuk menjelajah') }}
+                </span>
+            </a>
+        </div>
+    </div>
+
+    <div id="hero-bento-main" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 html-immersive-offset">
         <!-- 12-Column Asymmetric Bento Hero (Synchronized 1:1 with Dashboard Row 1 Widgets) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
             <!-- Left Bento Card (8 Cols): Main Identity, Primary Actions & Self-Service Shortcuts -->
-            <div class="lg:col-span-8 pkt-bento-card relative overflow-hidden p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div x-reveal="{ delay: 0 }" x-tilt="{ max: 4 }" class="lg:col-span-8 pkt-bento-card relative overflow-hidden p-6 sm:p-8 flex flex-col justify-between gap-6">
                 <!-- Subtle PKT Corporate Ambient Glow & Top-Right Pattern Watermark (mirrors DashboardWelcomeBentoWidget) -->
                 <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.075),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.085),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.20),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.16),transparent_50%)]"></div>
                 <div class="pointer-events-none absolute -top-10 -right-10 w-56 h-56 select-none overflow-hidden">
@@ -97,7 +157,7 @@
                     <div class="flex flex-wrap items-center gap-3 pt-1">
                         <a
                             href="{{ $heroPrimaryUrl }}"
-                            class="uiverse-cta-btn px-6 py-3 text-sm rounded-full"
+                            class="uiverse-cta-btn immersive-magnetic px-6 py-3 text-sm rounded-full"
                         >
                             <span>{{ __('Masuk Dashboard') }}</span>
                             <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
@@ -175,7 +235,7 @@
             </div>
 
             <!-- Right Bento Card (4 Cols): Live Operational Snapshot (Mirrors DashboardCalendarClockWidget) -->
-            <div class="lg:col-span-4 pkt-bento-card relative overflow-hidden p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <div x-reveal="{ delay: 90 }" x-tilt="{ max: 5 }" class="lg:col-span-4 pkt-bento-card relative overflow-hidden p-5 sm:p-6 flex flex-col justify-between gap-4">
                 <!-- Signature Top PKT Gradient Strip -->
                 <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0054A6] via-[#0B67C2] to-[#F47920]"></div>
 

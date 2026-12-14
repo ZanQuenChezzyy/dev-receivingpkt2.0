@@ -102,6 +102,10 @@ html.immersive-active.dark .glass-panel {
     padding-bottom: 3rem;
 }
 
+html.immersive-active .html-immersive-offset {
+    padding-top: 1.5rem;
+}
+
 .immersive-scroll-cue {
     display: inline-flex;
     flex-direction: column;

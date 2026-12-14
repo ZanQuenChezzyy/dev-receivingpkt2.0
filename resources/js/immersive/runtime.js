@@ -6,6 +6,8 @@
  * dan menjamin pembersihan penuh (dispose) saat navigasi Livewire SPA.
  */
 
+import { initDomDepth } from './dom/depth.js';
+
 const STORAGE_KEY = 'pkt-immersive';
 
 /** @type {WeakMap<HTMLElement, Promise<{ destroy: () => void } | null>>} */
@@ -203,10 +205,9 @@ export function mountImmersiveHome(root) {
         const cleanups = [];
 
         try {
-            const [sceneModule, directorModule, depthModule] = await Promise.all([
+            const [sceneModule, directorModule] = await Promise.all([
                 import('./scene/LogisticsScene.js'),
                 import('./scroll/director.js'),
-                import('./dom/depth.js'),
             ]);
 
             if (destroyed || !document.body.contains(root)) {
@@ -227,9 +228,7 @@ export function mountImmersiveHome(root) {
             director = directorModule.createScrollDirector({ root, scene, tier });
 
             // Pasang interaksi DOM tambahan (parallax data-depth, CTA magnetik, highlight MTART)
-            if (typeof depthModule.initDomDepth === 'function') {
-                depthController = depthModule.initDomDepth({ root, scene, tier });
-            }
+            depthController = initDomDepth({ root, scene, tier });
 
             // Sinkronkan perubahan tema terang/gelap secara real-time
             const themeObserver = new MutationObserver(() => {

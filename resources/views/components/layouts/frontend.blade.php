@@ -66,6 +66,10 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    @if (request()->routeIs('home'))
+        @vite(['resources/css/immersive.css', 'resources/js/home-immersive.js'])
+    @endif
+
     <!-- 1. Jembatan CSS Filament -->
     @filamentStyles
 

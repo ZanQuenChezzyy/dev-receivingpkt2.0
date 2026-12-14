@@ -1,4 +1,6 @@
-<div class="relative w-full min-h-screen selection:bg-[#F47920] selection:text-white overflow-hidden">
+<div data-immersive-root class="relative w-full min-h-screen selection:bg-[#F47920] selection:text-white overflow-x-clip">
+    <!-- 0. PANGGUNG 3D IMMERSIVE & KONTROL -->
+    <x-frontend.immersive-stage />
 
     <!-- 1. HERO SECTION -->
     <x-frontend.hero />
@@ -8,7 +10,7 @@
 
     @auth
     <!-- 3. CORE SOLUTIONS & BENTO GRID SECTION -->
-    <section id="fitur-layanan" class="relative z-10 py-24 px-5 md:px-12 lg:px-24">
+    <section id="fitur-layanan" data-scene-chapter="3" data-scene-title="{{ __('Layanan Receiving') }}" class="relative z-10 py-24 px-5 md:px-12 lg:px-24">
 
 
         <div class="container mx-auto max-w-7xl relative z-10">
@@ -81,7 +83,7 @@
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
                 <!-- Card 1 (Large - Spans 2 Cols): Pelacakan PO & Dokumen Vendor Mandiri -->
-                <div class="lg:col-span-2 glass-panel p-8 sm:p-10 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 border border-white/80 dark:border-white/10 flex flex-col justify-between">
+                <div x-reveal="{ delay: 0 }" x-tilt="{ max: 5 }" class="lg:col-span-2 glass-panel p-8 sm:p-10 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 border border-white/80 dark:border-white/10 flex flex-col justify-between">
                     <div class="absolute -top-12 -right-12 w-56 h-56 bg-gradient-to-br from-[#F47920]/20 via-[#0A4F86]/15 to-transparent rounded-full blur-3xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10 flex flex-col justify-between h-full">
@@ -154,7 +156,7 @@
                 </div>
 
                 <!-- Card 2: Verifikasi DO & Kedatangan Fisik (1 Col) -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 60 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -top-10 -right-10 w-40 h-40 bg-[#0A4F86]/15 dark:bg-[#0A4F86]/30 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -183,7 +185,7 @@
                 </div>
 
                 <!-- Card 3: Invoicing Barang & Jasa (Mitraku & SA) -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 100 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -top-10 -left-10 w-40 h-40 bg-amber-500/10 dark:bg-amber-500/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -212,7 +214,7 @@
                 </div>
 
                 <!-- Card 4: Quality Control & Transmittal Lab -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 140 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -top-10 -left-10 w-40 h-40 bg-purple-500/10 dark:bg-purple-500/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -241,7 +243,7 @@
                 </div>
 
                 <!-- Card 5: Distribusi & Transmittal Gudang Tujuan -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 180 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-cyan-500/10 dark:bg-cyan-500/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -270,7 +272,7 @@
                 </div>
 
                 <!-- Card 6: Pengambilan Barang MIR Online -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 220 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-[#F47920]/15 dark:bg-[#F47920]/25 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -300,7 +302,7 @@
                 </div>
 
                 <!-- Card 7: Goods Receipt Slip (GRS / RDTV) -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 260 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -top-10 -right-10 w-40 h-40 bg-emerald-500/10 dark:bg-emerald-500/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -329,7 +331,7 @@
                 </div>
 
                 <!-- Card 8: ALEX — Asisten AI Receiving -->
-                <div class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
+                <div x-reveal="{ delay: 300 }" x-tilt="{ max: 6 }" class="glass-panel p-8 rounded-3xl relative overflow-hidden group hover:shadow-2xl transition-all duration-500 flex flex-col justify-between border border-white/80 dark:border-white/10">
                     <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-[#F47920]/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
 
                     <div class="relative z-10">
@@ -364,6 +366,8 @@
 
     <!-- 4. INTERACTIVE RECEIVING WORKFLOWS & DOCUMENT REQUIREMENTS (SESUAI PRESENTASI RESMI RECEIVING DEPT. PP&P) -->
     <section id="alur-proses"
+        data-scene-chapter="4"
+        data-scene-title="{{ __('Diagram SOP') }}"
         x-data="{ activePillar: 'barang', viewMode: 'flowchart', filterBranch: 'all', rdtvBranch: 'all', activeStep: 1 }"
         @select-pillar.window="activePillar = $event.detail"
         class="relative z-10 py-24 px-5 md:px-12 lg:px-24 bg-slate-100/60 dark:bg-slate-900/40 border-y border-slate-200/70 dark:border-white/5">
@@ -2258,9 +2262,9 @@
     @endauth
 
     <!-- 5. KATEGORI MATERIAL GUDANG (ZSP, ZRM, ZPM, ZSM, ZFP) -->
-    <section id="tipe-material" class="relative z-10 py-6 sm:py-8">
+    <section id="tipe-material" data-scene-chapter="5" data-scene-title="{{ __('Tipe Material') }}" class="relative z-10 py-6 sm:py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div x-reveal class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 <div>
                     <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
@@ -2277,7 +2281,7 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                 <!-- 1. ZSP: Sparepart -->
-                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                <div data-material="ZSP" tabindex="0" x-reveal="{ delay: 0 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F47920]/40">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-3.5">
                             <span class="w-10 h-10 rounded-xl bg-[#F47920]/12 text-[#F47920] inline-flex items-center justify-center">
@@ -2296,7 +2300,7 @@
                 </div>
 
                 <!-- 2. ZRM: Raw Material -->
-                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                <div data-material="ZRM" tabindex="0" x-reveal="{ delay: 60 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-3.5">
                             <span class="w-10 h-10 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 inline-flex items-center justify-center">
@@ -2315,7 +2319,7 @@
                 </div>
 
                 <!-- 3. ZPM: Packaging Material -->
-                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                <div data-material="ZPM" tabindex="0" x-reveal="{ delay: 120 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-violet-500/40">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-3.5">
                             <span class="w-10 h-10 rounded-xl bg-violet-500/12 text-violet-700 dark:text-violet-300 inline-flex items-center justify-center">
@@ -2334,7 +2338,7 @@
                 </div>
 
                 <!-- 4. ZSM: Support Material -->
-                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                <div data-material="ZSM" tabindex="0" x-reveal="{ delay: 180 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#0054A6]/40">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-3.5">
                             <span class="w-10 h-10 rounded-xl bg-[#0054A6]/12 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] inline-flex items-center justify-center">
@@ -2353,7 +2357,7 @@
                 </div>
 
                 <!-- 5. ZFP: Finish Product -->
-                <div class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5">
+                <div data-material="ZFP" tabindex="0" x-reveal="{ delay: 240 }" x-tilt="{ max: 8 }" class="pkt-bento-card p-5 flex flex-col justify-between gap-4 hover:-translate-y-0.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-500/40">
                     <div>
                         <div class="flex items-center justify-between gap-2 mb-3.5">
                             <span class="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 inline-flex items-center justify-center">
@@ -2375,9 +2379,9 @@
     </section>
 
     <!-- 6. ASISTEN ALEX SPOTLIGHT (BENTO CARD) -->
-    <section class="relative z-10 py-6 sm:py-10 pb-14">
+    <section data-scene-chapter="6" data-scene-title="{{ __('Asisten ALEX') }}" class="relative z-10 py-6 sm:py-10 pb-14">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="pkt-bento-card relative overflow-hidden p-6 sm:p-8">
+            <div x-reveal x-tilt="{ max: 4 }" class="pkt-bento-card relative overflow-hidden p-6 sm:p-8">
                 <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_100%,rgba(244,121,32,0.065),transparent_48%),radial-gradient(circle_at_100%_0%,rgba(0,84,166,0.065),transparent_48%)]"></div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
@@ -2412,7 +2416,7 @@
                                 <button
                                     type="button"
                                     onclick="startAiTour()"
-                                    class="uiverse-cta-btn px-5 py-2.5 text-sm rounded-full cursor-pointer"
+                                    class="uiverse-cta-btn immersive-magnetic px-5 py-2.5 text-sm rounded-full cursor-pointer"
                                 >
                                     <span>{{ __('Mulai Panduan ALEX') }}</span>
                                     <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
