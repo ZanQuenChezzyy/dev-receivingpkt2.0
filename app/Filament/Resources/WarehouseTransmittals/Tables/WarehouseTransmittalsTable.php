@@ -72,12 +72,14 @@ class WarehouseTransmittalsTable
                             'received' => 'Diterima (Sesuai)',
                             'discrepancy' => 'Selisih BOH',
                             'partially_received' => 'Diterima Sebagian',
+                            'legacy' => 'Arsip Lama',
                             default => 'Dikirim ke Gudang',
                         })
                         ->color(fn (?string $state): string => match ($state) {
                             'received' => 'success',
                             'discrepancy' => 'danger',
                             'partially_received' => 'warning',
+                            'legacy' => 'gray',
                             default => 'info',
                         })
                         ->description(fn ($record): ?string => $record->received_at

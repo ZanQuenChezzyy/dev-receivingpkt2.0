@@ -80,11 +80,11 @@ class SparepartDashboard extends Page
         if (Schema::hasTable('sparepart_issues')) {
             $pendingRutinMir = SparepartIssue::query()
                 ->where('issue_type', SparepartIssue::TYPE_RUTIN)
-                ->where('status', '!=', SparepartIssue::STATUS_ISSUED)
+                ->whereNotIn('status', [SparepartIssue::STATUS_ISSUED, SparepartIssue::STATUS_CANCELLED])
                 ->count();
             $pendingTaMir = SparepartIssue::query()
                 ->where('issue_type', SparepartIssue::TYPE_TA)
-                ->where('status', '!=', SparepartIssue::STATUS_ISSUED)
+                ->whereNotIn('status', [SparepartIssue::STATUS_ISSUED, SparepartIssue::STATUS_CANCELLED])
                 ->count();
         }
 
@@ -105,7 +105,7 @@ class SparepartDashboard extends Page
             $issueAgg = Schema::hasTable('sparepart_issues')
                 ? DB::table('sparepart_issues')
                     ->selectRaw('sparepart_warehouse_id, COUNT(*) as open_mir')
-                    ->where('status', '!=', SparepartIssue::STATUS_ISSUED)
+                    ->whereNotIn('status', [SparepartIssue::STATUS_ISSUED, SparepartIssue::STATUS_CANCELLED])
                     ->groupBy('sparepart_warehouse_id')
                     ->get()
                     ->keyBy('sparepart_warehouse_id')

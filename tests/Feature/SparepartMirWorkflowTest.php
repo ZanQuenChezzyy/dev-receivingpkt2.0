@@ -209,6 +209,12 @@ test('Write-scope forbids Staff 1 from inspecting or editing 3C01 TA MIR while a
     $this->get(route('filament.warehouse_sparepart.issues.print', $taIssue))
         ->assertOk()
         ->assertHeader('content-type', 'application/pdf');
+
+    // User without warehouse view permission is forbidden from printing MIR PDF
+    $outsider = User::factory()->create(['npk' => '3600099', 'is_active' => true]);
+    $this->actingAs($outsider)
+        ->get(route('filament.warehouse_sparepart.issues.print', $taIssue))
+        ->assertForbidden();
 });
 
 test('Public MIR Sparepart form at /pengambilan-barang/mir-sparepart warns on negative BOH and creates per-warehouse MIR', function (): void {

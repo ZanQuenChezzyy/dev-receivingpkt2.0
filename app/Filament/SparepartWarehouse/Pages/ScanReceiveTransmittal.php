@@ -158,6 +158,24 @@ class ScanReceiveTransmittal extends Page
             return;
         }
 
+        // Validasi input qty_received tidak kosong dan numerik non-negatif untuk item yang masih pending
+        foreach ($transmittal->items as $item) {
+            if (in_array($item->receive_status, ['matched', 'discrepancy'], true)) {
+                continue;
+            }
+
+            $rawQty = $this->itemInputs[$item->id]['qty_received'] ?? '';
+            if (trim((string) $rawQty) === '' || ! is_numeric($rawQty) || (float) $rawQty < 0) {
+                Notification::make()
+                    ->title('Qty Terima Tidak Valid')
+                    ->body('Pastikan setiap item yang belum diterima memiliki angka Qty Terima yang valid (>= 0).')
+                    ->danger()
+                    ->send();
+
+                return;
+            }
+        }
+
         try {
             $result = app(SparepartTransmittalHandoverService::class)->confirmReceipt(
                 transmittal: $transmittal,
@@ -177,6 +195,16 @@ class ScanReceiveTransmittal extends Page
         }
 
         $this->loadTransmittal($transmittal->id);
+
+        if ($result['matched'] === 0 && $result['discrepancies'] === 0 && $result['skipped'] > 0) {
+            Notification::make()
+                ->title('Transmittal Sudah Diterima Sebelumnya')
+                ->body("Seluruh item ({$result['skipped']}) pada transmittal ini sudah diproses sebelumnya. Saldo BOH tidak digandakan.")
+                ->info()
+                ->send();
+
+            return;
+        }
 
         if ($result['discrepancies'] > 0) {
             Notification::make()
@@ -204,11 +232,13 @@ class ScanReceiveTransmittal extends Page
         $access = app(SparepartWarehouseAccessService::class);
         $allowedGroups = $user instanceof User ? $access->assignedGroupCodes($user) : [];
 
-        $manageableWarehouses = SparepartWarehouse::query()
-            ->where('is_active', true)
-            ->when($allowedGroups !== [], fn ($q) => $q->whereIn('group_code', $allowedGroups))
-            ->orderBy('storage_location')
-            ->get();
+        $manageableWarehouses = $allowedGroups !== []
+            ? SparepartWarehouse::query()
+                ->where('is_active', true)
+                ->whereIn('group_code', $allowedGroups)
+                ->orderBy('storage_location')
+                ->get()
+            : collect();
 
         $activeTransmittal = $this->activeTransmittalId
             ? WarehouseTransmittal::query()

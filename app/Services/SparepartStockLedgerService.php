@@ -68,7 +68,7 @@ class SparepartStockLedgerService
                 ->first();
 
             if (! $stock instanceof SparepartStock) {
-                $stock = SparepartStock::query()->create([
+                SparepartStock::query()->insertOrIgnore([
                     'sparepart_warehouse_id' => $warehouse->id,
                     'material_code_sap' => $cleanCode,
                     'description' => $description ?: $cleanCode,
@@ -77,7 +77,15 @@ class SparepartStockLedgerService
                     'qty_issued_total' => 0,
                     'bin_lokasi' => $binLokasi,
                     'sap_storage_label' => "{$warehouse->storage_location} - {$warehouse->name}",
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
+
+                $stock = SparepartStock::query()
+                    ->where('sparepart_warehouse_id', $warehouse->id)
+                    ->where('material_code_sap', $cleanCode)
+                    ->lockForUpdate()
+                    ->firstOrFail();
             }
 
             $newBoh = round((float) $stock->qty_boh + $qty, 4);
@@ -177,7 +185,7 @@ class SparepartStockLedgerService
                 ->first();
 
             if (! $stock instanceof SparepartStock) {
-                $stock = SparepartStock::query()->create([
+                SparepartStock::query()->insertOrIgnore([
                     'sparepart_warehouse_id' => $warehouse->id,
                     'material_code_sap' => $cleanCode,
                     'description' => $description ?: $cleanCode,
@@ -185,7 +193,15 @@ class SparepartStockLedgerService
                     'qty_boh' => 0,
                     'qty_issued_total' => 0,
                     'sap_storage_label' => "{$warehouse->storage_location} - {$warehouse->name}",
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
+
+                $stock = SparepartStock::query()
+                    ->where('sparepart_warehouse_id', $warehouse->id)
+                    ->where('material_code_sap', $cleanCode)
+                    ->lockForUpdate()
+                    ->firstOrFail();
             }
 
             $bohBefore = round((float) $stock->qty_boh, 4);

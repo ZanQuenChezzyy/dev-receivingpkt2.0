@@ -197,7 +197,11 @@ test('Scan Terima Transmittal matching BOH posts to stock, stock card, receipt, 
         ->and(SparepartStockCard::query()->where('material_code_sap', '40000111')->where('movement_type', 'in')->count())->toBe(1)
         ->and($transmittal->fresh()->handover_status)->toBe('received');
 
-    // Re-scan / re-confirm same item must be idempotent (NO duplicate BOH or stock card)
+    // Re-scan / re-confirm same item by another user must be idempotent AND preserve original received_by / received_at
+    $originalReceivedBy = $transmittal->fresh()->received_by;
+    $avp = User::factory()->create(['npk' => '3400099', 'is_active' => true]);
+    $avp->assignRole(PortalAccessService::ROLE_AVP_GUDANG_SP);
+
     $second = $service->confirmReceipt(
         transmittal: $transmittal->fresh(),
         targetWarehouse: $wh3b01,
@@ -207,10 +211,11 @@ test('Scan Terima Transmittal matching BOH posts to stock, stock card, receipt, 
                 'bin_lokasi' => 'R2-B1',
             ],
         ],
-        receiver: $staff1,
+        receiver: $avp,
     );
 
     expect($second['skipped'])->toBe(1)
+        ->and($transmittal->fresh()->received_by)->toBe($originalReceivedBy)
         ->and((float) $stock->fresh()->qty_boh)->toBe(10.0)
         ->and(SparepartStockCard::query()->where('material_code_sap', '40000111')->count())->toBe(1);
 });
@@ -290,6 +295,7 @@ test('Staff Gudang Sparepart 1 is forbidden from confirming transmittal receipt 
     $staff1 = User::factory()->create(['npk' => '3400020', 'is_active' => true]);
     $staff1->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
 
+    $wh3b01 = SparepartWarehouse::query()->where('storage_location', '3B01')->firstOrFail();
     $wh3c01 = SparepartWarehouse::query()->where('storage_location', '3C01')->firstOrFail();
     $dest2 = WarehouseDestination::query()->where('name', 'GUDANG SPAREPART 2')->firstOrFail();
 
@@ -306,9 +312,18 @@ test('Staff Gudang Sparepart 1 is forbidden from confirming transmittal receipt 
         'receive_status' => 'pending',
     ]);
 
+    // Blocked when passing GS2 warehouse
     expect(fn () => app(SparepartTransmittalHandoverService::class)->confirmReceipt(
         transmittal: $transmittal,
         targetWarehouse: $wh3c01,
+        itemsPayload: [$item->id => ['qty_received' => 5]],
+        receiver: $staff1,
+    ))->toThrow(AuthorizationException::class);
+
+    // Blocked even if Staff 1 tries to hijack GS2 transmittal by choosing their own GS1 warehouse (3B01)
+    expect(fn () => app(SparepartTransmittalHandoverService::class)->confirmReceipt(
+        transmittal: $transmittal,
+        targetWarehouse: $wh3b01,
         itemsPayload: [$item->id => ['qty_received' => 5]],
         receiver: $staff1,
     ))->toThrow(AuthorizationException::class);

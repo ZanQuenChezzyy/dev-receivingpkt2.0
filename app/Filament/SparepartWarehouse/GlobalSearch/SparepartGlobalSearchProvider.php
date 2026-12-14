@@ -15,6 +15,7 @@ use Filament\GlobalSearch\Providers\Contracts\GlobalSearchProvider;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -179,7 +180,7 @@ class SparepartGlobalSearchProvider implements GlobalSearchProvider
      */
     private function searchIssues(array $terms): Collection
     {
-        if (! $this->hasTable('sparepart_issues')) {
+        if (! $this->hasTable('sparepart_issues') || ! Auth::user()?->can('View Any Sparepart Issue')) {
             return collect();
         }
 

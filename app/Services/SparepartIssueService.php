@@ -24,10 +24,11 @@ class SparepartIssueService
         $last = SparepartIssue::query()
             ->where('mir_number', 'like', $prefix.'%')
             ->orderByDesc('id')
+            ->lockForUpdate()
             ->first();
 
         $seq = 1;
-        if ($last instanceof SparepartIssue && preg_match('/\/(\d{4})$/', $last->mir_number, $m)) {
+        if ($last instanceof SparepartIssue && preg_match('/\/(\d+)$/', $last->mir_number, $m)) {
             $seq = ((int) $m[1]) + 1;
         }
 
@@ -47,8 +48,15 @@ class SparepartIssueService
         ?User $actor = null,
         bool $enforceWarehouseScope = true,
     ): SparepartIssue {
-        if ($items === []) {
-            throw new InvalidArgumentException('Minimal satu item material harus diisi untuk membuat MIR.');
+        $validItems = array_values(array_filter($items, static function (array $rawItem): bool {
+            $materialCode = trim((string) ($rawItem['material_code_sap'] ?? ''));
+            $qty = (float) ($rawItem['qty_issued'] ?? $rawItem['qty_requested'] ?? 0);
+
+            return $materialCode !== '' && $qty > 0;
+        }));
+
+        if ($validItems === []) {
+            throw new InvalidArgumentException('Minimal satu item material valid (qty > 0) harus diisi untuk membuat MIR.');
         }
 
         $warehouse = SparepartWarehouse::query()->find($header['sparepart_warehouse_id'] ?? null);
@@ -60,7 +68,7 @@ class SparepartIssueService
             $this->accessService->assertCanManageWarehouse($actor, $warehouse);
         }
 
-        return DB::transaction(function () use ($header, $items, $warehouse, $actor): SparepartIssue {
+        return DB::transaction(function () use ($header, $validItems, $warehouse, $actor): SparepartIssue {
             $issueType = in_array($header['issue_type'] ?? 'rutin', [SparepartIssue::TYPE_RUTIN, SparepartIssue::TYPE_TA], true)
                 ? (string) $header['issue_type']
                 : SparepartIssue::TYPE_RUTIN;
@@ -95,7 +103,7 @@ class SparepartIssueService
 
             $hasNegativeOverride = false;
 
-            foreach ($items as $rawItem) {
+            foreach ($validItems as $rawItem) {
                 $materialCode = trim((string) ($rawItem['material_code_sap'] ?? ''));
                 $qtyRequested = round((float) ($rawItem['qty_requested'] ?? $rawItem['qty_issued'] ?? 0), 4);
                 $qtyIssued = round((float) ($rawItem['qty_issued'] ?? $qtyRequested), 4);

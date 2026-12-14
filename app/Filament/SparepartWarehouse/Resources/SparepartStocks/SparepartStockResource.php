@@ -27,6 +27,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Unique;
 use UnitEnum;
 
 class SparepartStockResource extends Resource
@@ -87,6 +88,12 @@ class SparepartStockResource extends Resource
                             ->label('Kode Material SAP')
                             ->required()
                             ->maxLength(64)
+                            ->unique(
+                                table: SparepartStock::class,
+                                column: 'material_code_sap',
+                                ignoreRecord: true,
+                                modifyRuleUsing: fn (Unique $rule, callable $get): Unique => $rule->where('sparepart_warehouse_id', $get('sparepart_warehouse_id')),
+                            )
                             ->disabled(fn (string $operation): bool => $operation === 'edit'),
 
                         TextInput::make('description')

@@ -22,10 +22,11 @@ class SparepartLoanHandoverService
         $last = SparepartLoanReceipt::query()
             ->where('loan_no', 'like', $prefix.'%')
             ->orderByDesc('id')
+            ->lockForUpdate()
             ->first();
 
         $seq = 1;
-        if ($last instanceof SparepartLoanReceipt && preg_match('/\/(\d{4})$/', $last->loan_no, $m)) {
+        if ($last instanceof SparepartLoanReceipt && preg_match('/\/(\d+)$/', $last->loan_no, $m)) {
             $seq = ((int) $m[1]) + 1;
         }
 

@@ -40,6 +40,7 @@ class SparepartSpreadsheetImportService
 
         $dir = rtrim($directory, '/\\');
         $summary = [
+            'master_warehouses' => SparepartWarehouse::query()->count(),
             'master_users' => 0,
             'master_planners' => 0,
             'master_plant_areas' => 0,
@@ -159,7 +160,7 @@ class SparepartSpreadsheetImportService
                 'qty_issued_total' => $this->parseNumber($this->pick($row, ['QTY_DIAMBIL', 'QTY_ISSUED_TOTAL'])),
                 'bin_lokasi' => ($bin = $this->cleanString($this->pick($row, ['BIN_LOKASI', 'BIN']))) !== null ? mb_substr($bin, 0, 120) : null,
                 'old_stock_no' => ($old = $this->cleanString($this->pick($row, ['OLD_STOCK_NO']))) !== null ? mb_substr($old, 0, 120) : null,
-                'sap_storage_label' => $storageLabel !== null ? mb_substr($storageLabel, 0, 150) : $namaGudang,
+                'sap_storage_label' => ($label = $storageLabel ?? $namaGudang) !== null ? mb_substr($label, 0, 150) : null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -481,7 +482,7 @@ class SparepartSpreadsheetImportService
                     ? SparepartIssue::STATUS_ISSUED
                     : SparepartIssue::STATUS_PENDING_INSPECTION;
 
-                $mirNumber = 'IMP-'.$tag.'-'.str_pad((string) $lineNo, 5, '0', STR_PAD_LEFT);
+                $mirNumber = 'IMP-'.$tag.'-'.Str::upper(substr($hash, 0, 12));
                 $warehouseId = $this->resolveWarehouseId($gudangAsal, $gudangAsal);
 
                 $issue = SparepartIssue::query()->create([
@@ -640,7 +641,7 @@ class SparepartSpreadsheetImportService
     {
         foreach ($keys as $key) {
             $upper = Str::upper($key);
-            if (array_key_exists($upper, $row)) {
+            if (array_key_exists($upper, $row) && trim($row[$upper]) !== '') {
                 return $row[$upper];
             }
         }
@@ -669,6 +670,7 @@ class SparepartSpreadsheetImportService
             return 0.0;
         }
 
+        $isAccountingNegative = preg_match('/^\(.*\)$/', $clean) === 1;
         $stripped = preg_replace('/[^\d.,\-]/', '', $clean) ?? '';
         if ($stripped === '' || $stripped === '-') {
             return 0.0;
@@ -692,7 +694,13 @@ class SparepartSpreadsheetImportService
             $stripped = str_replace('.', '', $stripped);
         }
 
-        return is_numeric($stripped) ? round((float) $stripped, 4) : 0.0;
+        if (! is_numeric($stripped)) {
+            return 0.0;
+        }
+
+        $num = round((float) $stripped, 4);
+
+        return $isAccountingNegative ? -abs($num) : $num;
     }
 
     private function parseDate(?string $value): ?Carbon

@@ -87,12 +87,14 @@ class SparepartLoanReceiptResource extends Resource
                                     ->all();
                             })
                             ->searchable()
-                            ->required(),
+                            ->required()
+                            ->disabled(fn (?SparepartLoanReceipt $record): bool => $record !== null && ($record->stock_posted || $record->status !== SparepartLoanReceipt::STATUS_WAITING)),
 
                         TextInput::make('material_code_sap')
                             ->label('Kode Material SAP')
                             ->required()
-                            ->maxLength(64),
+                            ->maxLength(64)
+                            ->disabled(fn (?SparepartLoanReceipt $record): bool => $record !== null && ($record->stock_posted || $record->status !== SparepartLoanReceipt::STATUS_WAITING)),
 
                         TextInput::make('uom')
                             ->label('Satuan (UoM)')
@@ -110,7 +112,9 @@ class SparepartLoanReceiptResource extends Resource
                             ->label('Qty Dipinjam / Diserahkan')
                             ->numeric()
                             ->step('any')
-                            ->required(),
+                            ->minValue(0.0001)
+                            ->required()
+                            ->disabled(fn (?SparepartLoanReceipt $record): bool => $record !== null && ($record->stock_posted || $record->status !== SparepartLoanReceipt::STATUS_WAITING)),
 
                         TextInput::make('bin_lokasi')
                             ->label('Bin Lokasi Penyimpanan')
@@ -208,6 +212,7 @@ class SparepartLoanReceiptResource extends Resource
 
                         return $record->status === SparepartLoanReceipt::STATUS_WAITING
                             && $user instanceof User
+                            && $user->can('Update Sparepart Loan Receipt')
                             && $record->warehouse !== null
                             && app(SparepartWarehouseAccessService::class)->canManageWarehouse($user, $record->warehouse);
                     })
@@ -254,6 +259,7 @@ class SparepartLoanReceiptResource extends Resource
 
                         return $record->status === SparepartLoanReceipt::STATUS_RECEIVED
                             && $user instanceof User
+                            && $user->can('Update Sparepart Loan Receipt')
                             && $record->warehouse !== null
                             && app(SparepartWarehouseAccessService::class)->canManageWarehouse($user, $record->warehouse);
                     })

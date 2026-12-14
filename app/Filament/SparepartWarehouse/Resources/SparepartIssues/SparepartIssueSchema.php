@@ -68,7 +68,8 @@ class SparepartIssueSchema
                                 SparepartIssue::TYPE_TA => 'Pengambilan Turn Around (TA)',
                             ])
                             ->default($defaultIssueType)
-                            ->required(),
+                            ->required()
+                            ->disabled(fn (string $operation): bool => $operation === 'edit'),
 
                         TextInput::make('reservation_no')
                             ->label('No. Reservasi SAP')

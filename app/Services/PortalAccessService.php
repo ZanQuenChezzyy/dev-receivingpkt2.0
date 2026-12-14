@@ -463,7 +463,7 @@ class PortalAccessService
             }
 
             $count = DB::table('warehouse_transmittals')
-                ->whereIn('handover_status', ['sent', 'discrepancy'])
+                ->whereIn('handover_status', ['sent', 'partially_received', 'discrepancy'])
                 ->count();
 
             return $count > 0 ? $count : null;

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\WarehouseTransmittal;
 use App\Models\WarehouseTransmittalItem;
 use Filament\Notifications\Notification;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -113,6 +114,22 @@ class SparepartTransmittalHandoverService
         ?string $handoverNotes = null,
     ): array {
         $this->accessService->assertCanManageWarehouse($receiver, $targetWarehouse);
+
+        // Pastikan gudang tujuan yang dipilih cocok dengan tujuan transmittal Receiving (cegah pembajakan lintas grup gudang)
+        $expectedWarehouse = $this->resolveDefaultTargetWarehouse($transmittal);
+        $expectedGroup = $expectedWarehouse
+            ? $this->accessService->resolveGroupCode($expectedWarehouse)
+            : $this->accessService->resolveGroupCode($transmittal->destination?->name);
+
+        if ($expectedGroup !== null) {
+            $this->accessService->assertCanManageWarehouse($receiver, $expectedGroup);
+
+            if ($targetWarehouse->group_code !== $expectedGroup) {
+                throw new AuthorizationException(
+                    "Transmittal {$transmittal->transmittal_no} ditujukan untuk grup {$expectedGroup}, bukan {$targetWarehouse->group_code} ({$targetWarehouse->storage_location})."
+                );
+            }
+        }
 
         $discrepancySummaries = [];
 
@@ -229,6 +246,16 @@ class SparepartTransmittalHandoverService
                 } else {
                     $matched++;
                 }
+            }
+
+            // Bila seluruh item sudah diterima sebelumnya (idempoten), jangan menimpa jejak audit penerimaan asli
+            if ($matched === 0 && $discrepancies === 0 && $skipped > 0) {
+                return [
+                    'status' => $lockedTransmittal->handover_status ?: 'received',
+                    'matched' => 0,
+                    'discrepancies' => 0,
+                    'skipped' => $skipped,
+                ];
             }
 
             // Rekomputasi status keseluruhan transmittal dari seluruh item

@@ -176,9 +176,10 @@
                     <button
                         type="button"
                         wire:click="confirmReceipt"
-                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition-colors cursor-pointer"
+                        @disabled(! $canManageSelected)
+                        class="inline-flex items-center justify-center gap-2 rounded-xl {{ $canManageSelected ? 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer' : 'bg-slate-400 cursor-not-allowed' }} px-5 py-2.5 text-sm font-bold text-white transition-colors"
                     >
-                        <span>Konfirmasi Terima &amp; Posting ke BOH</span>
+                        <span>{{ $canManageSelected ? 'Konfirmasi Terima & Posting ke BOH' : 'Hanya Baca (Di Luar Grup Gudang Anda)' }}</span>
                     </button>
                 </div>
             </div>

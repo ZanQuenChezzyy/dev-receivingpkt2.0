@@ -76,6 +76,15 @@ class PublicSparepartMirForm extends Component
         $this->items = array_values($this->items);
     }
 
+    public function updatedSparepartWarehouseId(): void
+    {
+        foreach (array_keys($this->items) as $index) {
+            if (trim((string) ($this->items[$index]['material_code_sap'] ?? '')) !== '') {
+                $this->lookupMaterial($index);
+            }
+        }
+    }
+
     public function updatedRequesterNpk(string $value): void
     {
         $clean = trim($value);

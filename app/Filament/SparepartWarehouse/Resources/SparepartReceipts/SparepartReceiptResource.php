@@ -73,7 +73,8 @@ class SparepartReceiptResource extends Resource
                                     ->all();
                             })
                             ->searchable()
-                            ->required(),
+                            ->required()
+                            ->disabled(fn (string $operation): bool => $operation === 'edit'),
 
                         DatePicker::make('inspection_date')
                             ->label('Tanggal Pengecekan Material')
@@ -90,7 +91,8 @@ class SparepartReceiptResource extends Resource
                         TextInput::make('material_code_sap')
                             ->label('Kode Material SAP')
                             ->required()
-                            ->maxLength(64),
+                            ->maxLength(64)
+                            ->disabled(fn (string $operation): bool => $operation === 'edit'),
 
                         TextInput::make('uom')
                             ->label('Satuan (UoM)')
@@ -108,7 +110,9 @@ class SparepartReceiptResource extends Resource
                             ->label('Qty Diterima')
                             ->numeric()
                             ->step('any')
-                            ->required(),
+                            ->minValue(0.0001)
+                            ->required()
+                            ->disabled(fn (string $operation): bool => $operation === 'edit'),
 
                         TextInput::make('location')
                             ->label('Lokasi / Bin')

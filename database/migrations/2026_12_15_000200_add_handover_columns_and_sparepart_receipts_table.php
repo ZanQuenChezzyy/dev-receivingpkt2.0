@@ -2,13 +2,18 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        $addedHandoverStatus = false;
+
         if (Schema::hasTable('warehouse_transmittals')) {
+            $addedHandoverStatus = ! Schema::hasColumn('warehouse_transmittals', 'handover_status');
+
             Schema::table('warehouse_transmittals', function (Blueprint $table): void {
                 if (! Schema::hasColumn('warehouse_transmittals', 'handover_status')) {
                     $table->string('handover_status', 32)->default('sent')->index();
@@ -35,6 +40,13 @@ return new class extends Migration
                     $table->text('handover_notes')->nullable();
                 }
             });
+
+            // Tandai transmittal historis sebelum cutover sebagai 'legacy' agar tidak membanjiri antrean baru
+            if ($addedHandoverStatus) {
+                DB::table('warehouse_transmittals')
+                    ->whereNull('dispatched_at')
+                    ->update(['handover_status' => 'legacy']);
+            }
         }
 
         if (Schema::hasTable('warehouse_transmittal_items')) {
@@ -114,6 +126,12 @@ return new class extends Migration
 
         if (Schema::hasTable('warehouse_transmittal_items')) {
             Schema::table('warehouse_transmittal_items', function (Blueprint $table): void {
+                if (Schema::hasColumn('warehouse_transmittal_items', 'received_by')) {
+                    try {
+                        $table->dropForeign(['received_by']);
+                    } catch (Throwable) {
+                    }
+                }
                 foreach (['qty_sent', 'qty_received', 'qty_discrepancy', 'receive_status', 'assigned_bin_lokasi', 'received_at', 'received_by', 'discrepancy_notes'] as $col) {
                     if (Schema::hasColumn('warehouse_transmittal_items', $col)) {
                         $table->dropColumn($col);
@@ -124,6 +142,14 @@ return new class extends Migration
 
         if (Schema::hasTable('warehouse_transmittals')) {
             Schema::table('warehouse_transmittals', function (Blueprint $table): void {
+                foreach (['target_sparepart_warehouse_id', 'received_by'] as $fkCol) {
+                    if (Schema::hasColumn('warehouse_transmittals', $fkCol)) {
+                        try {
+                            $table->dropForeign([$fkCol]);
+                        } catch (Throwable) {
+                        }
+                    }
+                }
                 foreach (['handover_status', 'target_sparepart_warehouse_id', 'dispatched_at', 'received_at', 'received_by', 'handover_notes'] as $col) {
                     if (Schema::hasColumn('warehouse_transmittals', $col)) {
                         $table->dropColumn($col);

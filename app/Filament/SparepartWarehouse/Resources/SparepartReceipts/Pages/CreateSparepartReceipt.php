@@ -10,7 +10,9 @@ use App\Models\User;
 use App\Services\SparepartStockLedgerService;
 use App\Services\SparepartWarehouseAccessService;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class CreateSparepartReceipt extends CreateRecord
 {
@@ -18,9 +20,8 @@ class CreateSparepartReceipt extends CreateRecord
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
      */
-    protected function mutateFormDataBeforeCreate(array $data): array
+    protected function handleRecordCreation(array $data): Model
     {
         $user = Auth::user();
         $warehouse = SparepartWarehouse::query()->find($data['sparepart_warehouse_id'] ?? null);
@@ -29,36 +30,33 @@ class CreateSparepartReceipt extends CreateRecord
             app(SparepartWarehouseAccessService::class)->assertCanManageWarehouse($user, $warehouse);
         }
 
-        $data['status'] = 'manual';
-        $data['qty_sent'] = $data['qty_received'] ?? 0;
-        $data['qty_discrepancy'] = 0;
-        $data['received_by'] = Auth::id();
+        return DB::transaction(function () use ($data, $warehouse, $user): SparepartReceipt {
+            $data['status'] = 'manual';
+            $data['qty_sent'] = $data['qty_received'] ?? 0;
+            $data['qty_discrepancy'] = 0;
+            $data['received_by'] = Auth::id();
 
-        return $data;
-    }
+            /** @var SparepartReceipt $receipt */
+            $receipt = SparepartReceipt::query()->create($data);
 
-    protected function afterCreate(): void
-    {
-        /** @var SparepartReceipt $receipt */
-        $receipt = $this->record;
-        $warehouse = $receipt->warehouse;
-        $user = Auth::user();
+            if ($warehouse instanceof SparepartWarehouse && (float) $receipt->qty_received > 0) {
+                app(SparepartStockLedgerService::class)->recordIn(
+                    warehouse: $warehouse,
+                    materialCode: $receipt->material_code_sap,
+                    description: $receipt->description,
+                    uom: $receipt->uom,
+                    qty: (float) $receipt->qty_received,
+                    referenceNo: $receipt->po_number ?: $receipt->document_no,
+                    actor: $user instanceof User ? $user : null,
+                    binLokasi: $receipt->location,
+                    movementType: SparepartStockCard::MOVEMENT_IN,
+                    sourceType: SparepartReceipt::class,
+                    sourceId: $receipt->id,
+                    notes: 'Penerimaan manual gudang',
+                );
+            }
 
-        if ($warehouse instanceof SparepartWarehouse && (float) $receipt->qty_received > 0) {
-            app(SparepartStockLedgerService::class)->recordIn(
-                warehouse: $warehouse,
-                materialCode: $receipt->material_code_sap,
-                description: $receipt->description,
-                uom: $receipt->uom,
-                qty: (float) $receipt->qty_received,
-                referenceNo: $receipt->po_number ?: $receipt->document_no,
-                actor: $user instanceof User ? $user : null,
-                binLokasi: $receipt->location,
-                movementType: SparepartStockCard::MOVEMENT_IN,
-                sourceType: SparepartReceipt::class,
-                sourceId: $receipt->id,
-                notes: 'Penerimaan manual gudang',
-            );
-        }
+            return $receipt;
+        });
     }
 }

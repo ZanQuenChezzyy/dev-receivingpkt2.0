@@ -6,11 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\SparepartIssue;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Gate;
 
 class SparepartMirPrintController extends Controller
 {
     public function print(SparepartIssue $sparepartIssue): Response
     {
+        Gate::authorize('view', $sparepartIssue);
+
         $sparepartIssue->load(['warehouse', 'items', 'creator', 'reservasiInspector', 'ciInspector']);
 
         $pdf = Pdf::loadView('pdf.sparepart_mir', [
