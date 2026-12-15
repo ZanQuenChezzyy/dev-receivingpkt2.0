@@ -152,23 +152,23 @@
         @play-error-sound.window="playError()"
         @focus-scanner-input.window="if (!isCameraOpen) { setTimeout(() => { document.getElementById('manual-105-input')?.focus(); }, 100); }"
         @scroll-to-scanned-card.window="setTimeout(() => { document.getElementById('scanned-105-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150)"
-        class="space-y-6"
+        class="sp-scan-root space-y-6 pb-16"
     >
         {{-- Bagian 1: Pemindai Kamera HP & Input Manual Kode 105 --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {{-- Kiri: Pemindai Kamera HP (sama seperti Receiving) --}}
-            <div class="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4">
+            {{-- Kiri: Pemindai Kamera HP --}}
+            <div class="lg:col-span-7 sp-panel p-5 flex flex-col justify-between space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
+                    <div class="flex items-center gap-3">
+                        <div class="sp-icon-box sp-icon-emerald">
                             <x-heroicon-o-camera class="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 class="text-sm font-bold text-slate-900 dark:text-white">
+                            <h3 class="text-sm font-bold sp-heading">
                                 Pemindai Kamera HP (Per Kode 105)
                             </h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
-                                Arahkan kamera HP ke barcode / QR Kode 105 yang sama pada lembar GRS dari Receiving.
+                            <p class="text-xs sp-muted">
+                                Arahkan kamera HP ke barcode / QR Kode 105 pada lembar GRS dari Receiving.
                             </p>
                         </div>
                     </div>
@@ -178,7 +178,7 @@
                             type="button"
                             x-show="!isCameraOpen"
                             x-on:click="startCamera()"
-                            class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-transform active:scale-95 cursor-pointer"
+                            class="sp-btn sp-btn-emerald"
                         >
                             <x-heroicon-m-video-camera class="w-4 h-4" />
                             <span>Buka Kamera</span>
@@ -189,7 +189,7 @@
                             x-show="isCameraOpen"
                             style="display: none;"
                             x-on:click="stopCamera()"
-                            class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-transform active:scale-95 cursor-pointer"
+                            class="sp-btn sp-btn-rose"
                         >
                             <x-heroicon-m-video-camera-slash class="w-4 h-4" />
                             <span>Tutup Kamera</span>
@@ -212,7 +212,7 @@
                     <div x-show="isCameraOpen" style="display: none;" class="w-full h-full relative">
                         <div id="qr-reader-warehouse" wire:ignore class="w-full"></div>
 
-                        <div x-show="isProcessing" style="display: none;" class="absolute inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-20">
+                        <div x-show="isProcessing" style="display: none;" class="absolute inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-20">
                             <span class="inline-flex items-center gap-2.5 px-4 py-2.5 bg-black/85 text-white rounded-full text-xs font-bold shadow-lg border border-white/10">
                                 <svg class="animate-spin h-4 w-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -224,7 +224,7 @@
                     </div>
                 </div>
 
-                <div class="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <div class="pt-2.5 sp-divider-top flex items-center justify-between text-[11px] sp-muted">
                     <span class="flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full" :class="isCameraOpen ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'"></span>
                         <span x-text="isCameraOpen ? 'Kamera aktif: Barcode 1D & QR Code 105' : 'Siap memindai Kode 105'"></span>
@@ -234,17 +234,17 @@
             </div>
 
             {{-- Kanan: Input Manual / Scanner Tembak --}}
-            <div class="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4">
+            <div class="lg:col-span-5 sp-panel p-5 flex flex-col justify-between space-y-4">
                 <div class="space-y-4">
-                    <div class="flex items-center gap-2.5">
-                        <div class="p-2 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400">
+                    <div class="flex items-center gap-3">
+                        <div class="sp-icon-box sp-icon-blue">
                             <x-heroicon-o-magnifying-glass class="w-5 h-5" />
                         </div>
                         <div>
-                            <h3 class="text-sm font-bold text-slate-900 dark:text-white">
+                            <h3 class="text-sm font-bold sp-heading">
                                 Input Manual / Scanner Tembak
                             </h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                            <p class="text-xs sp-muted">
                                 Ketik atau tembak Kode 105 (10 atau 14 digit) lalu tekan Enter.
                             </p>
                         </div>
@@ -257,52 +257,52 @@
                             wire:model="scanCode"
                             placeholder="Contoh: 5007477274 atau 50074772742026"
                             autocomplete="off"
-                            class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-4 py-3 text-sm font-mono text-slate-900 dark:text-white focus:border-emerald-600 focus:ring-emerald-600"
+                            class="sp-input font-mono text-sm py-2.5 px-3.5"
                         />
                         <button
                             type="submit"
-                            class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white transition-colors cursor-pointer"
+                            class="sp-btn sp-btn-emerald w-full py-2.5 text-sm"
                         >
                             <x-heroicon-m-qr-code class="w-4 h-4" />
                             <span>Cari Kode 105</span>
                         </button>
                     </form>
 
-                    <div class="rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
-                        <div class="font-bold text-slate-800 dark:text-white">Alur Penerimaan Per Kode 105:</div>
-                        <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-                            <li>Scan barcode <strong>Kode 105</strong> yang telah dikirim Receiving melalui Transmittal Gudang.</li>
-                            <li>Cocokkan <strong>Qty Fisik</strong> yang diterima dengan <strong>Qty Kirim</strong>.</li>
-                            <li>Jika sesuai, langsung tekan <strong>Submit Penerimaan</strong>.</li>
-                            <li>Jika kurang, kurangi angka <strong>Qty Diterima</strong> (tambahkan catatan bila perlu) lalu submit agar Receiving langsung menerima informasi kekurangan.</li>
+                    <div class="sp-guide-box p-3.5 text-xs space-y-1.5">
+                        <div class="font-bold sp-heading">Alur Penerimaan Per Kode 105:</div>
+                        <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed sp-muted">
+                            <li>Scan barcode <strong class="sp-heading">Kode 105</strong> yang telah dikirim Receiving melalui Transmittal Gudang.</li>
+                            <li>Cocokkan <strong class="sp-heading">Qty Fisik</strong> yang diterima dengan <strong class="sp-heading">Qty Kirim</strong>.</li>
+                            <li>Jika sesuai, langsung tekan <strong class="sp-heading">Submit Penerimaan</strong>.</li>
+                            <li>Jika kurang, kurangi angka <strong class="sp-heading">Qty Diterima</strong> lalu submit agar Receiving langsung menerima informasi kekurangan.</li>
                         </ol>
                     </div>
                 </div>
 
                 @if ($recentScannedHistory !== [])
-                    <div class="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
-                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <div class="pt-3 sp-divider-top space-y-2">
+                        <div class="text-[11px] font-bold uppercase tracking-wider sp-muted">
                             Baru Diterima Sesi Ini
                         </div>
                         <div class="space-y-1.5 max-h-32 overflow-y-auto pr-1">
                             @foreach ($recentScannedHistory as $hist)
-                                <div class="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10">
+                                <div class="sp-history-row">
                                     <div class="min-w-0 truncate">
-                                        <span class="font-mono font-bold text-slate-900 dark:text-white">{{ $hist['mat_doc_105'] }}</span>
-                                        <span class="text-slate-400 mx-1">&middot;</span>
-                                        <span class="text-slate-500">{{ $hist['warehouse'] }}</span>
+                                        <span class="font-mono font-bold sp-heading">{{ $hist['mat_doc_105'] }}</span>
+                                        <span class="sp-muted mx-1">&middot;</span>
+                                        <span class="sp-muted">{{ $hist['warehouse'] }}</span>
                                     </div>
                                     <div class="shrink-0 flex items-center gap-1.5">
                                         @if ($hist['discrepancies'] > 0)
-                                            <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 font-bold">
+                                            <span class="sp-pill sp-pill-rose">
                                                 Kurang ({{ $hist['discrepancies'] }})
                                             </span>
                                         @else
-                                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold">
+                                            <span class="sp-pill sp-pill-emerald">
                                                 Cocok ({{ $hist['matched'] }})
                                             </span>
                                         @endif
-                                        <span class="font-mono text-[10px] text-slate-400">{{ $hist['time'] }}</span>
+                                        <span class="font-mono text-[10px] sp-muted">{{ $hist['time'] }}</span>
                                     </div>
                                 </div>
                             @endforeach
@@ -316,40 +316,40 @@
         @if ($activeItems->isNotEmpty())
             <div
                 id="scanned-105-card"
-                class="rounded-2xl border-2 {{ $hasAnyShortageInput ? 'border-rose-400 dark:border-rose-500/60' : 'border-emerald-500/60 dark:border-emerald-500/40' }} bg-white dark:bg-slate-900 p-5 shadow-sm space-y-5"
+                class="sp-panel sp-active-panel {{ $hasAnyShortageInput ? 'sp-active-shortage' : 'sp-active-ok' }} p-5 space-y-5"
             >
                 {{-- Header Kode 105 & Pemilih Gudang --}}
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-white/10">
-                    <div class="space-y-1.5">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 sp-divider-bottom">
+                    <div class="space-y-2">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 font-mono text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+                            <span class="sp-code-badge">
                                 <x-heroicon-m-document-text class="w-4 h-4" />
-                                Kode 105: {{ $activeMatDoc105 }}
+                                <span>Kode 105: {{ $activeMatDoc105 }}</span>
                             </span>
                             @if ($activeTransmittal)
-                                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-white/10 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">
+                                <span class="sp-pill sp-pill-neutral font-mono">
                                     {{ $activeTransmittal->transmittal_no }}
                                 </span>
                             @endif
-                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300">
+                            <span class="sp-pill sp-pill-blue">
                                 {{ $activeItems->count() }} Baris Material
                             </span>
                         </div>
 
                         @if ($activeTransmittal)
-                            <p class="text-xs text-slate-500 dark:text-slate-400">
-                                Tujuan: <strong class="text-slate-800 dark:text-slate-200">{{ $activeTransmittal->destination?->name ?? '-' }}</strong>
+                            <p class="text-xs sp-muted">
+                                Tujuan: <strong class="sp-heading">{{ $activeTransmittal->destination?->name ?? '-' }}</strong>
                                 &middot; Tanggal: {{ $activeTransmittal->tanggal?->format('d/m/Y') ?? '-' }}
                                 &middot; Pengirim Receiving: {{ $activeTransmittal->createdBy?->name ?? '-' }}
                             </p>
                         @endif
                     </div>
 
-                    <div class="flex flex-col sm:flex-row sm:items-center gap-2">
-                        <label class="text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">Gudang / SLoc Penerima:</label>
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
+                        <label class="text-xs font-semibold sp-label whitespace-nowrap">Gudang / SLoc Penerima:</label>
                         <select
                             wire:model.live="targetWarehouseId"
-                            class="rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white"
+                            class="sp-input sp-select text-xs font-semibold py-2 px-3"
                         >
                             <option value="">-- Pilih SLoc Gudang --</option>
                             @foreach ($allActiveWarehouses as $wh)
@@ -361,8 +361,8 @@
                     </div>
                 </div>
 
-                {{-- Daftar Material dalam Kode 105 (Mobile-Friendly Card Stack) --}}
-                <div class="space-y-4">
+                {{-- Daftar Material dalam Kode 105 --}}
+                <div class="space-y-3.5">
                     @foreach ($activeItems as $item)
                         @php
                             $batchItem = $item->batchItem;
@@ -382,79 +382,82 @@
                             $isLocked = in_array($item->receive_status, ['matched', 'discrepancy'], true);
                             $fmtSent = rtrim(rtrim(number_format($qtySent, 3, ',', '.'), '0'), ',');
                             $fmtShortage = rtrim(rtrim(number_format(abs($diff), 3, ',', '.'), '0'), ',');
+
+                            $cardStateClass = $isLocked
+                                ? 'sp-item-locked'
+                                : ($isShortage ? 'sp-item-shortage' : ($isExcess ? 'sp-item-excess' : 'sp-item-default'));
                         @endphp
 
-                        <div class="rounded-xl border {{ $isLocked ? 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]' : ($isShortage ? 'border-rose-300 dark:border-rose-500/50 bg-rose-50/60 dark:bg-rose-950/20' : ($isExcess ? 'border-amber-400 bg-amber-50/60 dark:bg-amber-950/20' : 'border-slate-200 dark:border-white/10 bg-white dark:bg-slate-950/50')) }} p-4 space-y-3">
-                            {{-- Info Material --}}
-                            <div class="flex flex-wrap items-start justify-between gap-2">
-                                <div class="space-y-1 min-w-0">
+                        <div class="sp-item-card {{ $cardStateClass }}">
+                            {{-- Baris Atas: Identitas Material + Badge Status --}}
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="space-y-1 min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="font-mono text-sm font-extrabold text-slate-900 dark:text-white">{{ $matCode }}</span>
-                                        <span class="text-xs font-mono text-slate-500 dark:text-slate-400">PO: {{ $poNo }} (Item {{ $itemNo }})</span>
+                                        <span class="font-mono text-sm font-extrabold sp-heading">{{ $matCode }}</span>
+                                        <span class="sp-pill sp-pill-neutral font-mono">PO {{ $poNo }} · Item {{ $itemNo }}</span>
                                         @if ($sloc !== '-')
-                                            <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-white/10 font-mono text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                                SLoc {{ $sloc }}
-                                            </span>
+                                            <span class="sp-pill sp-pill-blue font-mono">SLoc {{ $sloc }}</span>
                                         @endif
                                     </div>
-                                    <p class="text-xs text-slate-700 dark:text-slate-200 leading-snug">{{ $desc }}</p>
+                                    <p class="text-xs sp-body-text leading-snug">{{ $desc }}</p>
                                 </div>
 
-                                <div>
+                                <div class="shrink-0">
                                     @if ($item->receive_status === 'matched')
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                                            <x-heroicon-m-check-circle class="w-4 h-4" />
-                                            Diterima (Sesuai)
+                                        <span class="sp-pill sp-pill-emerald">
+                                            <x-heroicon-m-check-circle class="w-3.5 h-3.5" />
+                                            <span>Diterima (Sesuai)</span>
                                         </span>
                                     @elseif ($item->receive_status === 'discrepancy')
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
-                                            <x-heroicon-m-exclamation-triangle class="w-4 h-4" />
-                                            Tercatat Kurang ({{ rtrim(rtrim(number_format(abs((float) $item->qty_discrepancy), 3, ',', '.'), '0'), ',') }} {{ $uom }})
+                                        <span class="sp-pill sp-pill-rose">
+                                            <x-heroicon-m-exclamation-triangle class="w-3.5 h-3.5" />
+                                            <span>Tercatat Kurang ({{ rtrim(rtrim(number_format(abs((float) $item->qty_discrepancy), 3, ',', '.'), '0'), ',') }} {{ $uom }})</span>
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300">
-                                            Menunggu Verifikasi
+                                        <span class="sp-pill sp-pill-blue">
+                                            <span>Menunggu Verifikasi</span>
                                         </span>
                                     @endif
                                 </div>
                             </div>
 
-                            {{-- Kontrol Pencocokan Qty Kirim vs Qty Diterima --}}
-                            <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end pt-2 border-t border-slate-200/70 dark:border-white/10">
+                            {{-- Baris Tengah: Pencocokan Qty Kirim vs Qty Diterima (Proporsional di Desktop & Mobile) --}}
+                            <div class="sp-qty-bar">
                                 {{-- Qty Kirim Receiving --}}
-                                <div class="md:col-span-3">
-                                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <div class="sp-qty-sent-box">
+                                    <div class="text-[10px] font-bold uppercase tracking-wider sp-muted">
                                         Qty Kirim (Receiving)
                                     </div>
-                                    <div class="mt-1 text-lg font-mono font-extrabold text-slate-900 dark:text-white">
-                                        {{ $fmtSent }} <span class="text-xs font-semibold text-slate-500">{{ $uom }}</span>
+                                    <div class="mt-0.5 flex items-baseline gap-1.5">
+                                        <span class="text-xl font-mono font-extrabold sp-heading">{{ $fmtSent }}</span>
+                                        <span class="text-xs font-semibold sp-muted">{{ $uom }}</span>
                                     </div>
                                 </div>
 
-                                {{-- Qty Diterima Fisik dengan Tombol Stepper Mobile --}}
-                                <div class="md:col-span-5">
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                                            Qty Diterima (Fisik Gudang)
+                                {{-- Qty Diterima Fisik dengan Stepper Kompak --}}
+                                <div class="sp-qty-stepper-wrap">
+                                    <div class="flex items-center justify-between gap-2 mb-1">
+                                        <label class="text-[10px] font-bold uppercase tracking-wider sp-label">
+                                            Qty Diterima (Fisik)
                                         </label>
                                         @if (! $isLocked && $isShortage)
                                             <button
                                                 type="button"
                                                 wire:click="setFullQty({{ $item->id }})"
-                                                class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                                class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                                             >
                                                 Samakan ({{ $fmtSent }})
                                             </button>
                                         @endif
                                     </div>
 
-                                    <div class="flex items-center gap-2">
+                                    <div class="sp-stepper">
                                         <button
                                             type="button"
                                             wire:click="adjustQty({{ $item->id }}, -1)"
                                             @disabled($isLocked || $qtyInput <= 0)
                                             aria-label="Kurangi Qty"
-                                            class="h-10 w-10 shrink-0 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 text-slate-800 dark:text-white font-bold text-lg hover:bg-rose-50 hover:border-rose-300 dark:hover:bg-rose-950/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                            class="sp-step-btn sp-step-minus"
                                         >
                                             &minus;
                                         </button>
@@ -467,7 +470,7 @@
                                             max="{{ $qtySent }}"
                                             wire:model.live="itemInputs.{{ $item->id }}.qty_received"
                                             @disabled($isLocked)
-                                            class="h-10 flex-1 min-w-0 rounded-xl border {{ $isShortage ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-300 dark:border-white/15 focus:border-emerald-600 focus:ring-emerald-600' }} bg-white dark:bg-slate-950 px-3 text-center font-mono text-base font-bold text-slate-900 dark:text-white"
+                                            class="sp-step-input {{ $isShortage ? 'sp-step-input-shortage' : '' }}"
                                         />
 
                                         <button
@@ -475,35 +478,38 @@
                                             wire:click="adjustQty({{ $item->id }}, 1)"
                                             @disabled($isLocked || $qtyInput >= $qtySent)
                                             aria-label="Tambah Qty"
-                                            class="h-10 w-10 shrink-0 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-900 text-slate-800 dark:text-white font-bold text-lg hover:bg-emerald-50 hover:border-emerald-300 dark:hover:bg-emerald-950/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                            class="sp-step-btn sp-step-plus"
                                         >
                                             +
                                         </button>
                                     </div>
                                 </div>
 
-                                {{-- Status Selisih Live --}}
-                                <div class="md:col-span-4">
+                                {{-- Status Live Pencocokan --}}
+                                <div class="sp-qty-status-wrap">
                                     @if ($isShortage)
-                                        <div class="rounded-xl bg-rose-100 dark:bg-rose-500/20 border border-rose-300 dark:border-rose-500/40 px-3 py-2 text-xs font-bold text-rose-800 dark:text-rose-200">
-                                            Kurang {{ $fmtShortage }} {{ $uom }} — akan diinfokan ke Receiving
+                                        <div class="sp-status-banner sp-status-shortage">
+                                            <x-heroicon-m-exclamation-triangle class="w-4 h-4 shrink-0" />
+                                            <span>Kurang {{ $fmtShortage }} {{ $uom }} &mdash; akan diinfokan ke Receiving</span>
                                         </div>
                                     @elseif ($isExcess)
-                                        <div class="rounded-xl bg-amber-100 dark:bg-amber-500/20 border border-amber-300 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200">
-                                            Melebihi Qty Kirim (maks. {{ $fmtSent }} {{ $uom }})
+                                        <div class="sp-status-banner sp-status-excess">
+                                            <x-heroicon-m-exclamation-circle class="w-4 h-4 shrink-0" />
+                                            <span>Melebihi Qty Kirim (maks. {{ $fmtSent }} {{ $uom }})</span>
                                         </div>
                                     @else
-                                        <div class="rounded-xl bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-300 dark:border-emerald-500/40 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200">
-                                            Qty Cocok ({{ $fmtSent }} {{ $uom }})
+                                        <div class="sp-status-banner sp-status-ok">
+                                            <x-heroicon-m-check-circle class="w-4 h-4 shrink-0" />
+                                            <span>Qty Cocok ({{ $fmtSent }} {{ $uom }})</span>
                                         </div>
                                     @endif
                                 </div>
                             </div>
 
-                            {{-- Bin Lokasi & Catatan Kekurangan --}}
+                            {{-- Baris Bawah: Bin Lokasi & Catatan Kekurangan --}}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                    <label class="block text-[11px] font-semibold sp-muted mb-1">
                                         Rak / Bin Lokasi (Opsional)
                                     </label>
                                     <input
@@ -511,11 +517,11 @@
                                         wire:model="itemInputs.{{ $item->id }}.bin_lokasi"
                                         placeholder="Contoh: R2-B1"
                                         @disabled($isLocked)
-                                        class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                                        class="sp-input text-xs py-2 px-3"
                                     />
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-semibold {{ $isShortage ? 'text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400' }} mb-1">
+                                    <label class="block text-[11px] font-semibold {{ $isShortage ? 'sp-text-rose' : 'sp-muted' }} mb-1">
                                         {{ $isShortage ? 'Catatan Kekurangan untuk Receiving (Disarankan)' : 'Catatan Penerimaan (Opsional)' }}
                                     </label>
                                     <input
@@ -523,7 +529,7 @@
                                         wire:model="itemInputs.{{ $item->id }}.notes"
                                         placeholder="{{ $isShortage ? 'Contoh: Fisik di dus hanya '.$qtyInput.' '.$uom : 'Catatan kondisi fisik barang...' }}"
                                         @disabled($isLocked)
-                                        class="w-full rounded-xl border {{ $isShortage ? 'border-rose-300 dark:border-rose-500/50' : 'border-slate-300 dark:border-white/15' }} bg-white dark:bg-slate-950 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                                        class="sp-input {{ $isShortage ? 'sp-input-shortage' : '' }} text-xs py-2 px-3"
                                     />
                                 </div>
                             </div>
@@ -532,9 +538,9 @@
                 </div>
 
                 {{-- Footer Aksi Konfirmasi --}}
-                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4 border-t border-slate-200/80 dark:border-white/10">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4 sp-divider-top">
                     <div class="flex-1">
-                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        <label class="block text-xs font-semibold sp-label mb-1">
                             Catatan Serah Terima Umum (Opsional)
                         </label>
                         <input
@@ -542,15 +548,15 @@
                             wire:model="handoverNotes"
                             placeholder="Catatan penerimaan gudang untuk Kode 105 ini..."
                             @disabled(! $hasPendingActiveItems)
-                            class="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs text-slate-900 dark:text-white"
+                            class="sp-input text-xs py-2.5 px-3.5"
                         />
                     </div>
 
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
                         <button
                             type="button"
                             wire:click="clearActiveScan"
-                            class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 dark:border-white/15 px-4 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                            class="sp-btn sp-btn-ghost py-2.5 px-4 text-xs"
                         >
                             <span>Scan Kode 105 Lainnya</span>
                         </button>
@@ -561,7 +567,7 @@
                                 wire:click="confirmReceipt"
                                 wire:loading.attr="disabled"
                                 @disabled(! $canManageSelected)
-                                class="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition-colors {{ ! $canManageSelected ? 'bg-slate-400 cursor-not-allowed' : ($hasAnyShortageInput ? 'bg-rose-600 hover:bg-rose-700 cursor-pointer' : 'bg-emerald-600 hover:bg-emerald-700 cursor-pointer') }}"
+                                class="sp-btn py-2.5 px-5 text-sm {{ ! $canManageSelected ? 'sp-btn-disabled' : ($hasAnyShortageInput ? 'sp-btn-rose' : 'sp-btn-emerald') }}"
                             >
                                 @if (! $canManageSelected)
                                     <span>Hanya Baca (Di Luar Grup Gudang Anda)</span>
@@ -580,28 +586,28 @@
         @endif
 
         {{-- Bagian 3: Antrean Kode 105 dari Receiving yang Belum Diterima --}}
-        <div class="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3">
+        <div class="sp-panel p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h3 class="text-sm font-bold text-slate-900 dark:text-white">Antrean Kode 105 Menunggu Diterima</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                    <h3 class="text-sm font-bold sp-heading">Antrean Kode 105 Menunggu Diterima</h3>
+                    <p class="text-xs sp-muted">
                         Daftar Kode 105 yang sudah masuk Transmittal Receiving dan belum dikonfirmasi oleh gudang.
                     </p>
                 </div>
-                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                <span class="sp-pill sp-pill-neutral">
                     {{ $pendingMatDocGroups->count() }} Kode 105 Aktif
                 </span>
             </div>
 
             @if ($pendingMatDocGroups->isEmpty())
-                <p class="text-xs text-slate-500 py-6 text-center">
+                <p class="text-xs sp-muted py-6 text-center">
                     Belum ada antrean Kode 105 dari Receiving yang menunggu penerimaan.
                 </p>
             @else
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs">
+                    <table class="sp-table w-full text-left border-collapse text-xs">
                         <thead>
-                            <tr class="bg-slate-50 dark:bg-white/5 border-b border-slate-200 dark:border-white/10 text-[11px] uppercase text-slate-500">
+                            <tr>
                                 <th class="px-3 py-2.5">Kode 105</th>
                                 <th class="px-3 py-2.5">No. Transmittal</th>
                                 <th class="px-3 py-2.5">Tujuan / SLoc</th>
@@ -610,29 +616,29 @@
                                 <th class="px-3 py-2.5 text-right">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-slate-200/60 dark:divide-white/10">
+                        <tbody>
                             @foreach ($pendingMatDocGroups as $row)
-                                <tr class="{{ $activeMatDoc105 === $row['mat_doc_105'] ? 'bg-emerald-50/70 dark:bg-emerald-950/25' : '' }}">
-                                    <td class="px-3 py-2.5 font-mono font-bold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+                                <tr class="{{ $activeMatDoc105 === $row['mat_doc_105'] ? 'sp-tr-active' : '' }}">
+                                    <td class="px-3 py-2.5 font-mono font-bold sp-text-emerald whitespace-nowrap">
                                         {{ $row['mat_doc_105'] }}
                                     </td>
-                                    <td class="px-3 py-2.5 font-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                                        {{ $row['transmittal_no'] }}
-                                        <div class="text-[10px] text-slate-400">{{ $row['tanggal'] }}</div>
+                                    <td class="px-3 py-2.5 font-mono sp-body-text whitespace-nowrap">
+                                        <div>{{ $row['transmittal_no'] }}</div>
+                                        <div class="text-[10px] sp-muted">{{ $row['tanggal'] }}</div>
                                     </td>
                                     <td class="px-3 py-2.5 whitespace-nowrap">
-                                        <div class="font-semibold text-slate-800 dark:text-slate-200">{{ $row['destination'] }}</div>
-                                        <div class="text-[10px] font-mono text-slate-500">SLoc: {{ $row['sloc'] }}</div>
+                                        <div class="font-semibold sp-heading">{{ $row['destination'] }}</div>
+                                        <div class="text-[10px] font-mono sp-muted">SLoc: {{ $row['sloc'] }}</div>
                                     </td>
-                                    <td class="px-3 py-2.5 text-slate-600 dark:text-slate-300 max-w-xs truncate" title="{{ $row['sample_material'] }}">
+                                    <td class="px-3 py-2.5 sp-body-text max-w-xs truncate" title="{{ $row['sample_material'] }}">
                                         {{ $row['sample_material'] }}
                                     </td>
-                                    <td class="px-3 py-2.5 text-center font-bold">{{ $row['items_count'] }}</td>
+                                    <td class="px-3 py-2.5 text-center font-bold sp-heading">{{ $row['items_count'] }}</td>
                                     <td class="px-3 py-2.5 text-right whitespace-nowrap">
                                         <button
                                             type="button"
                                             wire:click="loadByMatDoc105('{{ $row['mat_doc_105'] }}')"
-                                            class="px-3 py-1.5 rounded-lg bg-emerald-600/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white font-semibold transition-colors cursor-pointer"
+                                            class="sp-btn-row-action"
                                         >
                                             Periksa &amp; Terima
                                         </button>
@@ -646,7 +652,6 @@
         </div>
     </div>
 
-    @push('styles')
     <style>
         #qr-reader-warehouse {
             border: none !important;
@@ -658,6 +663,480 @@
         #qr-reader-warehouse__scan_region {
             border-radius: 0.75rem;
         }
+
+        /* =========================================================
+           Theme-safe surfaces & contrast (Light + Dark mode)
+           ========================================================= */
+        .sp-scan-root {
+            --sp-surface: rgba(255, 255, 255, 0.92);
+            --sp-surface-sub: #f8fafc;
+            --sp-surface-elevated: #ffffff;
+            --sp-border: rgba(15, 23, 42, 0.11);
+            --sp-border-soft: rgba(15, 23, 42, 0.08);
+            --sp-heading: #0f172a;
+            --sp-body: #334155;
+            --sp-label: #475569;
+            --sp-muted: #64748b;
+            --sp-input-bg: #ffffff;
+            --sp-input-border: rgba(15, 23, 42, 0.18);
+            --sp-input-text: #0f172a;
+            --sp-input-placeholder: #94a3b8;
+        }
+
+        html.dark .sp-scan-root {
+            --sp-surface: rgba(15, 23, 42, 0.78);
+            --sp-surface-sub: rgba(2, 6, 23, 0.52);
+            --sp-surface-elevated: rgba(15, 23, 42, 0.92);
+            --sp-border: rgba(255, 255, 255, 0.11);
+            --sp-border-soft: rgba(255, 255, 255, 0.08);
+            --sp-heading: #f8fafc;
+            --sp-body: #cbd5e1;
+            --sp-label: #cbd5e1;
+            --sp-muted: #94a3b8;
+            --sp-input-bg: rgba(2, 6, 23, 0.72);
+            --sp-input-border: rgba(148, 163, 184, 0.24);
+            --sp-input-text: #f8fafc;
+            --sp-input-placeholder: #64748b;
+        }
+
+        .sp-panel {
+            background: var(--sp-surface);
+            border: 1px solid var(--sp-border);
+            border-radius: 1rem;
+            box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.08);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+        }
+
+        .sp-active-panel.sp-active-ok {
+            border: 1.5px solid rgba(16, 185, 129, 0.55);
+        }
+
+        .sp-active-panel.sp-active-shortage {
+            border: 1.5px solid rgba(244, 63, 94, 0.65);
+        }
+
+        .sp-heading { color: var(--sp-heading); }
+        .sp-body-text { color: var(--sp-body); }
+        .sp-label { color: var(--sp-label); }
+        .sp-muted { color: var(--sp-muted); }
+        .sp-text-emerald { color: #059669; }
+        .sp-text-rose { color: #e11d48; }
+        html.dark .sp-text-emerald { color: #34d399; }
+        html.dark .sp-text-rose { color: #fda4af; }
+
+        .sp-divider-top { border-top: 1px solid var(--sp-border-soft); }
+        .sp-divider-bottom { border-bottom: 1px solid var(--sp-border-soft); }
+
+        .sp-icon-box {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 0.75rem;
+            flex-shrink: 0;
+        }
+        .sp-icon-emerald {
+            background: rgba(16, 185, 129, 0.14);
+            color: #059669;
+        }
+        html.dark .sp-icon-emerald {
+            background: rgba(16, 185, 129, 0.18);
+            color: #34d399;
+        }
+        .sp-icon-blue {
+            background: rgba(37, 99, 235, 0.12);
+            color: #2563eb;
+        }
+        html.dark .sp-icon-blue {
+            background: rgba(59, 130, 246, 0.18);
+            color: #60a5fa;
+        }
+
+        .sp-guide-box {
+            background: var(--sp-surface-sub);
+            border: 1px solid var(--sp-border-soft);
+            border-radius: 0.75rem;
+        }
+
+        .sp-history-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-size: 11px;
+            padding: 0.4rem 0.65rem;
+            border-radius: 0.6rem;
+            background: var(--sp-surface-sub);
+            border: 1px solid var(--sp-border-soft);
+        }
+
+        .sp-code-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 0.65rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.9rem;
+            font-weight: 800;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #047857;
+        }
+        html.dark .sp-code-badge {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(52, 211, 153, 0.42);
+            color: #6ee7b7;
+        }
+
+        .sp-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.22rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.25;
+            white-space: nowrap;
+        }
+        .sp-pill-neutral {
+            background: rgba(100, 116, 139, 0.12);
+            color: #334155;
+            border: 1px solid rgba(100, 116, 139, 0.22);
+        }
+        html.dark .sp-pill-neutral {
+            background: rgba(148, 163, 184, 0.14);
+            color: #e2e8f0;
+            border-color: rgba(148, 163, 184, 0.24);
+        }
+        .sp-pill-blue {
+            background: rgba(37, 99, 235, 0.12);
+            color: #1d4ed8;
+            border: 1px solid rgba(37, 99, 235, 0.25);
+        }
+        html.dark .sp-pill-blue {
+            background: rgba(59, 130, 246, 0.18);
+            color: #93c5fd;
+            border-color: rgba(96, 165, 250, 0.32);
+        }
+        .sp-pill-emerald {
+            background: rgba(16, 185, 129, 0.14);
+            color: #047857;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        html.dark .sp-pill-emerald {
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            border-color: rgba(52, 211, 153, 0.38);
+        }
+        .sp-pill-rose {
+            background: rgba(244, 63, 94, 0.14);
+            color: #be123c;
+            border: 1px solid rgba(244, 63, 94, 0.32);
+        }
+        html.dark .sp-pill-rose {
+            background: rgba(244, 63, 94, 0.22);
+            color: #fda4af;
+            border-color: rgba(251, 113, 133, 0.4);
+        }
+
+        /* Item Card */
+        .sp-item-card {
+            border-radius: 0.9rem;
+            padding: 1rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            transition: border-color 150ms ease, background-color 150ms ease;
+        }
+        .sp-item-default {
+            background: var(--sp-surface-sub);
+            border: 1px solid var(--sp-border);
+        }
+        .sp-item-locked {
+            background: var(--sp-surface-sub);
+            border: 1px solid var(--sp-border-soft);
+            opacity: 0.86;
+        }
+        .sp-item-shortage {
+            background: rgba(244, 63, 94, 0.06);
+            border: 1.5px solid rgba(244, 63, 94, 0.45);
+        }
+        html.dark .sp-item-shortage {
+            background: rgba(136, 19, 55, 0.26);
+            border-color: rgba(251, 113, 133, 0.55);
+        }
+        .sp-item-excess {
+            background: rgba(245, 158, 11, 0.08);
+            border: 1.5px solid rgba(245, 158, 11, 0.55);
+        }
+        html.dark .sp-item-excess {
+            background: rgba(120, 53, 15, 0.26);
+            border-color: rgba(251, 191, 36, 0.55);
+        }
+
+        /* Proportional Qty Row */
+        .sp-qty-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            gap: 1rem 1.5rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--sp-border-soft);
+        }
+        .sp-qty-sent-box {
+            min-width: 120px;
+            padding: 0.45rem 0.75rem;
+            border-radius: 0.7rem;
+            background: var(--sp-surface-elevated);
+            border: 1px solid var(--sp-border-soft);
+        }
+        .sp-qty-stepper-wrap {
+            width: 176px;
+            max-width: 100%;
+        }
+        .sp-stepper {
+            display: flex;
+            align-items: center;
+            gap: 0.375rem;
+        }
+        .sp-step-btn {
+            width: 2.35rem;
+            height: 2.35rem;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.65rem;
+            border: 1px solid var(--sp-input-border);
+            background: var(--sp-input-bg);
+            color: var(--sp-heading);
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+        }
+        .sp-step-minus:hover:not(:disabled) {
+            background: rgba(244, 63, 94, 0.14);
+            border-color: rgba(244, 63, 94, 0.5);
+            color: #e11d48;
+        }
+        html.dark .sp-step-minus:hover:not(:disabled) {
+            color: #fda4af;
+        }
+        .sp-step-plus:hover:not(:disabled) {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.5);
+            color: #059669;
+        }
+        html.dark .sp-step-plus:hover:not(:disabled) {
+            color: #6ee7b7;
+        }
+        .sp-step-btn:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+        .sp-step-input {
+            height: 2.35rem;
+            width: 100%;
+            min-width: 0;
+            border-radius: 0.65rem;
+            border: 1px solid var(--sp-input-border);
+            background: var(--sp-input-bg);
+            color: var(--sp-input-text);
+            text-align: center;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.95rem;
+            font-weight: 800;
+            padding: 0 0.5rem;
+        }
+        .sp-step-input:focus {
+            outline: none;
+            border-color: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+        }
+        .sp-step-input-shortage {
+            border-color: rgba(244, 63, 94, 0.65);
+        }
+
+        .sp-qty-status-wrap {
+            flex: 1 1 220px;
+            display: flex;
+            align-items: center;
+        }
+        .sp-status-banner {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.55rem 0.85rem;
+            border-radius: 0.7rem;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+        .sp-status-ok {
+            background: rgba(16, 185, 129, 0.13);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #047857;
+        }
+        html.dark .sp-status-ok {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(52, 211, 153, 0.4);
+            color: #6ee7b7;
+        }
+        .sp-status-shortage {
+            background: rgba(244, 63, 94, 0.13);
+            border: 1px solid rgba(244, 63, 94, 0.38);
+            color: #be123c;
+        }
+        html.dark .sp-status-shortage {
+            background: rgba(244, 63, 94, 0.22);
+            border-color: rgba(251, 113, 133, 0.48);
+            color: #fecdd3;
+        }
+        .sp-status-excess {
+            background: rgba(245, 158, 11, 0.15);
+            border: 1px solid rgba(245, 158, 11, 0.42);
+            color: #b45309;
+        }
+        html.dark .sp-status-excess {
+            background: rgba(245, 158, 11, 0.22);
+            border-color: rgba(251, 191, 36, 0.48);
+            color: #fde68a;
+        }
+
+        /* Inputs & Selects */
+        .sp-input {
+            width: 100%;
+            border-radius: 0.7rem;
+            border: 1px solid var(--sp-input-border);
+            background: var(--sp-input-bg);
+            color: var(--sp-input-text);
+            transition: border-color 140ms ease, box-shadow 140ms ease;
+        }
+        .sp-input::placeholder {
+            color: var(--sp-input-placeholder);
+        }
+        .sp-input:focus {
+            outline: none;
+            border-color: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+        .sp-input:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        .sp-input-shortage {
+            border-color: rgba(244, 63, 94, 0.55);
+        }
+        .sp-select {
+            width: auto;
+            min-width: 240px;
+        }
+        html.dark .sp-select option {
+            background: #0f172a;
+            color: #f8fafc;
+        }
+
+        /* Buttons */
+        .sp-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            padding: 0.5rem 0.95rem;
+            border-radius: 0.75rem;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 140ms ease, transform 120ms ease, opacity 140ms ease;
+        }
+        .sp-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+        .sp-btn-emerald {
+            background: #059669;
+            color: #ffffff;
+        }
+        .sp-btn-emerald:hover {
+            background: #047857;
+        }
+        .sp-btn-rose {
+            background: #e11d48;
+            color: #ffffff;
+        }
+        .sp-btn-rose:hover {
+            background: #be123c;
+        }
+        .sp-btn-ghost {
+            background: transparent;
+            color: var(--sp-heading);
+            border: 1px solid var(--sp-input-border);
+        }
+        .sp-btn-ghost:hover {
+            background: rgba(148, 163, 184, 0.14);
+        }
+        .sp-btn-disabled {
+            background: #64748b;
+            color: #f8fafc;
+            cursor: not-allowed;
+            opacity: 0.72;
+        }
+
+        /* Table */
+        .sp-table thead tr {
+            background: var(--sp-surface-sub);
+            border-bottom: 1px solid var(--sp-border);
+            color: var(--sp-muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .sp-table tbody tr {
+            border-bottom: 1px solid var(--sp-border-soft);
+        }
+        .sp-table tbody tr:last-child {
+            border-bottom: none;
+        }
+        .sp-table tbody tr.sp-tr-active {
+            background: rgba(16, 185, 129, 0.1);
+        }
+        .sp-btn-row-action {
+            padding: 0.35rem 0.75rem;
+            border-radius: 0.55rem;
+            font-weight: 700;
+            font-size: 11px;
+            background: rgba(16, 185, 129, 0.14);
+            color: #047857;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            cursor: pointer;
+            transition: background-color 140ms ease, color 140ms ease;
+        }
+        html.dark .sp-btn-row-action {
+            color: #6ee7b7;
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(52, 211, 153, 0.35);
+        }
+        .sp-btn-row-action:hover {
+            background: #059669;
+            color: #ffffff;
+        }
+
+        @media (max-width: 640px) {
+            .sp-select {
+                width: 100%;
+                min-width: 0;
+            }
+            .sp-qty-stepper-wrap {
+                width: 100%;
+            }
+            .sp-qty-sent-box {
+                width: 100%;
+            }
+        }
     </style>
-    @endpush
 </x-filament-panels::page>
