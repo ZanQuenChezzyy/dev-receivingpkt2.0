@@ -7,6 +7,8 @@
  * dan garis pendaran cahaya #alpine-trace pada adegan senja/malam.
  */
 
+import { createAlpineFlightEngine } from './AlpineFlightEngine.js';
+
 const IMG_ASPECT_DEFAULT = 16 / 9;
 
 /**
@@ -323,8 +325,25 @@ function rollSlotText(container, nextText, direction, instant) {
 export function createAlpineStage(stageEl, opts = {}) {
     const reducedMotion = Boolean(opts.reducedMotion);
     const layersWrap = stageEl.querySelector('#alpine-layers');
+    const flightCanvas = stageEl.querySelector('#alpine-flight');
     const traceEl = stageEl.querySelector('#alpine-trace');
     const tagsLayerEl = document.getElementById('alpine-tags-layer') || document.getElementById('alpine-hud');
+
+    /** @type {Array<{ index: number, url: string }>} */
+    let flightManifest = [];
+    try {
+        const rawClips = stageEl.getAttribute('data-flight-clips');
+        if (rawClips) {
+            const parsed = JSON.parse(rawClips);
+            if (Array.isArray(parsed)) {
+                flightManifest = parsed;
+            }
+        }
+    } catch {
+        flightManifest = [];
+    }
+
+    const flightEngine = createAlpineFlightEngine(flightCanvas, flightManifest);
 
     const counterEl = document.getElementById('alpine-counter');
     const counterEyebrow = document.getElementById('alpine-counter-eyebrow');
@@ -381,6 +400,10 @@ export function createAlpineStage(stageEl, opts = {}) {
     let lastDir = 1;
     let targetDim = 0;
     let curDim = 0;
+    let pointerX = 0;
+    let pointerY = 0;
+    let smoothPointerX = 0;
+    let smoothPointerY = 0;
     let rafId = null;
     let destroyed = false;
 
@@ -400,24 +423,17 @@ export function createAlpineStage(stageEl, opts = {}) {
     }
 
     function renderFrame(t) {
-        // Saat Dunia 3D Drone Kontinu aktif, kanvas WebGL mengendalikan kamera 3D, pin dunia 3D, dan light trace
-        if (stageEl.dataset.droneWorld === 'active') {
-            if (counterEl instanceof HTMLElement) {
-                counterEl.classList.toggle('is-dimmed', curDim > 0.35);
-            }
-            return;
-        }
-
         const aspectRatio = viewportW / viewportH;
         const isNarrowScreen = aspectRatio < 0.85;
+        const flightOn = flightEngine.renderAt(t, curDim);
 
         /** @type {Map<number, { opacity: number, scale: number, panX: number, panY: number }>} */
         const activeLayerStates = new Map();
 
         layerElements.forEach((el, k) => {
             const sampled = sampleLayerKeys(LAYER_KEYFRAMES[k], t);
-            let panX = sampled.panX;
-            const panY = sampled.panY;
+            let panX = sampled.panX - smoothPointerX * 0.012;
+            const panY = sampled.panY + smoothPointerY * 0.008;
 
             // Fokus horizontal pada layar portrait agar bangunan utama tetap di frame
             if (isNarrowScreen && coverMetrics.iw * sampled.scale > viewportW * 1.15) {
@@ -480,7 +496,11 @@ export function createAlpineStage(stageEl, opts = {}) {
             }
 
             const shouldShow =
-                !hideTagsForDim && !offscreenPortrait && inWindow && Boolean(layerState && layerState.opacity > 0.45);
+                !flightOn &&
+                !hideTagsForDim &&
+                !offscreenPortrait &&
+                inWindow &&
+                Boolean(layerState && layerState.opacity > 0.45);
             tag.el.classList.toggle('is-shown', shouldShow);
         });
 
@@ -548,6 +568,8 @@ export function createAlpineStage(stageEl, opts = {}) {
 
         const dt = targetT - curT;
         const dd = targetDim - curDim;
+        const dpx = pointerX - smoothPointerX;
+        const dpy = pointerY - smoothPointerY;
 
         if (Math.abs(dt) < 0.0006) {
             curT = targetT;
@@ -561,9 +583,21 @@ export function createAlpineStage(stageEl, opts = {}) {
             curDim += dd * 0.12;
         }
 
+        if (Math.abs(dpx) < 0.002) {
+            smoothPointerX = pointerX;
+        } else {
+            smoothPointerX += dpx * 0.08;
+        }
+
+        if (Math.abs(dpy) < 0.002) {
+            smoothPointerY = pointerY;
+        } else {
+            smoothPointerY += dpy * 0.08;
+        }
+
         renderFrame(curT);
 
-        if (curT !== targetT || curDim !== targetDim) {
+        if (curT !== targetT || curDim !== targetDim || smoothPointerX !== pointerX || smoothPointerY !== pointerY) {
             scheduleTick();
         }
     }
@@ -573,6 +607,7 @@ export function createAlpineStage(stageEl, opts = {}) {
             return;
         }
         measureStage();
+        flightEngine.resize();
         renderFrame(curT);
     };
 
@@ -649,6 +684,13 @@ export function createAlpineStage(stageEl, opts = {}) {
                 }
             }
         },
+        setPointer(nx, ny) {
+            pointerX = Math.max(-1, Math.min(1, Number(nx) || 0));
+            pointerY = Math.max(-1, Math.min(1, Number(ny) || 0));
+            if (!reducedMotion) {
+                scheduleTick();
+            }
+        },
         setDim(amount) {
             targetDim = Math.max(0, Math.min(1, Number(amount) || 0));
             if (reducedMotion) {
@@ -660,10 +702,12 @@ export function createAlpineStage(stageEl, opts = {}) {
         },
         resize() {
             measureStage();
+            flightEngine.resize();
             renderFrame(curT);
         },
         destroy() {
             destroyed = true;
+            flightEngine.destroy();
             if (rafId !== null) {
                 window.cancelAnimationFrame(rafId);
                 rafId = null;

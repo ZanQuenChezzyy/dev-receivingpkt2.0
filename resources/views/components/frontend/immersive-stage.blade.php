@@ -1,4 +1,4 @@
-{{-- Panggung Hybrid Alpine Tower Ride + WebGL Three.js PBR, HUD Stasiun & Kontrol Mode Ringan --}}
+{{-- Panggung Hybrid Alpine Tower Ride (7 Diorama HD + Scroll-Scrubbed Flight Video + WebGL PBR Material/ALEX) --}}
 {{-- Catatan: Jangan menaruh <noscript><style> di sini karena DOMParser Livewire wire:navigate
      mem-parse isi <noscript> sebagai <style> aktif saat navigasi SPA. Fallback tanpa JS
      ditangani otomatis melalui aturan CSS html:not(.immersive-active). --}}
@@ -30,12 +30,24 @@
     $alpineLayers = [
         ['k' => 0, 'file' => '00-pkt-drone-overview.webp', 'priority' => 'high', 'loading' => 'eager'],
         ['k' => 1, 'file' => '01-gedung-perencanaan.webp', 'priority' => 'auto', 'loading' => 'eager'],
-        ['k' => 2, 'file' => '02-gedung-pengadaan.webp', 'priority' => 'auto', 'loading' => 'lazy'],
-        ['k' => 3, 'file' => '03-gedung-receiving.webp', 'priority' => 'auto', 'loading' => 'lazy'],
-        ['k' => 4, 'file' => '04-gedung-pergudangan.webp', 'priority' => 'auto', 'loading' => 'lazy'],
-        ['k' => 5, 'file' => '05-gedung-invoicing.webp', 'priority' => 'auto', 'loading' => 'lazy'],
-        ['k' => 6, 'file' => '06-pkt-twilight-finale.webp', 'priority' => 'auto', 'loading' => 'lazy'],
+        ['k' => 2, 'file' => '02-gedung-pengadaan.webp', 'priority' => 'auto', 'loading' => 'eager'],
+        ['k' => 3, 'file' => '03-gedung-receiving.webp', 'priority' => 'auto', 'loading' => 'eager'],
+        ['k' => 4, 'file' => '04-gedung-pergudangan.webp', 'priority' => 'auto', 'loading' => 'eager'],
+        ['k' => 5, 'file' => '05-gedung-invoicing.webp', 'priority' => 'auto', 'loading' => 'eager'],
+        ['k' => 6, 'file' => '06-pkt-twilight-finale.webp', 'priority' => 'auto', 'loading' => 'eager'],
     ];
+
+    // Deteksi otomatis klip video terbang drone (flight-0.mp4..flight-5.mp4) bila telah tersedia
+    $flightClips = [];
+    for ($clipIdx = 0; $clipIdx <= 5; $clipIdx++) {
+        $clipRelative = 'videos/immersive/flight-' . $clipIdx . '.mp4';
+        if (file_exists(public_path($clipRelative))) {
+            $flightClips[] = [
+                'index' => $clipIdx,
+                'url' => asset($clipRelative),
+            ];
+        }
+    }
 
     $alpineTags = [
         ['text' => 'MENARA PRILLING UREA', 'k' => 0, 'u' => '0.55', 'v' => '0.33', 'windows' => '0.00-0.96'],
@@ -54,8 +66,13 @@
     ];
 @endphp
 
-{{-- Panggung Fixed Hybrid: 7 Layer Diorama 3D HD + Kanvas WebGL PBR + Garis Cahaya & Vinyet --}}
-<div id="immersive-stage" aria-hidden="true" wire:ignore>
+{{-- Panggung Fixed Hybrid: 7 Layer Diorama HD + Kanvas Flight Video + Kanvas WebGL PBR + Garis Cahaya & Vinyet --}}
+<div
+    id="immersive-stage"
+    data-flight-clips='@json($flightClips)'
+    aria-hidden="true"
+    wire:ignore
+>
     <div id="alpine-layers">
         @foreach ($alpineLayers as $layer)
             <div class="alpine-layer" data-k="{{ $layer['k'] }}">
@@ -72,7 +89,8 @@
         @endforeach
     </div>
 
-    <canvas></canvas>
+    <canvas id="alpine-flight" aria-hidden="true"></canvas>
+    <canvas data-webgl-canvas></canvas>
 
     <div id="alpine-trace" aria-hidden="true"></div>
     <div id="alpine-shade" aria-hidden="true"></div>

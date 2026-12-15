@@ -54,33 +54,31 @@
 @endphp
 
 <section data-scene-chapter="0" data-scene-title="{{ __('Beranda') }}" class="relative z-10 pb-6 sm:pb-8">
-    <!-- Intro Sinematik Drone View Kompleks PKT (Setinggi layar saat mode 3D aktif; tersembunyi otomatis pada Mode Ringan) -->
-    <div class="immersive-hero-stage max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <!-- Kartu Judul Ramping di Tepi Kiri agar 65-70% Tengah & Kanan Terbuka untuk Drone View Pabrik PKT -->
-        <div class="max-w-lg flex flex-col items-start gap-4 pt-2 sm:pt-6">
-            <div data-depth="0.16" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/20 shadow-sm">
+    <!-- Intro Sinematik Drone View Kompleks PKT (Gaya Editorial Minimalis Alpine Tower Ride) -->
+    <div class="immersive-hero-stage alpine-editorial-hero max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <!-- Tipografi Bersih Tanpa Kotak Berat agar 80%+ Layar Terbuka untuk Drone View HD -->
+        <div class="max-w-xl flex flex-col items-start gap-4 pt-4 sm:pt-10">
+            <div data-depth="0.14" class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.22em] text-white/90 drop-shadow">
                 <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
-                <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-white/95">
-                    {{ __('Kompartemen Manajemen Logistik • PT Pupuk Kalimantan Timur') }}
-                </span>
+                <span>{{ __('Kompartemen Manajemen Logistik · PT Pupuk Kalimantan Timur') }}</span>
             </div>
 
-            <div data-depth="0.26" class="space-y-2.5 p-5 sm:p-6 rounded-3xl bg-[#0D1B38]/72 backdrop-blur-md border border-white/18 shadow-2xl">
-                <p class="text-[11px] sm:text-xs font-bold uppercase tracking-[0.2em] text-[#FDBA74]">
+            <div data-depth="0.22" class="space-y-3">
+                <p class="text-xs sm:text-[13px] font-bold uppercase tracking-[0.26em] text-[#FDBA74] drop-shadow">
                     {{ __('Perencanaan · Penerimaan · Pergudangan') }}
                 </p>
-                <p class="text-3xl sm:text-4xl lg:text-[2.9rem] font-extrabold tracking-[-0.03em] leading-[1.06] text-white">
+                <p class="text-4xl sm:text-5xl lg:text-[3.75rem] font-extrabold tracking-[-0.035em] leading-[1.02] text-white drop-shadow-[0_6px_28px_rgba(8,18,38,0.68)]">
                     {{ __('Pusat Layanan') }}
-                    <span class="block text-[#93C5FD]">{{ __('Departemen PP&P') }}</span>
+                    <span class="block text-[#BAE6FD]">{{ __('Departemen PP&P') }}</span>
                 </p>
-                <p class="text-xs sm:text-sm text-slate-200/90 leading-relaxed pt-1">
+                <p class="text-sm sm:text-[15px] text-white/90 leading-relaxed max-w-md drop-shadow-[0_2px_14px_rgba(8,18,38,0.85)] pt-1">
                     {{ __('Alur logistik material dan jasa terpadu dari perencanaan kebutuhan, penerimaan dan pengujian mutu, hingga penyimpanan serta distribusi gudang.') }}
                 </p>
 
-                <div class="flex flex-wrap items-center gap-2.5 pt-2">
+                <div class="flex flex-wrap items-center gap-3 pt-3">
                     <a
                         href="{{ $heroPrimaryUrl }}"
-                        class="uiverse-cta-btn immersive-magnetic px-5 py-2.5 text-xs sm:text-sm rounded-full"
+                        class="uiverse-cta-btn immersive-magnetic px-6 py-3 text-xs sm:text-sm rounded-full shadow-xl shadow-orange-950/35"
                     >
                         <span>{{ __('Masuk Dashboard') }}</span>
                         <svg class="uiverse-arrow w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
@@ -91,7 +89,7 @@
                     <button
                         type="button"
                         data-immersive-skip
-                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-white bg-white/12 hover:bg-white/22 backdrop-blur-md border border-white/25 transition-colors cursor-pointer"
+                        class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full text-xs sm:text-sm font-semibold text-white bg-[#0B1830]/45 hover:bg-[#0B1830]/70 backdrop-blur-md border border-white/40 transition-colors cursor-pointer"
                     >
                         <span>{{ __('Lewati Animasi') }}</span>
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

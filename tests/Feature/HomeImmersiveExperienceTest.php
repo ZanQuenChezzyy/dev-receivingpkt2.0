@@ -224,37 +224,29 @@ test('whole-branch review hardening covers auth dimming, tab scroll guard, tag z
         ->and($css)->toContain('.alpine-orbit-only');
 });
 
-test('continuous 3d drone world modules provide pbr campus textures, unified pkt buildings, and catmull-rom flight camera', function (): void {
-    $texturesPath = resource_path('js/immersive/scene/CampusTextures.js');
-    $worldPath = resource_path('js/immersive/scene/PktCampusWorld.js');
-    $rigPath = resource_path('js/immersive/scene/DroneCameraRig.js');
+test('alpine flight video engine supports scroll-scrubbed mp4 clips over hd diorama stills with editorial glass ui', function (): void {
+    $response = $this->get('/');
 
-    expect(file_exists($texturesPath))->toBeTrue('Missing CampusTextures.js')
-        ->and(file_exists($worldPath))->toBeTrue('Missing PktCampusWorld.js')
-        ->and(file_exists($rigPath))->toBeTrue('Missing DroneCameraRig.js');
+    $response->assertOk()
+        ->assertSee('id="alpine-flight"', false)
+        ->assertSee('data-flight-clips=', false);
 
-    $texturesJs = file_get_contents($texturesPath);
-    expect($texturesJs)->toContain('export function createCampusTextures')
-        ->and($texturesJs)->toContain('corrugatedSteelWhite')
-        ->and($texturesJs)->toContain('rollerDoorBlue')
-        ->and($texturesJs)->toContain('sectionalDoorWhite')
-        ->and($texturesJs)->toContain('curtainWallGlass');
+    $flightEnginePath = resource_path('js/immersive/scene/AlpineFlightEngine.js');
+    expect(file_exists($flightEnginePath))->toBeTrue('Missing AlpineFlightEngine.js');
 
-    $worldJs = file_get_contents($worldPath);
-    expect($worldJs)->toContain('export function buildPktCampusWorld')
-        ->and($worldJs)->toContain('export const CAMPUS_PIN_ANCHORS')
-        ->and($worldJs)->toContain('buildGedungPerencanaan')
-        ->and($worldJs)->toContain('buildGedungReceiving')
-        ->and($worldJs)->toContain('buildGedungPergudangan');
+    $flightJs = file_get_contents($flightEnginePath);
+    expect($flightJs)->toContain('export const FLIGHT_CLIP_SPANS')
+        ->and($flightJs)->toContain('export function resolveFlightFrame')
+        ->and($flightJs)->toContain('export function createAlpineFlightEngine');
 
-    $rigJs = file_get_contents($rigPath);
-    expect($rigJs)->toContain('export function createDroneCameraRig')
-        ->and($rigJs)->toContain('CatmullRomCurve3')
-        ->and($rigJs)->toContain('projectWorldPoint');
+    $stageControllerJs = file_get_contents(resource_path('js/immersive/scene/AlpineStageController.js'));
+    expect($stageControllerJs)->toContain('createAlpineFlightEngine');
 
     $sceneJs = file_get_contents(resource_path('js/immersive/scene/LogisticsScene.js'));
-    expect($sceneJs)->toContain('buildPktCampusWorld')
-        ->and($sceneJs)->toContain('createDroneCameraRig')
-        ->and($sceneJs)->toContain('setTimeline')
-        ->and($sceneJs)->toContain('PCFSoftShadowMap');
+    expect($sceneJs)->toContain('alpha: true')
+        ->and($sceneJs)->not->toContain('buildPktCampusWorld');
+
+    $css = file_get_contents(resource_path('css/immersive.css'));
+    expect($css)->toContain('#alpine-flight')
+        ->and($css)->toContain('alpine-editorial-hero');
 });

@@ -158,8 +158,9 @@ function dismissLoadingVeil(root) {
  * @returns {HTMLCanvasElement}
  */
 function ensureFreshCanvas(stage) {
-    const existing = stage.querySelector('canvas');
+    const existing = stage.querySelector('canvas[data-webgl-canvas]');
     const fresh = document.createElement('canvas');
+    fresh.setAttribute('data-webgl-canvas', '');
     if (existing) {
         existing.replaceWith(fresh);
     } else {
@@ -327,12 +328,14 @@ export function mountImmersiveHome(root) {
             const isFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
             if (isFinePointer) {
                 const onPointerMove = (event) => {
-                    if (!scene) {
-                        return;
-                    }
                     const nx = (event.clientX / Math.max(window.innerWidth, 1)) * 2 - 1;
                     const ny = -((event.clientY / Math.max(window.innerHeight, 1)) * 2 - 1);
-                    scene.setPointer(nx, ny);
+                    if (scene) {
+                        scene.setPointer(nx, ny);
+                    }
+                    if (alpineStage && typeof alpineStage.setPointer === 'function') {
+                        alpineStage.setPointer(nx, ny);
+                    }
                 };
                 window.addEventListener('pointermove', onPointerMove, { passive: true });
                 cleanups.push(() => window.removeEventListener('pointermove', onPointerMove));

@@ -1,12 +1,10 @@
 /**
- * Scene Controller WebGL Three.js PBR — Dunia 3D Drone Kontinu Kompleks PKT + Panggung 5 Material & ALEX
+ * Scene Controller WebGL Three.js PBR — Panggung 5 Material SAP (ZSP–ZFP + npk-pelangi.png) & Drone ALEX
  *
- * - Merender satu dunia 3D utuh berkesinambungan (PktCampusWorld + CampusTextures + DroneCameraRig)
- *   sehingga kamera benar-benar terbang seperti drone dari panorama udara pabrik menyusuri 5 gedung
- *   tanpa ada perpindahan atau crossfade gambar 2D.
- * - Memproyeksikan pin bangunan .alpine-tag dan garis cahaya #alpine-trace langsung dari koordinat 3D nyata.
- * - Menampilkan panggung 3D PBR interaktif (drag-to-orbit) untuk 5 Tipe Material (ZSP–ZFP + npk-pelangi.png)
- *   dan Drone Inspeksi ALEX di depan latar twilight kompleks PKT.
+ * Berjalan secara transparan (alpha: true) di atas 7 diorama HD & kanvas video terbang drone #alpine-flight:
+ *  - Mode 'ambient' (Bab 0–4): partikel atmosfer halus tanpa menutupi visual diorama/video HD.
+ *  - Mode 'materials' (Bab 5): panggung pedestal PBR interaktif 5 Tipe Material SAP (drag-to-orbit).
+ *  - Mode 'alex' (Bab 6): panggung PBR interaktif 3D Drone Inspeksi & Inti Telemetri ALEX.
  */
 import {
     ACESFilmicToneMapping,
@@ -15,12 +13,10 @@ import {
     BufferGeometry,
     CylinderGeometry,
     DirectionalLight,
-    FogExp2,
     Group,
     HemisphereLight,
     Mesh,
     MeshStandardMaterial,
-    PCFSoftShadowMap,
     PerspectiveCamera,
     PMREMGenerator,
     PointLight,
@@ -29,12 +25,10 @@ import {
     Scene,
     SRGBColorSpace,
     TorusGeometry,
+    Vector3,
     WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { createCampusTextures } from './CampusTextures.js';
-import { createDroneCameraRig, projectWorldPoint } from './DroneCameraRig.js';
-import { buildPktCampusWorld, CAMPUS_PIN_ANCHORS } from './PktCampusWorld.js';
 import {
     buildAlexDrone,
     buildZfpNpkPelangiSack,
@@ -62,42 +56,21 @@ function getStageSize(canvas) {
     };
 }
 
-function parseTagWindows(tagEl) {
-    const raw = tagEl.getAttribute('data-windows');
-    if (!raw) {
-        return [];
-    }
-    return raw
-        .split(',')
-        .map((seg) => seg.split('-').map((n) => Number(n.trim())))
-        .filter((pair) => pair.length === 2 && !Number.isNaN(pair[0]) && !Number.isNaN(pair[1]));
-}
-
-function easeQuad(x) {
-    const t = Math.max(0, Math.min(1, x));
-    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-}
-
-/**
- * Bangun partikel atmosfer halus di udara kawasan pabrik.
- *
- * @param {number} count
- */
 function buildAmbientParticles(count) {
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-        positions[i * 3] = (Math.random() - 0.5) * 110 + 6;
-        positions[i * 3 + 1] = Math.random() * 26 + 2;
-        positions[i * 3 + 2] = (Math.random() - 0.5) * 90 + 4;
+        positions[i * 3] = (Math.random() - 0.5) * 18;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 10;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2;
     }
 
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(positions, 3));
     const mat = new PointsMaterial({
         color: 0xe0f2fe,
-        size: 0.14,
+        size: 0.04,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.34,
         depthWrite: false,
     });
 
@@ -105,14 +78,12 @@ function buildAmbientParticles(count) {
     return {
         points,
         update(elapsed) {
-            points.rotation.y = elapsed * 0.008;
+            points.rotation.y = elapsed * 0.016;
+            points.position.y = Math.sin(elapsed * 0.25) * 0.14;
         },
     };
 }
 
-/**
- * Bangun pedestal pameran industri bercahaya untuk menopang 5 model Material 3D.
- */
 function buildShowcasePedestal() {
     const group = new Group();
 
@@ -166,7 +137,7 @@ function buildShowcasePedestal() {
 }
 
 /**
- * Buat SceneController Dunia 3D Drone Kontinu + Panggung Material & ALEX.
+ * Buat SceneController PBR transparan di atas panggung diorama/video HD.
  *
  * @param {HTMLCanvasElement} canvas
  * @param {{ tier: 'low' | 'high', isDark: boolean, npkTextureUrl?: string, onContextLost?: () => void }} opts
@@ -180,17 +151,16 @@ export function createLogisticsScene(canvas, opts) {
     const renderer = new WebGLRenderer({
         canvas,
         antialias: tier === 'high',
-        alpha: false,
+        alpha: true,
         powerPreference: 'high-performance',
     });
 
     const maxDpr = tier === 'high' ? 1.75 : 1.25;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.toneMapping = ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.setClearColor(0x000000, 0);
 
     const initialSize = getStageSize(canvas);
     let lastWidth = initialSize.width;
@@ -198,63 +168,36 @@ export function createLogisticsScene(canvas, opts) {
     renderer.setSize(lastWidth, lastHeight, false);
 
     const scene = new Scene();
-    scene.fog = new FogExp2(0x88aac9, 0.0052);
 
-    // Studio IBL PBR via RoomEnvironment + PMREMGenerator
     const pmremGenerator = new PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envRenderTarget = pmremGenerator.fromScene(roomEnv, 0.04);
     scene.environment = envRenderTarget.texture;
     roomEnv.dispose();
 
-    const camera = new PerspectiveCamera(44, lastWidth / lastHeight, 0.15, 360);
-    scene.add(camera);
+    const camera = new PerspectiveCamera(38, lastWidth / lastHeight, 0.1, 80);
+    camera.position.set(0, 2.25, 6.4);
 
-    // Pencahayaan matahari arsitektural Lampiran 4 dengan soft shadow map
-    const hemiLight = new HemisphereLight(0xe0f2fe, 0x475569, 1.15);
-    const ambientLight = new AmbientLight(0xffffff, 0.28);
+    const hemiLight = new HemisphereLight(0xf8fafc, 0x1e293b, 0.85);
+    const ambientLight = new AmbientLight(0xffffff, 0.35);
 
-    const sunLight = new DirectionalLight(0xfff5e4, 2.05);
-    sunLight.position.set(-42, 54, 38);
-    sunLight.castShadow = true;
-    const shadowRes = tier === 'high' ? 2048 : 1024;
-    sunLight.shadow.mapSize.set(shadowRes, shadowRes);
-    sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = 180;
-    sunLight.shadow.camera.left = -68;
-    sunLight.shadow.camera.right = 68;
-    sunLight.shadow.camera.top = 56;
-    sunLight.shadow.camera.bottom = -56;
-    sunLight.shadow.bias = -0.00045;
+    const keyLight = new DirectionalLight(0xfff5e6, 1.9);
+    keyLight.position.set(5, 8, 6);
 
-    const rimLight = new DirectionalLight(0x93c5fd, 0.65);
-    rimLight.position.set(45, 28, -32);
+    const rimLight = new DirectionalLight(0x93c5fd, 1.25);
+    rimLight.position.set(-6, 5, -5);
 
-    scene.add(hemiLight, ambientLight, sunLight, rimLight);
+    const accentPoint = new PointLight(PKT_PALETTE.orange, 2.2, 16, 1.5);
+    accentPoint.position.set(2.5, 3.2, 3.5);
 
-    // 1. Dunia 3D Terpadu Kompleks Pabrik PKT Bontang + 5 Gedung PP&P
-    const campusTextures = createCampusTextures();
-    const campusWorld = buildPktCampusWorld(campusTextures);
-    scene.add(campusWorld.group);
+    scene.add(hemiLight, ambientLight, keyLight, rimLight, accentPoint);
 
-    // 2. Rig Kamera Terbang Drone Kontinu (CatmullRomCurve3)
-    const droneRig = createDroneCameraRig();
-
-    // 3. Partikel atmosfer halus
-    const ambientParticles = buildAmbientParticles(tier === 'high' ? 240 : 100);
+    const ambientParticles = buildAmbientParticles(tier === 'high' ? 220 : 100);
     scene.add(ambientParticles.points);
 
-    // 4. Panggung Showcase 3D (menempel di ruang kamera saat Bab 5 Material / Bab 6 ALEX)
     const showcaseAnchor = new Group();
     showcaseAnchor.visible = false;
-    camera.add(showcaseAnchor);
-
-    // Cahaya studio lokal di depan panggung showcase agar material & ALEX tetap tajam saat twilight
-    const showcaseKeyLight = new PointLight(0xfff7ed, 26, 16, 1.5);
-    showcaseKeyLight.position.set(2.2, 3.2, 3.6);
-    const showcaseRimLight = new PointLight(0x60a5fa, 14, 14, 1.5);
-    showcaseRimLight.position.set(-2.6, 2.4, -1.8);
-    showcaseAnchor.add(showcaseKeyLight, showcaseRimLight);
+    scene.add(showcaseAnchor);
 
     const turntable = new Group();
     showcaseAnchor.add(turntable);
@@ -285,46 +228,6 @@ export function createLogisticsScene(canvas, opts) {
     alexEntry.group.scale.setScalar(0.001);
     turntable.add(alexEntry.group);
 
-    // Kumpulkan elemen pin bangunan .alpine-tag & #alpine-trace untuk proyeksi 3D langsung
-    const stageEl = canvas.parentElement;
-    const traceEl = stageEl ? stageEl.querySelector('#alpine-trace') : null;
-    const tagsLayerEl = document.getElementById('alpine-tags-layer') || document.getElementById('alpine-hud');
-    /** @type {Array<{ el: HTMLElement, anchor: import('three').Vector3, windows: Array<[number, number]>, width: number }>} */
-    const worldTags = [];
-    if (tagsLayerEl) {
-        tagsLayerEl.querySelectorAll('.alpine-tag').forEach((el) => {
-            if (!(el instanceof HTMLElement)) {
-                return;
-            }
-            const labelSpan = el.querySelector('span');
-            const key = labelSpan?.textContent?.trim() || '';
-            const anchor = CAMPUS_PIN_ANCHORS[key];
-            if (!anchor) {
-                return;
-            }
-            worldTags.push({
-                el,
-                anchor,
-                windows: parseTagWindows(el),
-                width: Math.max(120, labelSpan?.offsetWidth || 180),
-            });
-        });
-    }
-
-    function refreshTagWidths() {
-        worldTags.forEach((tag) => {
-            const span = tag.el.querySelector('span');
-            if (span instanceof HTMLElement && span.offsetWidth > 0) {
-                tag.width = span.offsetWidth;
-            }
-        });
-    }
-
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(refreshTagWidths);
-    }
-
-    // State interaksi & animasi
     /** @type {'ambient' | 'materials' | 'alex'} */
     let showcaseMode = 'ambient';
     let activeMaterialCode = 'ZSP';
@@ -343,6 +246,8 @@ export function createLogisticsScene(canvas, opts) {
     let desiredDim = 0;
     let currentDim = 0;
 
+    const lookAtVec = new Vector3(0, 0.9, 0);
+
     let rafId = null;
     let running = false;
     let isPageHidden = document.hidden;
@@ -353,74 +258,18 @@ export function createLogisticsScene(canvas, opts) {
 
     function updateStageAnchorPlacement() {
         const isDesktop = lastWidth >= 1024;
-        const aspect = lastWidth / Math.max(lastHeight, 1);
-        const distZ = isDesktop ? -6.35 : -Math.max(7.2, 4.15 / Math.max(aspect, 0.42));
-
         if (showcaseMode === 'materials') {
-            showcaseAnchor.position.set(isDesktop ? 1.45 : 0, isDesktop ? -1.02 : -0.45, distZ);
+            showcaseAnchor.position.set(isDesktop ? 1.38 : 0, isDesktop ? -0.95 : -0.45, 0);
         } else if (showcaseMode === 'alex') {
-            showcaseAnchor.position.set(isDesktop ? 1.55 : 0, isDesktop ? -0.88 : -0.4, distZ);
+            showcaseAnchor.position.set(isDesktop ? 1.48 : 0, isDesktop ? -0.82 : -0.4, 0);
         } else {
-            showcaseAnchor.position.set(0, -2.5, distZ);
+            showcaseAnchor.position.set(0, -1.2, 0);
         }
     }
 
     function applyDimStyle(amount) {
         const clamped = Math.max(0, Math.min(1, amount));
-        canvas.style.filter = clamped > 0.01 ? `brightness(${(1 - clamped * 0.58).toFixed(3)})` : '';
-    }
-
-    function updateWorldProjectedHud(curT) {
-        const hideForDim = currentDim > 0.35;
-        const isNarrow = lastWidth / Math.max(lastHeight, 1) < 0.85;
-
-        worldTags.forEach((tag) => {
-            const inWindow = tag.windows.some(([start, end]) => curT >= start && curT <= end);
-            if (!inWindow || hideForDim) {
-                tag.el.classList.remove('is-shown');
-                return;
-            }
-
-            const pos = projectWorldPoint(tag.anchor, camera, lastWidth, lastHeight, tag.width);
-            const offscreenPortrait = isNarrow && (pos.rawX < -24 || pos.rawX > lastWidth + 24);
-            if (!pos.visible || offscreenPortrait) {
-                tag.el.classList.remove('is-shown');
-                return;
-            }
-
-            tag.el.style.left = `${pos.x.toFixed(1)}px`;
-            tag.el.style.top = `${pos.y.toFixed(1)}px`;
-            tag.el.classList.add('is-shown');
-        });
-
-        // Garis pendaran cahaya vertikal #alpine-trace langsung menempel pada Menara Prilling 3D kanan
-        if (traceEl instanceof HTMLElement) {
-            const traceProgress = Math.max(0, Math.min(1, (curT - 9.15) / 0.85));
-            if (traceProgress > 0.01 && !hideForDim) {
-                const topPt = projectWorldPoint(CAMPUS_PIN_ANCHORS.PRILLING_TRACE_TOP, camera, lastWidth, lastHeight, 24);
-                const botPt = projectWorldPoint(
-                    CAMPUS_PIN_ANCHORS.PRILLING_TRACE_BOTTOM,
-                    camera,
-                    lastWidth,
-                    lastHeight,
-                    24
-                );
-                if (topPt.visible || botPt.visible) {
-                    const h = Math.max(48, botPt.rawY - topPt.rawY);
-                    traceEl.style.left = `${Math.max(24, Math.min(lastWidth - 24, topPt.rawX)).toFixed(1)}px`;
-                    traceEl.style.top = `${Math.max(64, topPt.rawY).toFixed(1)}px`;
-                    traceEl.style.height = `${h.toFixed(1)}px`;
-                    traceEl.style.opacity = Math.min(1, traceProgress * 2.4).toFixed(3);
-                    traceEl.style.transform = `scaleY(${easeQuad(traceProgress).toFixed(4)})`;
-                } else {
-                    traceEl.style.opacity = '0';
-                    traceEl.style.transform = 'scaleY(0)';
-                }
-            } else {
-                traceEl.style.opacity = '0';
-                traceEl.style.transform = 'scaleY(0)';
-            }
-        }
+        canvas.style.opacity = String(1 - clamped * 0.78);
     }
 
     function renderLoop(timestamp) {
@@ -437,7 +286,6 @@ export function createLogisticsScene(canvas, opts) {
         lastTimestamp = timestamp;
         elapsed += dt;
 
-        // Smooth pointer & orbit
         smoothPointerX += (pointerX - smoothPointerX) * 0.07;
         smoothPointerY += (pointerY - smoothPointerY) * 0.07;
         orbitYaw += (targetOrbitYaw - orbitYaw) * 0.12;
@@ -448,27 +296,10 @@ export function createLogisticsScene(canvas, opts) {
             applyDimStyle(currentDim);
         }
 
-        // 1. Gerakkan kamera drone kontinu & transisi atmosfer siang -> senja -> malam
-        const { twilightFactor, curT } = droneRig.update(
-            camera,
-            scene,
-            { sun: sunLight, hemi: hemiLight, rim: rimLight },
-            {
-                elapsed,
-                pointerX: smoothPointerX,
-                pointerY: smoothPointerY,
-                isDark,
-                isMobile: lastWidth < 1024,
-            }
-        );
-
-        // 2. Perbarui animasi dunia pabrik (laut, kapal, uap cooling tower, lampu gedung twilight)
-        campusWorld.update(elapsed, twilightFactor);
         ambientParticles.update(elapsed);
 
-        // 3. Panggung Showcase 3D (Bab 5 Material & Bab 6 ALEX) di ruang kamera
         const targetShowcaseScale = showcaseMode === 'ambient' ? 0 : 1;
-        currentShowcaseScale += (targetShowcaseScale - currentShowcaseScale) * 0.12;
+        currentShowcaseScale += (targetShowcaseScale - currentShowcaseScale) * 0.11;
 
         const showStage = currentShowcaseScale > 0.015;
         showcaseAnchor.visible = showStage;
@@ -513,8 +344,12 @@ export function createLogisticsScene(canvas, opts) {
             }
         }
 
-        camera.updateMatrixWorld();
-        updateWorldProjectedHud(curT);
+        const aspect = lastWidth / Math.max(lastHeight, 1);
+        camera.position.x = smoothPointerX * 0.25;
+        camera.position.y = 2.18 + smoothPointerY * 0.16;
+        camera.position.z = lastWidth >= 1024 ? 6.35 : Math.max(7.2, 4.1 / Math.max(aspect, 0.42));
+        lookAtVec.set(0, 0.15, 0);
+        camera.lookAt(lookAtVec);
 
         renderer.render(scene, camera);
     }
@@ -533,14 +368,13 @@ export function createLogisticsScene(canvas, opts) {
         camera.updateProjectionMatrix();
         renderer.setSize(width, height, false);
         updateStageAnchorPlacement();
-        refreshTagWidths();
     }
 
     const onWindowResize = () => {
         if (resizeTimer) {
             window.clearTimeout(resizeTimer);
         }
-        resizeTimer = window.setTimeout(handleResize, 100);
+        resizeTimer = window.setTimeout(handleResize, 120);
     };
 
     const onVisibilityChange = () => {
@@ -556,9 +390,6 @@ export function createLogisticsScene(canvas, opts) {
         if (rafId !== null) {
             window.cancelAnimationFrame(rafId);
             rafId = null;
-        }
-        if (stageEl) {
-            delete stageEl.dataset.droneWorld;
         }
         if (onContextLostCallback) {
             onContextLostCallback();
@@ -576,14 +407,7 @@ export function createLogisticsScene(canvas, opts) {
             }
             running = true;
             lastTimestamp = 0;
-            if (stageEl) {
-                stageEl.dataset.droneWorld = 'active';
-            }
-            refreshTagWidths();
             rafId = window.requestAnimationFrame(renderLoop);
-        },
-        setTimeline(t) {
-            droneRig.setTargetTimeline(t);
         },
         setChapter(chapterIndex) {
             if (chapterIndex === 5) {
@@ -616,7 +440,7 @@ export function createLogisticsScene(canvas, opts) {
         },
         setTheme(darkFlag) {
             isDark = Boolean(darkFlag);
-            renderer.toneMappingExposure = isDark ? 1.12 : 1.06;
+            renderer.toneMappingExposure = isDark ? 1.18 : 1.08;
         },
         setDim(amount) {
             desiredDim = Math.max(0, Math.min(1, Number(amount) || 0));
@@ -627,10 +451,6 @@ export function createLogisticsScene(canvas, opts) {
             }
             disposed = true;
             running = false;
-
-            if (stageEl) {
-                delete stageEl.dataset.droneWorld;
-            }
 
             if (rafId !== null) {
                 window.cancelAnimationFrame(rafId);
@@ -644,13 +464,6 @@ export function createLogisticsScene(canvas, opts) {
             window.removeEventListener('resize', onWindowResize);
             document.removeEventListener('visibilitychange', onVisibilityChange);
             canvas.removeEventListener('webglcontextlost', onContextLost);
-
-            worldTags.forEach((tag) => {
-                tag.el.classList.remove('is-shown');
-            });
-
-            campusWorld.dispose();
-            campusTextures.dispose();
 
             MATERIAL_CODES.forEach((code) => {
                 if (typeof materialEntries[code].dispose === 'function') {
@@ -677,12 +490,6 @@ export function createLogisticsScene(canvas, opts) {
                             if (mat.map && typeof mat.map.dispose === 'function') {
                                 textures.add(mat.map);
                             }
-                            if (mat.bumpMap && typeof mat.bumpMap.dispose === 'function') {
-                                textures.add(mat.bumpMap);
-                            }
-                            if (mat.emissiveMap && typeof mat.emissiveMap.dispose === 'function') {
-                                textures.add(mat.emissiveMap);
-                            }
                         }
                     });
                 }
@@ -699,7 +506,6 @@ export function createLogisticsScene(canvas, opts) {
             renderer.forceContextLoss();
             renderer.dispose();
             canvas.style.opacity = '';
-            canvas.style.filter = '';
         },
     };
 }

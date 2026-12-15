@@ -22,14 +22,30 @@
     inset: 0;
     z-index: 1;
     overflow: hidden;
-    transition: opacity 0.55s ease;
 }
 
-/* Saat dunia 3D drone kontinu aktif, sembunyikan layer gambar 2D agar 100% gerak kamera 3D murni */
-#immersive-stage[data-drone-world="active"] #alpine-layers {
+/* Kanvas Video Terbang Drone Scroll-Scrubbed (#alpine-flight) persis Alpine Tower Ride */
+#alpine-flight {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: block;
+    width: 100%;
+    height: 100%;
     opacity: 0;
-    visibility: hidden;
     pointer-events: none;
+    transition: opacity 0.24s ease;
+}
+
+#immersive-stage canvas[data-webgl-canvas] {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .alpine-layer {
@@ -56,21 +72,9 @@
     pointer-events: none;
 }
 
-#immersive-stage canvas {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    display: block;
-    width: 100%;
-    height: 100%;
-    opacity: 1;
-    transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Garis cahaya vertikal di tepi menara pada adegan penutup senja/malam */
 #alpine-trace {
     position: absolute;
-    z-index: 3;
+    z-index: 4;
     width: 3px;
     margin-left: -1.5px;
     border-radius: 9999px;
@@ -83,15 +87,15 @@
         0 0 28px rgba(255, 198, 128, 0.65);
 }
 
-/* Vinyet halus agar diorama & 3D tetap tegas dan teks depan selalu kontras */
+/* Vinyet halus & scrim tepi kiri agar tipografi editorial tajam tanpa kotak tebal */
 #alpine-shade {
     position: absolute;
     inset: 0;
-    z-index: 4;
+    z-index: 5;
     pointer-events: none;
     background:
-        linear-gradient(180deg, rgba(13, 27, 56, 0.46) 0%, rgba(13, 27, 56, 0.05) 22%, rgba(13, 27, 56, 0.05) 74%, rgba(13, 27, 56, 0.56) 100%),
-        radial-gradient(ellipse 84% 72% at 50% 48%, transparent 52%, rgba(11, 23, 46, 0.34) 100%);
+        linear-gradient(90deg, rgba(10, 22, 46, 0.56) 0%, rgba(10, 22, 46, 0.16) 36%, transparent 64%),
+        linear-gradient(180deg, rgba(10, 22, 46, 0.48) 0%, rgba(10, 22, 46, 0.04) 22%, rgba(10, 22, 46, 0.04) 76%, rgba(10, 22, 46, 0.62) 100%);
 }
 
 .dark #alpine-shade {
@@ -436,9 +440,60 @@ html.immersive-active .alpine-waypoint-right {
     justify-content: flex-end;
 }
 
+/* Gaya Editorial Glass Minimalis (Alpine Tower Ride): kartu tepi ramping & kaca gelap tipis
+   agar 75-80% layar terbuka untuk diorama/video HD; otomatis kembali ke kartu Bento di Mode Ringan */
 html.immersive-active .alpine-dock-card {
     width: 100%;
-    max-width: 28rem;
+    max-width: 24.5rem;
+    background-color: rgba(10, 22, 46, 0.62) !important;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    color: #f8fafc;
+    box-shadow: 0 24px 54px -20px rgba(5, 12, 28, 0.72);
+}
+
+html.immersive-active .alpine-dock-card h3,
+html.immersive-active .alpine-dock-card h4,
+html.immersive-active .alpine-dock-card .text-\[\#10141A\] {
+    color: #ffffff;
+}
+
+html.immersive-active .alpine-dock-card p,
+html.immersive-active .alpine-dock-card .text-slate-600,
+html.immersive-active .alpine-dock-card .text-slate-500 {
+    color: rgba(226, 232, 240, 0.86);
+}
+
+html.immersive-active .alpine-dock-card .pkt-bento-tile {
+    background-color: rgba(255, 255, 255, 0.07);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.immersive-active .alpine-dock-card .border-t {
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.immersive-active .alpine-dock-card .text-\[\#0054A6\] {
+    color: #93c5fd;
+}
+
+html.immersive-active .alpine-dock-card .text-emerald-700 {
+    color: #6ee7b7;
+}
+
+html.immersive-active .alpine-dock-card .bg-slate-100 {
+    background-color: rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+}
+
+html.immersive-active .alpine-dock-card .bg-slate-200\/80 {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+html.immersive-active .alpine-editorial-hero {
+    position: relative;
 }
 
 /* Header mengambang bergaya editorial di atas diorama terbuka */
