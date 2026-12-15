@@ -2,17 +2,21 @@
 
 namespace App\Services;
 
+use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
 use App\Models\SparepartReceipt;
 use App\Models\SparepartStockCard;
 use App\Models\SparepartWarehouse;
 use App\Models\User;
 use App\Models\WarehouseTransmittal;
 use App\Models\WarehouseTransmittalItem;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class SparepartTransmittalHandoverService
 {
@@ -20,6 +24,181 @@ class SparepartTransmittalHandoverService
         private readonly SparepartWarehouseAccessService $accessService,
         private readonly SparepartStockLedgerService $ledgerService,
     ) {}
+
+    /**
+     * Menormalkan hasil scan kamera HP / scanner tembak untuk kode Material Document 105
+     * (mendukung 14 digit MatDoc+Tahun maupun 10 digit MatDoc standar SAP).
+     */
+    public function parseMatDoc105(string $rawCode): ?string
+    {
+        $clean = trim($rawCode);
+        if ($clean === '') {
+            return null;
+        }
+
+        if (preg_match('/^(\d{10})\d{4}$/', $clean, $matches)) {
+            return $matches[1];
+        }
+
+        if (preg_match('/^(\d{10})$/', $clean, $matches)) {
+            return $matches[1];
+        }
+
+        if (preg_match('/(\d{10})\d{4}/', $clean, $matches)) {
+            return $matches[1];
+        }
+
+        if (preg_match('/(\d{10})/', $clean, $matches)) {
+            return $matches[1];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Mencari baris item Transmittal Gudang secara spesifik berdasarkan Kode 105 (`mat_doc_105`),
+     * bukan seluruh item dalam satu nomor Transmittal.
+     *
+     * @return array{
+     *     normalized_code: string,
+     *     items: Collection<int, WarehouseTransmittalItem>,
+     *     transmittal: ?WarehouseTransmittal,
+     *     default_warehouse: ?SparepartWarehouse
+     * }
+     */
+    public function lookupItemsByMatDoc105(string $rawCode): array
+    {
+        $clean = trim($rawCode);
+        $normalized = $this->parseMatDoc105($clean) ?? '';
+
+        if ($normalized === '') {
+            return [
+                'normalized_code' => '',
+                'items' => collect(),
+                'transmittal' => null,
+                'default_warehouse' => null,
+            ];
+        }
+
+        $items = WarehouseTransmittalItem::query()
+            ->with([
+                'transmittal.destination',
+                'transmittal.createdBy',
+                'transmittal.targetSparepartWarehouse',
+                'batchItem.deliveryOrderReceipt',
+                'detail.purchaseOrderIssued',
+                'detail.deliveryOrderReceipt',
+                'receivedByUser',
+            ])
+            ->whereHas('batchItem', function (Builder $query) use ($clean, $normalized): void {
+                $query->where('mat_doc_105', $normalized)
+                    ->orWhere('mat_doc_105', $clean);
+            })
+            ->whereHas('transmittal')
+            ->orderByRaw("CASE WHEN receive_status IN ('matched', 'discrepancy') THEN 1 ELSE 0 END")
+            ->orderBy('id')
+            ->get();
+
+        /** @var ?WarehouseTransmittal $primaryTransmittal */
+        $primaryTransmittal = $items->first()?->transmittal;
+        $defaultWarehouse = $this->resolveDefaultTargetWarehouseForItems($items, $primaryTransmittal);
+
+        return [
+            'normalized_code' => $normalized,
+            'items' => $items,
+            'transmittal' => $primaryTransmittal,
+            'default_warehouse' => $defaultWarehouse,
+        ];
+    }
+
+    /**
+     * Menentukan SLoc gudang sparepart tujuan awal dari kumpulan item hasil scan Kode 105.
+     *
+     * @param  Collection<int, WarehouseTransmittalItem>  $items
+     */
+    public function resolveDefaultTargetWarehouseForItems(
+        Collection $items,
+        ?WarehouseTransmittal $fallbackTransmittal = null,
+    ): ?SparepartWarehouse {
+        $firstSloc = $items
+            ->map(fn (WarehouseTransmittalItem $it): ?string => $it->batchItem?->storage_location)
+            ->filter()
+            ->first();
+
+        if (is_string($firstSloc) && $firstSloc !== '') {
+            $normalized = Str::upper(trim(Str::before($firstSloc, ' ')));
+            $bySloc = SparepartWarehouse::query()->where('storage_location', $normalized)->first();
+            if ($bySloc instanceof SparepartWarehouse) {
+                return $bySloc;
+            }
+        }
+
+        if ($fallbackTransmittal instanceof WarehouseTransmittal) {
+            return $this->resolveDefaultTargetWarehouse($fallbackTransmittal);
+        }
+
+        return null;
+    }
+
+    /**
+     * Mengonfirmasi penerimaan fisik per Kode 105 (mengelompokkan per Transmittal induk secara otomatis
+     * agar pemrosesan tetap atomik, idempoten, dan hanya memproses item pada Kode 105 yang discan).
+     *
+     * @param  Collection<int, WarehouseTransmittalItem>  $items
+     * @param  array<int, array{qty_received: float|int|string, bin_lokasi?: ?string, notes?: ?string}>  $itemsPayload
+     * @return array{status: string, matched: int, discrepancies: int, skipped: int}
+     */
+    public function confirmItemsByMatDoc105(
+        Collection $items,
+        SparepartWarehouse $targetWarehouse,
+        array $itemsPayload,
+        User $receiver,
+        ?string $handoverNotes = null,
+    ): array {
+        $grouped = $items
+            ->filter(fn (WarehouseTransmittalItem $item): bool => array_key_exists($item->id, $itemsPayload))
+            ->groupBy('warehouse_transmittal_id');
+
+        $totalMatched = 0;
+        $totalDiscrepancies = 0;
+        $totalSkipped = 0;
+        $lastStatus = 'sent';
+
+        foreach ($grouped as $transmittalId => $groupItems) {
+            $transmittal = WarehouseTransmittal::query()
+                ->with(['destination', 'createdBy', 'items.batchItem'])
+                ->find($transmittalId);
+
+            if (! $transmittal instanceof WarehouseTransmittal) {
+                continue;
+            }
+
+            $subsetPayload = [];
+            foreach ($groupItems as $groupItem) {
+                $subsetPayload[$groupItem->id] = $itemsPayload[$groupItem->id];
+            }
+
+            $res = $this->confirmReceipt(
+                transmittal: $transmittal,
+                targetWarehouse: $targetWarehouse,
+                itemsPayload: $subsetPayload,
+                receiver: $receiver,
+                handoverNotes: $handoverNotes,
+            );
+
+            $totalMatched += $res['matched'];
+            $totalDiscrepancies += $res['discrepancies'];
+            $totalSkipped += $res['skipped'];
+            $lastStatus = $res['status'];
+        }
+
+        return [
+            'status' => $lastStatus,
+            'matched' => $totalMatched,
+            'discrepancies' => $totalDiscrepancies,
+            'skipped' => $totalSkipped,
+        ];
+    }
 
     /**
      * Mencari Transmittal Gudang dari hasil scan QR `transmittal_no`,
@@ -43,10 +222,7 @@ class SparepartTransmittalHandoverService
         }
 
         // 2. Normalisasi 14 digit MatDoc+Tahun menjadi 10 digit
-        $matDoc = $clean;
-        if (preg_match('/^(\d{10})\d{4}$/', $clean, $matches)) {
-            $matDoc = $matches[1];
-        }
+        $matDoc = $this->parseMatDoc105($clean) ?? $clean;
 
         // 3. Cari berdasarkan MatDoc 105 atau PO number di items.batchItem
         return WarehouseTransmittal::query()
@@ -132,6 +308,7 @@ class SparepartTransmittalHandoverService
         }
 
         $discrepancySummaries = [];
+        $lockedCreator = null;
 
         $result = DB::transaction(function () use (
             $transmittal,
@@ -140,6 +317,7 @@ class SparepartTransmittalHandoverService
             $receiver,
             $handoverNotes,
             &$discrepancySummaries,
+            &$lockedCreator,
         ): array {
             /** @var WarehouseTransmittal $lockedTransmittal */
             $lockedTransmittal = WarehouseTransmittal::query()
@@ -147,6 +325,8 @@ class SparepartTransmittalHandoverService
                 ->whereKey($transmittal->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            $lockedCreator = $lockedTransmittal->createdBy;
 
             $matched = 0;
             $discrepancies = 0;
@@ -175,6 +355,14 @@ class SparepartTransmittalHandoverService
                     : round((float) ($batchItem?->quantity ?? $detail?->quantity ?? 0), 4);
 
                 $qtyReceived = round(max(0.0, (float) ($payload['qty_received'] ?? 0)), 4);
+                if ($qtyReceived > $qtySent + 0.0001) {
+                    $matLabel = trim((string) ($batchItem?->material_code ?: ($detail?->material_code ?: 'item')));
+
+                    throw new InvalidArgumentException(
+                        "Qty diterima untuk {$matLabel} ({$qtyReceived}) tidak boleh melebihi Qty kirim dari Receiving ({$qtySent})."
+                    );
+                }
+
                 $qtyDiscrepancy = round($qtyReceived - $qtySent, 4);
                 $isDiscrepancy = abs($qtyDiscrepancy) > 0.0001;
                 $receiveStatus = $isDiscrepancy ? 'discrepancy' : 'matched';
@@ -189,7 +377,8 @@ class SparepartTransmittalHandoverService
                 $description = (string) ($batchItem?->description ?: ($detail?->description ?: $materialCode));
                 $uom = (string) ($batchItem?->uom ?: ($detail?->uoi ?: 'EA'));
                 $poNumber = (string) ($batchItem?->po_number ?: ($detail?->purchaseOrderIssued?->purchase_order_no ?: ''));
-                $documentNo = (string) ($batchItem?->mat_doc_105 ?: $lockedTransmittal->transmittal_no);
+                $matDoc105 = trim((string) ($batchItem?->mat_doc_105 ?? ''));
+                $documentNo = $matDoc105 !== '' ? $matDoc105 : (string) $lockedTransmittal->transmittal_no;
 
                 $item->update([
                     'qty_sent' => $qtySent,
@@ -236,13 +425,16 @@ class SparepartTransmittalHandoverService
                         movementType: SparepartStockCard::MOVEMENT_IN,
                         sourceType: SparepartReceipt::class,
                         sourceId: $receipt->id,
-                        notes: "Terima Transmittal {$lockedTransmittal->transmittal_no}".($isDiscrepancy ? " (Selisih BOH: {$qtyDiscrepancy})" : ''),
+                        notes: "Terima Kode 105 {$documentNo} ({$lockedTransmittal->transmittal_no})".($isDiscrepancy ? ' · Kurang: '.abs($qtyDiscrepancy)." {$uom}" : ''),
                     );
                 }
 
                 if ($isDiscrepancy) {
                     $discrepancies++;
-                    $discrepancySummaries[] = "{$materialCode} (Kirim: {$qtySent}, Terima: {$qtyReceived}, Selisih: {$qtyDiscrepancy} {$uom})";
+                    $shortageQty = abs($qtyDiscrepancy);
+                    $docPrefix = $matDoc105 !== '' ? "105:{$matDoc105} · " : '';
+                    $noteSuffix = $itemNotes !== null ? " [Catatan: {$itemNotes}]" : '';
+                    $discrepancySummaries[] = "{$docPrefix}{$materialCode} (Kirim: {$qtySent}, Terima: {$qtyReceived}, Kurang: {$shortageQty} {$uom}){$noteSuffix}";
                 } else {
                     $matched++;
                 }
@@ -288,22 +480,85 @@ class SparepartTransmittalHandoverService
             ];
         });
 
-        // Kirim notifikasi database ke petugas Receiving pembuat Transmittal bila ditemukan selisih BOH
-        if ($discrepancySummaries !== [] && $transmittal->createdBy instanceof User) {
-            try {
-                Notification::make()
-                    ->title("Selisih BOH pada Transmittal {$transmittal->transmittal_no}")
-                    ->body(
-                        "Dikonfirmasi oleh {$receiver->name} di {$targetWarehouse->storage_location}: "
-                        .implode('; ', $discrepancySummaries)
-                    )
-                    ->warning()
-                    ->sendToDatabase($transmittal->createdBy);
-            } catch (\Throwable) {
-                // Jangan menggagalkan transaksi utama bila driver notifikasi tidak aktif
+        // Kirim notifikasi database ke pembuat Transmittal & tim Receiving bila ditemukan kekurangan/selisih BOH
+        if ($discrepancySummaries !== []) {
+            $recipients = $this->resolveReceivingDiscrepancyRecipients($transmittal, $lockedCreator, $receiver);
+
+            if ($recipients->isNotEmpty()) {
+                try {
+                    $transmittalUrl = null;
+                    try {
+                        $transmittalUrl = WarehouseTransmittalResource::getUrl(
+                            'edit',
+                            ['record' => $transmittal->id],
+                            panel: PortalAccessService::PANEL_RECEIVING,
+                        );
+                    } catch (\Throwable) {
+                        $transmittalUrl = url("/receiving/pengiriman-gudang/warehouse-transmittals/{$transmittal->id}/edit");
+                    }
+
+                    $notification = Notification::make()
+                        ->title("Kekurangan Material · {$transmittal->transmittal_no}")
+                        ->body(
+                            "Dilaporkan oleh {$receiver->name} di Gudang {$targetWarehouse->storage_location}: "
+                            .implode('; ', $discrepancySummaries)
+                        )
+                        ->warning();
+
+                    if (is_string($transmittalUrl) && $transmittalUrl !== '') {
+                        $notification->actions([
+                            Action::make('lihat_transmittal_selisih')
+                                ->label('Lihat Transmittal')
+                                ->button()
+                                ->color('warning')
+                                ->url($transmittalUrl),
+                        ]);
+                    }
+
+                    $notification->sendToDatabase($recipients);
+                } catch (\Throwable) {
+                    // Jangan menggagalkan transaksi utama bila driver notifikasi tidak aktif
+                }
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Menentukan penerima notifikasi kekurangan material di sisi Receiving:
+     * pembuat Transmittal + petugas aktif dengan role Receiving (dideduplikasi).
+     *
+     * @return Collection<int, User>
+     */
+    protected function resolveReceivingDiscrepancyRecipients(
+        WarehouseTransmittal $transmittal,
+        ?User $creator,
+        User $receiver,
+    ): Collection {
+        $recipients = collect();
+
+        $primaryCreator = $creator ?? $transmittal->createdBy;
+        if ($primaryCreator instanceof User) {
+            $recipients->push($primaryCreator);
+        }
+
+        try {
+            $receivingStaff = User::query()
+                ->where('is_active', true)
+                ->whereKeyNot($receiver->id)
+                ->whereHas('roles', function (Builder $query): void {
+                    $query->whereRaw('LOWER(name) LIKE ?', ['%receiving%']);
+                })
+                ->get();
+
+            foreach ($receivingStaff as $staff) {
+                $recipients->push($staff);
+            }
+        } catch (\Throwable) {
+            // Fallback tetap mengirim ke pembuat transmittal bila tabel roles belum tersedia
+        }
+
+        return $recipients->unique('id')->values();
     }
 }

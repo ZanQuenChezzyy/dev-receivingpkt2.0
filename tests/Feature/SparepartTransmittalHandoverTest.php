@@ -1,6 +1,9 @@
 <?php
 
 use App\Filament\SparepartWarehouse\Pages\ScanReceiveTransmittal;
+use App\Filament\SparepartWarehouse\Resources\ReceivingMaterialIssues\Pages\ListReceivingMaterialIssues;
+use App\Filament\SparepartWarehouse\Resources\ReceivingMaterialIssues\ReceivingMaterialIssueResource;
+use App\Models\MaterialIssue;
 use App\Models\SparepartReceipt;
 use App\Models\SparepartStock;
 use App\Models\SparepartStockCard;
@@ -20,6 +23,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     if (! Schema::hasTable('users')) {
@@ -338,4 +343,219 @@ test('Staff Gudang Sparepart 1 is forbidden from confirming transmittal receipt 
     $this->get('/pergudangan-sparepart/sparepart-receipts')
         ->assertOk()
         ->assertSee('Daftar Penerimaan Barang');
+});
+
+test('Scan HP per Kode 105 loads only that 105 item, supports partial receipt, shortage reduction, and notifies Receiving', function (): void {
+    Role::firstOrCreate(['name' => 'Staff Receiving', 'guard_name' => 'web']);
+
+    $sender = User::factory()->create(['npk' => '3400101', 'is_active' => true]);
+    $receivingStaff = User::factory()->create(['npk' => '3400102', 'is_active' => true]);
+    $receivingStaff->assignRole('Staff Receiving');
+
+    $staff1 = User::factory()->create(['npk' => '3400103', 'is_active' => true]);
+    $staff1->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
+
+    $wh3b01 = SparepartWarehouse::query()->where('storage_location', '3B01')->firstOrFail();
+    $dest1 = WarehouseDestination::query()->where('name', 'GUDANG SPAREPART 1')->firstOrFail();
+
+    $transmittal = WarehouseTransmittal::query()->create([
+        'transmittal_no' => 'TR-WH/2026/12/0099',
+        'warehouse_destination_id' => $dest1->id,
+        'tanggal' => now()->toDateString(),
+        'created_by' => $sender->id,
+        'handover_status' => 'sent',
+        'dispatched_at' => now(),
+    ]);
+
+    $batch1 = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'po_number' => '5300077001',
+        'item_no' => '10',
+        'material_code' => '40009001',
+        'description' => 'BEARING SKF 6308',
+        'quantity' => 10,
+        'uom' => 'EA',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5007771111',
+        'status' => 'delivered',
+    ]);
+
+    $batch2 = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'po_number' => '5300077002',
+        'item_no' => '20',
+        'material_code' => '40009002',
+        'description' => 'MECHANICAL SEAL 50MM',
+        'quantity' => 5,
+        'uom' => 'PC',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5007772222',
+        'status' => 'delivered',
+    ]);
+
+    $item1 = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batch1->id,
+        'qty_sent' => 10,
+        'receive_status' => 'pending',
+    ]);
+
+    $item2 = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batch2->id,
+        'qty_sent' => 5,
+        'receive_status' => 'pending',
+    ]);
+
+    $this->actingAs($staff1);
+    Filament::setCurrentPanel(Filament::getPanel(PortalAccessService::PANEL_WAREHOUSE_SPAREPART));
+
+    // 1. Scan 14-digit barcode Kode 105 pertama -> hanya item1 yang dimuat, bukan seluruh transmittal
+    Livewire::test(ScanReceiveTransmittal::class)
+        ->call('processScan', '50077711112026')
+        ->assertSet('activeMatDoc105', '5007771111')
+        ->assertSet('activeItemIds', [$item1->id])
+        ->assertSet('targetWarehouseId', $wh3b01->id)
+        ->call('confirmReceipt');
+
+    expect($item1->fresh()->receive_status)->toBe('matched')
+        ->and((float) $item1->fresh()->qty_received)->toBe(10.0)
+        ->and($item2->fresh()->receive_status)->toBe('pending')
+        ->and($transmittal->fresh()->handover_status)->toBe('partially_received');
+
+    // 2. Scan Kode 105 kedua -> tolak jika qty melebihi qty kirim, lalu kurangi qty dari 5 ke 3 -> info ke Receiving
+    Livewire::test(ScanReceiveTransmittal::class)
+        ->call('processScan', '5007772222')
+        ->assertSet('activeMatDoc105', '5007772222')
+        ->assertSet('activeItemIds', [$item2->id])
+        ->set("itemInputs.{$item2->id}.qty_received", '8')
+        ->call('confirmReceipt');
+
+    // Tidak boleh diproses saat melebihi qty kirim
+    expect($item2->fresh()->receive_status)->toBe('pending');
+
+    Livewire::test(ScanReceiveTransmittal::class)
+        ->call('processScan', '5007772222')
+        ->call('adjustQty', $item2->id, -2)
+        ->assertSet("itemInputs.{$item2->id}.qty_received", '3')
+        ->set("itemInputs.{$item2->id}.notes", 'Kurang 2 PC di dus')
+        ->call('confirmReceipt');
+
+    $item2->refresh();
+    $transmittal->refresh();
+
+    expect($item2->receive_status)->toBe('discrepancy')
+        ->and((float) $item2->qty_received)->toBe(3.0)
+        ->and((float) $item2->qty_discrepancy)->toBe(-2.0)
+        ->and($item2->discrepancy_notes)->toBe('Kurang 2 PC di dus')
+        ->and($transmittal->handover_status)->toBe('discrepancy');
+
+    $stock2 = SparepartStock::query()
+        ->where('sparepart_warehouse_id', $wh3b01->id)
+        ->where('material_code_sap', '40009002')
+        ->firstOrFail();
+
+    expect((float) $stock2->qty_boh)->toBe(3.0);
+
+    // Notifikasi kekurangan masuk ke pembuat transmittal DAN petugas Receiving
+    $senderNotif = DB::table('notifications')->where('notifiable_id', $sender->id)->first();
+    $receivingStaffNotif = DB::table('notifications')->where('notifiable_id', $receivingStaff->id)->first();
+
+    expect($senderNotif)->not->toBeNull()
+        ->and($receivingStaffNotif)->not->toBeNull()
+        ->and((string) $senderNotif->data)->toContain('5007772222')
+        ->and((string) $senderNotif->data)->toContain('Kurang: 2 PC');
+});
+
+test('Warehouse users can view MIR Receiving read-only inside Pergudangan Sparepart without create/edit/delete access', function (): void {
+    if (! Schema::hasTable('purchase_order_issueds')) {
+        Schema::create('purchase_order_issueds', function (Blueprint $table): void {
+            $table->id();
+            $table->string('purchase_order_no')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('location_receivings')) {
+        Schema::create('location_receivings', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('delivery_order_receipt_details')) {
+        Schema::create('delivery_order_receipt_details', function (Blueprint $table): void {
+            $table->id();
+            $table->string('material_code')->nullable();
+            $table->string('description')->nullable();
+            $table->string('uoi')->nullable();
+            $table->foreignId('location_receiving_id')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('material_issues')) {
+        Schema::create('material_issues', function (Blueprint $table): void {
+            $table->id();
+            $table->string('jenis_mir')->default('digital');
+            $table->string('image_path')->nullable();
+            $table->string('po_number')->nullable();
+            $table->foreignId('delivery_order_receipt_id')->nullable();
+            $table->string('mir_number')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->foreignId('purchase_order_issued_id')->nullable();
+            $table->string('diminta_oleh')->nullable();
+            $table->string('npk')->nullable();
+            $table->string('departemen')->nullable();
+            $table->string('bagian')->nullable();
+            $table->foreignId('created_by')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('material_issue_details')) {
+        Schema::create('material_issue_details', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('material_issue_id');
+            $table->foreignId('delivery_order_receipt_detail_id')->nullable();
+            $table->decimal('diminta', 15, 3)->nullable();
+            $table->decimal('diserahkan', 15, 3)->nullable();
+            $table->decimal('boh', 15, 3)->nullable();
+            $table->string('stage_when_issued')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $staff1 = User::factory()->create(['npk' => '3400201', 'is_active' => true]);
+    $staff1->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
+
+    $mir = MaterialIssue::query()->create([
+        'jenis_mir' => 'digital',
+        'mir_number' => 'MIR/202612/0042',
+        'tanggal' => now()->toDateString(),
+        'po_number' => '5300088123',
+        'diminta_oleh' => 'Budi Santoso',
+        'npk' => '123456',
+        'departemen' => 'Pemeliharaan',
+        'bagian' => 'Mekanik',
+    ]);
+
+    $this->actingAs($staff1);
+    Filament::setCurrentPanel(Filament::getPanel(PortalAccessService::PANEL_WAREHOUSE_SPAREPART));
+
+    expect(ReceivingMaterialIssueResource::canViewAny())->toBeTrue()
+        ->and(ReceivingMaterialIssueResource::canView($mir))->toBeTrue()
+        ->and(ReceivingMaterialIssueResource::canCreate())->toBeFalse()
+        ->and(ReceivingMaterialIssueResource::canEdit($mir))->toBeFalse()
+        ->and(ReceivingMaterialIssueResource::canDelete($mir))->toBeFalse()
+        ->and(ReceivingMaterialIssueResource::canDeleteAny())->toBeFalse();
+
+    $this->get('/pergudangan-sparepart/mir-receiving')
+        ->assertOk()
+        ->assertSee('Material Issue Request (Receiving)')
+        ->assertSee('MIR/202612/0042');
+
+    Livewire::test(ListReceivingMaterialIssues::class)
+        ->assertCanSeeTableRecords([$mir]);
 });

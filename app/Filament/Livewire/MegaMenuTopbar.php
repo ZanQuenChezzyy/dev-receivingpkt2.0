@@ -687,7 +687,7 @@ class MegaMenuTopbar extends Topbar
                 'icon' => 'heroicon-o-arrow-right-start-on-rectangle',
                 'columns' => [
                     [
-                        'title' => __('MIR Rutin, TA & Riwayat Issued'),
+                        'title' => __('MIR Gudang & MIR Receiving'),
                         'accent' => 'orange',
                         'items' => $mir['items'],
                     ],

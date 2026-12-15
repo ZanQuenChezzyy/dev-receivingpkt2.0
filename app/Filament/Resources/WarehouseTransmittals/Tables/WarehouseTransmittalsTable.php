@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\WarehouseTransmittals\Tables;
 
+use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
 use App\Services\UserBadgeRenderer;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -13,6 +14,7 @@ use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\Indicator;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -23,6 +25,9 @@ class WarehouseTransmittalsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount([
+                'items as discrepancy_items_count' => fn (Builder $q): Builder => $q->where('receive_status', 'discrepancy'),
+            ]))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 // 📄 GRUP 1: INFORMASI TRANSMITTAL
@@ -70,7 +75,7 @@ class WarehouseTransmittalsTable
                         ->badge()
                         ->formatStateUsing(fn (?string $state): string => match ($state) {
                             'received' => 'Diterima (Sesuai)',
-                            'discrepancy' => 'Selisih BOH',
+                            'discrepancy' => 'Ada Kekurangan Qty',
                             'partially_received' => 'Diterima Sebagian',
                             'legacy' => 'Arsip Lama',
                             default => 'Dikirim ke Gudang',
@@ -82,9 +87,20 @@ class WarehouseTransmittalsTable
                             'legacy' => 'gray',
                             default => 'info',
                         })
-                        ->description(fn ($record): ?string => $record->received_at
-                            ? 'Diterima '.$record->received_at->format('d/m/Y H:i')
-                            : null)
+                        ->description(function ($record): ?string {
+                            $parts = [];
+                            if ($record->handover_status === 'discrepancy') {
+                                $shortageCount = (int) ($record->discrepancy_items_count ?? 0);
+                                if ($shortageCount > 0) {
+                                    $parts[] = "{$shortageCount} item kurang";
+                                }
+                            }
+                            if ($record->received_at) {
+                                $parts[] = 'Diterima '.$record->received_at->format('d/m/Y H:i');
+                            }
+
+                            return $parts !== [] ? implode(' · ', $parts) : null;
+                        })
                         ->sortable(),
                 ]),
 
@@ -111,6 +127,15 @@ class WarehouseTransmittalsTable
                 ]),
             ])
             ->filters([
+                SelectFilter::make('handover_status')
+                    ->label('Status Serah Terima Gudang')
+                    ->options([
+                        'discrepancy' => 'Ada Kekurangan Qty',
+                        'partially_received' => 'Diterima Sebagian',
+                        'sent' => 'Dikirim ke Gudang',
+                        'received' => 'Diterima (Sesuai)',
+                    ]),
+
                 Filter::make('tanggal')
                     ->form([
                         DatePicker::make('from')
@@ -144,6 +169,15 @@ class WarehouseTransmittalsTable
                     }),
             ])
             ->recordActions([
+                Action::make('cek_kekurangan')
+                    ->label('Cek Kekurangan')
+                    ->icon('heroicon-o-exclamation-triangle')
+                    ->color('danger')
+                    ->button()
+                    ->outlined()
+                    ->visible(fn ($record): bool => $record->handover_status === 'discrepancy')
+                    ->url(fn ($record): string => WarehouseTransmittalResource::getUrl('edit', ['record' => $record])),
+
                 Action::make('print')
                     ->label('Cetak Transmittal')
                     ->icon('heroicon-o-printer')

@@ -122,6 +122,33 @@ class ItemsRelationManager extends RelationManager
                     })
                     ->numeric(decimalPlaces: 3)
                     ->color(fn ($state) => $state > 0 ? 'success' : 'gray'),
+
+                TextColumn::make('qty_received')
+                    ->label('Qty Diterima Gudang')
+                    ->formatStateUsing(fn ($state): string => $state !== null ? number_format((float) $state, 3, ',', '.') : '-')
+                    ->alignEnd(),
+
+                TextColumn::make('receive_status')
+                    ->label('Status Gudang')
+                    ->badge()
+                    ->formatStateUsing(function (?string $state, $record): string {
+                        if ($state === 'discrepancy') {
+                            $short = rtrim(rtrim(number_format(abs((float) ($record->qty_discrepancy ?? 0)), 3, ',', '.'), '0'), ',');
+
+                            return "Kurang {$short}";
+                        }
+
+                        return match ($state) {
+                            'matched' => 'Diterima (Sesuai)',
+                            default => 'Menunggu Gudang',
+                        };
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'matched' => 'success',
+                        'discrepancy' => 'danger',
+                        default => 'gray',
+                    })
+                    ->description(fn ($record): ?string => filled($record->discrepancy_notes) ? (string) $record->discrepancy_notes : null),
             ])
             ->filters([
                 //

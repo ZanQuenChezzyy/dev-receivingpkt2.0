@@ -42,6 +42,7 @@ use App\Filament\Resources\WarehouseDestinations\WarehouseDestinationResource;
 use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
 use App\Filament\SparepartWarehouse\Pages\ScanReceiveTransmittal;
 use App\Filament\SparepartWarehouse\Pages\SparepartDashboard;
+use App\Filament\SparepartWarehouse\Resources\ReceivingMaterialIssues\ReceivingMaterialIssueResource;
 use App\Filament\SparepartWarehouse\Resources\SparepartIssuedHistories\SparepartIssuedHistoryResource;
 use App\Filament\SparepartWarehouse\Resources\SparepartLoanReceipts\SparepartLoanReceiptResource;
 use App\Filament\SparepartWarehouse\Resources\SparepartReceipts\SparepartReceiptResource;
@@ -604,6 +605,7 @@ class LeftRailMenuService
             'sparepart_routine_issues' => __('Rutin'),
             'sparepart_ta_issues' => __('TA'),
             'sparepart_histories' => __('Issued'),
+            'sparepart_receiving_mir' => __('MIR Recv'),
             'sparepart_warehouses' => __('Gudang'),
             'sparepart_users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
@@ -772,6 +774,15 @@ class LeftRailMenuService
                 'group' => __('Pengeluaran (MIR)'),
                 'class' => SparepartIssuedHistoryResource::class,
                 'icon' => 'heroicon-o-archive-box-arrow-down',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sparepart_receiving_mir',
+                'label' => __('MIR Receiving'),
+                'group' => __('Pengeluaran (MIR)'),
+                'class' => ReceivingMaterialIssueResource::class,
+                'icon' => 'heroicon-o-clipboard-document-list',
                 'exact' => false,
                 'locked' => false,
             ],
