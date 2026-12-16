@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\TransmittalPrintController;
 use App\Http\Controllers\Admin\UserImpersonationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\QRCodeController;
+use App\Http\Controllers\SparepartStockLabelController;
 use App\Livewire\Frontend\DepartmentClarificationPortal;
 use App\Livewire\Frontend\Home;
 use App\Livewire\Frontend\PdNonstockList;
@@ -69,6 +70,14 @@ Route::get('/receiving/delivery-order-receipts/{deliveryOrderReceipt:document_co
     ->where('deliveryOrderReceipt', '.*')
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.delivery-order-receipts.print_qr');
+
+Route::get('/pergudangan-sparepart/sparepart-stocks/print-labels-bulk', [SparepartStockLabelController::class, 'bulkPrint'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.sparepart-warehouse.resources.sparepart-stocks.bulk_print_label');
+
+Route::get('/pergudangan-sparepart/sparepart-stocks/{sparepartStock}/print-label', [SparepartStockLabelController::class, 'print'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.sparepart-warehouse.resources.sparepart-stocks.print_label');
 
 Route::get('/receiving/invoicing-receipts/print-cashier-transmittal', [CashierTransmittalPrintController::class, 'print'])
     ->middleware(['web', 'auth'])
