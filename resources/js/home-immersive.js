@@ -178,9 +178,12 @@ import { registerDepthDirectives } from './immersive/dom/depth.js';
         mountIfPresent();
     });
 
-    // Pembersihan saat tab ditutup
-    window.addEventListener('beforeunload', () => {
-        destroyActive();
+    // Pembersihan hanya saat halaman benar-benar keluar dari tampilan (bukan saat beforeunload,
+    // karena beforeunload berjalan sebelum halaman baru/login selesai dimuat dan membuat layar berkedip putih)
+    window.addEventListener('pagehide', (event) => {
+        if (!event.persisted) {
+            destroyActive();
+        }
     });
 
     // Pemasangan awal

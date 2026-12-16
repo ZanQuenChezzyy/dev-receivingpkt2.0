@@ -10,6 +10,9 @@
             if (prefOff || reduced) {
                 document.documentElement.classList.remove('immersive-active', 'immersive-tier-high', 'immersive-tier-low');
                 document.documentElement.classList.add('immersive-off');
+            } else {
+                document.documentElement.classList.remove('immersive-off');
+                document.documentElement.classList.add('immersive-active');
             }
         } catch (e) {}
 
@@ -149,14 +152,14 @@
             </svg>
         </div>
         <div class="space-y-0.5">
-            <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-[#0054A6] dark:text-[#93C5FD]">
+            <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-[#93C5FD]">
                 {{ __('Departemen PP&P') }}
             </p>
-            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p class="text-xs font-medium text-slate-300">
                 {{ __('Menyiapkan tampilan beranda...') }}
             </p>
         </div>
-        <div class="w-36 h-1 rounded-full bg-slate-300/60 dark:bg-white/10 overflow-hidden">
+        <div class="w-36 h-1 rounded-full bg-white/15 overflow-hidden">
             <div class="h-full w-2/3 rounded-full bg-gradient-to-r from-[#0054A6] to-[#F47920] animate-pulse"></div>
         </div>
     </div>

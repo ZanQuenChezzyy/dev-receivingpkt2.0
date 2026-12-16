@@ -70,7 +70,7 @@
     "isEntry": true
   },
   "resources/css/immersive.css": {
-    "file": "assets/immersive-CYQP0Wq9.css",
+    "file": "assets/immersive-KZcydJyk.css",
     "name": "immersive",
     "names": [
       "immersive.css"
@@ -85,7 +85,7 @@
     "isEntry": true
   },
   "resources/js/home-immersive.js": {
-    "file": "assets/home-immersive-c6aPekEa.js",
+    "file": "assets/home-immersive-DcDIXzI1.js",
     "name": "home-immersive",
     "src": "resources/js/home-immersive.js",
     "isEntry": true,
@@ -102,7 +102,7 @@
     "isDynamicEntry": true
   },
   "resources/js/immersive/scene/LogisticsScene.js": {
-    "file": "assets/LogisticsScene-V8WBJWKw.js",
+    "file": "assets/LogisticsScene-MCZ4EiU3.js",
     "name": "LogisticsScene",
     "src": "resources/js/immersive/scene/LogisticsScene.js",
     "isDynamicEntry": true

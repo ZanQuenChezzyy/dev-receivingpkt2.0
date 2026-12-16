@@ -659,9 +659,11 @@ export function createLogisticsScene(canvas, opts) {
             scene.clear();
             envRenderTarget.dispose();
             pmremGenerator.dispose();
+            // Sembunyikan kanvas sebelum forceContextLoss agar Chromium tidak mengecat permukaan putih pekat
+            canvas.style.opacity = '0';
+            canvas.style.visibility = 'hidden';
             renderer.forceContextLoss();
             renderer.dispose();
-            canvas.style.opacity = '';
         },
     };
 }

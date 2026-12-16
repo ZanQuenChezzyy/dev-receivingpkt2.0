@@ -217,11 +217,14 @@ test('whole-branch review hardening covers auth dimming, tab scroll guard, tag z
         ->and($directorJs)->toContain('lenis.resize()');
 
     $entryJs = file_get_contents(resource_path('js/home-immersive.js'));
-    expect($entryJs)->toContain("event.detail === 'off'");
+    expect($entryJs)->toContain("event.detail === 'off'")
+        ->and($entryJs)->not->toContain("addEventListener('beforeunload'")
+        ->and($entryJs)->toContain("addEventListener('pagehide'");
 
     $css = file_get_contents(resource_path('css/immersive.css'));
     expect($css)->toContain('#alpine-tags-layer')
-        ->and($css)->toContain('.alpine-orbit-only');
+        ->and($css)->toContain('.alpine-orbit-only')
+        ->and($css)->toContain('.alpine-layer[data-k="0"]');
 });
 
 test('alpine flight video engine supports scroll-scrubbed mp4 clips over hd diorama stills with editorial glass ui', function (): void {

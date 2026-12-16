@@ -60,12 +60,21 @@
     transform-origin: 50% 50%;
 }
 
+/* Layer hero (k=0) langsung tampil sejak first-paint agar tidak pernah terjadi kilatan kosong/putih saat refresh */
+.alpine-layer[data-k="0"] {
+    opacity: 1;
+    visibility: visible;
+}
+
 .alpine-layer img {
     position: absolute;
     left: 50%;
     top: 50%;
     width: var(--iw, 100vw);
     height: var(--ih, 100vh);
+    min-width: 100%;
+    min-height: 100%;
+    object-fit: cover;
     max-width: none;
     transform: translate(-50%, -50%);
     display: block;
@@ -618,7 +627,7 @@ html.immersive-active.dark #alur-proses {
     }
 }
 
-/* 4. Veil Pemuatan Singkat (memudar <= 900ms) */
+/* 4. Veil Pemuatan Singkat (memudar <= 900ms, latar biru gelap agar bebas kilatan putih di Light/Dark Mode) */
 .immersive-veil {
     position: fixed;
     inset: 0;
@@ -626,7 +635,7 @@ html.immersive-active.dark #alur-proses {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(230, 234, 239, 0.92);
+    background: rgba(11, 20, 38, 0.9);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     opacity: 1;
@@ -635,7 +644,7 @@ html.immersive-active.dark #alur-proses {
 }
 
 .dark .immersive-veil {
-    background: rgba(13, 17, 23, 0.94);
+    background: rgba(10, 16, 28, 0.94);
 }
 
 .immersive-veil.is-hidden {
