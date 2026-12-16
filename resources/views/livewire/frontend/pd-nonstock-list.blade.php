@@ -24,9 +24,32 @@
             </h1>
             
             <p class="text-base sm:text-lg text-slate-500 dark:text-slate-400 max-w-2xl mx-auto font-medium leading-relaxed">
-                {{ __('Daftar barang berjenis PD (Pembelian Langsung) dan Non-Stock yang sudah tiba di gudang Receiving.') }}
+                {{ __('Daftar barang berjenis PD (Pembelian Langsung), Non-Stock, dan Investasi yang sudah tiba di gudang Receiving.') }}
             </p>
         </div>
+
+        @php
+            $tabMeta = match ($activeTab) {
+                'NONSTOCK' => [
+                    'badge' => 'NON-STOCK',
+                    'label' => 'Non-Stock',
+                    'pill_offset' => '100%',
+                    'badge_class' => 'bg-[#F47920]/10 text-[#F47920] dark:bg-[#F47920]/30 dark:text-orange-300 border-[#F47920]/20',
+                ],
+                'INVESTASI' => [
+                    'badge' => 'INVESTASI',
+                    'label' => 'Investasi',
+                    'pill_offset' => '200%',
+                    'badge_class' => 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/25 dark:text-emerald-300 border-emerald-500/25',
+                ],
+                default => [
+                    'badge' => 'PD',
+                    'label' => 'PD',
+                    'pill_offset' => '0%',
+                    'badge_class' => 'bg-[#0A4F86]/10 text-[#0A4F86] dark:bg-[#0A4F86]/30 dark:text-blue-300 border-[#0A4F86]/20',
+                ],
+            };
+        @endphp
 
         <!-- Apple-Style Segmented Controls (Tabs) & Search -->
         <div class="mb-8 flex flex-col md:flex-row justify-between items-center gap-4">
@@ -37,27 +60,34 @@
                  @mouseup="pressing = false"
                  @mouseleave="pressing = false"
                  wire:key="material-tabs-segmented-control"
-                 class="relative grid grid-cols-2 p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-300/70 dark:border-white/10 shadow-[inset_0_1px_3px_rgba(0,0,0,0.12)] w-full md:w-96 select-none overflow-hidden transition-transform duration-150 ease-out"
+                 class="relative grid grid-cols-3 p-1 rounded-2xl bg-slate-200/80 dark:bg-slate-900/80 backdrop-blur-md border border-slate-300/70 dark:border-white/10 shadow-[inset_0_1px_3px_rgba(0,0,0,0.12)] w-full md:w-[30rem] select-none overflow-hidden transition-transform duration-150 ease-out"
                  :class="pressing ? 'scale-[0.98]' : 'scale-100'">
                 <!-- Spring Pill Indicator -->
-                <div class="segmented-spring-pill bg-white dark:bg-slate-700/95 border border-black/5 dark:border-white/20 shadow-[0_3px_12px_-1px_rgba(0,0,0,0.14),0_1px_3px_0_rgba(0,0,0,0.08)] dark:shadow-[0_4px_14px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.25)]"
-                     style="transform: translateX({{ $activeTab === 'NONSTOCK' ? '100%' : '0%' }});"
-                     :style="`transform: translateX(${$wire.activeTab === 'NONSTOCK' ? '100%' : '0%'});`"
+                <div class="segmented-spring-pill-3 bg-white dark:bg-slate-700/95 border border-black/5 dark:border-white/20 shadow-[0_3px_12px_-1px_rgba(0,0,0,0.14),0_1px_3px_0_rgba(0,0,0,0.08)] dark:shadow-[0_4px_14px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.25)]"
+                     style="transform: translateX({{ $tabMeta['pill_offset'] }});"
+                     :style="`transform: translateX(${$wire.activeTab === 'INVESTASI' ? '200%' : ($wire.activeTab === 'NONSTOCK' ? '100%' : '0%')});`"
                 ></div>
 
                 <button type="button"
                         wire:click="setTab('PD')" 
                         @click="$wire.activeTab = 'PD'"
-                        class="relative z-10 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-center transition-all duration-200 select-none cursor-pointer {{ $activeTab === 'PD' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}"
+                        class="relative z-10 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-center transition-all duration-200 select-none cursor-pointer {{ $activeTab === 'PD' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}"
                         :class="$wire.activeTab === 'PD' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'">
                     {{ __('Material PD') }}
                 </button>
                 <button type="button"
                         wire:click="setTab('NONSTOCK')" 
                         @click="$wire.activeTab = 'NONSTOCK'"
-                        class="relative z-10 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold text-center transition-all duration-200 select-none cursor-pointer {{ $activeTab === 'NONSTOCK' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}"
+                        class="relative z-10 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-center transition-all duration-200 select-none cursor-pointer {{ $activeTab === 'NONSTOCK' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}"
                         :class="$wire.activeTab === 'NONSTOCK' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'">
-                    {{ __('Material Non-Stock') }}
+                    {{ __('Non-Stock') }}
+                </button>
+                <button type="button"
+                        wire:click="setTab('INVESTASI')" 
+                        @click="$wire.activeTab = 'INVESTASI'"
+                        class="relative z-10 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold text-center transition-all duration-200 select-none cursor-pointer {{ $activeTab === 'INVESTASI' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200' }}"
+                        :class="$wire.activeTab === 'INVESTASI' ? 'text-slate-900 dark:text-white scale-[1.01]' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'">
+                    {{ __('Investasi') }}
                 </button>
             </div>
 
@@ -122,8 +152,8 @@
                         <!-- Badge & Date -->
                         <div class="flex justify-between items-start mb-4">
                             <div class="flex flex-col gap-2">
-                                <span class="inline-flex w-max items-center px-2.5 py-1 rounded-lg text-xs font-bold {{ $activeTab === 'PD' ? 'bg-[#0A4F86]/10 text-[#0A4F86] dark:bg-[#0A4F86]/30 dark:text-blue-300' : 'bg-[#F47920]/10 text-[#F47920] dark:bg-[#F47920]/30 dark:text-orange-300' }} border {{ $activeTab === 'PD' ? 'border-[#0A4F86]/20' : 'border-[#F47920]/20' }}">
-                                    {{ $activeTab === 'PD' ? 'PD' : 'NON-STOCK' }}
+                                <span class="inline-flex w-max items-center px-2.5 py-1 rounded-lg text-xs font-bold border {{ $tabMeta['badge_class'] }}">
+                                    {{ $tabMeta['badge'] }}
                                 </span>
                                 @if($item->deliveryOrderReceipt)
                                 @php
@@ -198,7 +228,7 @@
                     </div>
                     <h3 class="text-xl font-black text-slate-800 dark:text-white mb-2">{{ __('Tidak Ada Data') }}</h3>
                     <p class="text-slate-500 dark:text-slate-400 max-w-md">
-                        {{ __('Belum ada material :type yang tersedia di gudang receiving, atau mungkin tidak cocok dengan pencarian Anda.', ['type' => $activeTab === 'PD' ? 'PD' : 'Non-Stock']) }}
+                        {{ __('Belum ada material :type yang tersedia di gudang receiving, atau mungkin tidak cocok dengan pencarian Anda.', ['type' => $tabMeta['label']]) }}
                     </p>
                 </div>
             @endforelse
@@ -225,8 +255,8 @@
                             <tr class="hover:bg-white/60 dark:hover:bg-white/10 transition-colors group">
                                 <td class="p-4 align-top">
                                     <div class="font-black text-slate-800 dark:text-white text-sm mb-1">{{ $item->purchaseOrderIssued?->purchase_order_no ?? '-' }}</div>
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold {{ $activeTab === 'PD' ? 'bg-[#0A4F86]/10 text-[#0A4F86] dark:bg-[#0A4F86]/30 dark:text-blue-300 border border-[#0A4F86]/20' : 'bg-[#F47920]/10 text-[#F47920] dark:bg-[#F47920]/30 dark:text-orange-300 border border-[#F47920]/20' }}">
-                                        {{ $activeTab === 'PD' ? 'PD' : 'NON-STOCK' }}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold border {{ $tabMeta['badge_class'] }}">
+                                        {{ $tabMeta['badge'] }}
                                     </span>
                                 </td>
                                 <td class="p-4 align-top max-w-sm whitespace-normal">
@@ -301,7 +331,7 @@
                                         </div>
                                         <h3 class="text-lg font-black text-slate-800 dark:text-white mb-2">{{ __('Tidak Ada Data') }}</h3>
                                         <p class="text-slate-500 dark:text-slate-400 text-sm max-w-sm">
-                                            {{ __('Belum ada material :type yang tersedia di gudang receiving, atau mungkin tidak cocok dengan pencarian Anda.', ['type' => $activeTab === 'PD' ? 'PD' : 'Non-Stock']) }}
+                                            {{ __('Belum ada material :type yang tersedia di gudang receiving, atau mungkin tidak cocok dengan pencarian Anda.', ['type' => $tabMeta['label']]) }}
                                         </p>
                                     </div>
                                 </td>

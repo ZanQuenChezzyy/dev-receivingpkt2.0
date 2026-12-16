@@ -47,6 +47,11 @@ class PurchaseOrderIssuedResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'purchase_order_and_item';
 
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['purchase_order_and_item', 'purchase_order_no', 'material_code', 'description', 'vendor_name', 'requisitioner'];
+    }
+
     protected static ?int $navigationSort = 25;
 
     public static function getNavigationBadge(): ?string

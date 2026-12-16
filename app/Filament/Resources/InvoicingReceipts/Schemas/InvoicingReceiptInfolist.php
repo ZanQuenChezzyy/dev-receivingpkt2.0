@@ -127,6 +127,12 @@ class InvoicingReceiptInfolist
                 Section::make('Rincian Penagihan & Mitraku')
                     ->icon('heroicon-o-receipt-percent')
                     ->schema([
+                        TextEntry::make('currency')
+                            ->label('Mata Uang')
+                            ->state(fn (InvoicingReceipt $record): string => $record->resolved_currency)
+                            ->badge()
+                            ->color(fn (string $state): string => InvoicingReceipt::isForeignCurrency($state) ? 'info' : 'gray'),
+
                         TextEntry::make('no_invoice')
                             ->label('Nomor Invoice')
                             ->copyable()
@@ -135,7 +141,7 @@ class InvoicingReceiptInfolist
                         TextEntry::make('faktur_pajak')
                             ->label('Nomor Faktur Pajak')
                             ->copyable()
-                            ->placeholder('-'),
+                            ->placeholder(fn (InvoicingReceipt $record): string => InvoicingReceipt::isForeignCurrency($record->resolved_currency) ? 'Tidak Perlu (PO Luar Negeri)' : '-'),
 
                         TextEntry::make('tanggal_invoice')
                             ->label('Tanggal Invoice')
@@ -202,14 +208,14 @@ class InvoicingReceiptInfolist
                             ->placeholder('-'),
 
                         TextEntry::make('subtotal_exclude_ppn')
-                            ->label('Sub Total (Exclude PPN)')
-                            ->money('IDR', locale: 'id')
+                            ->label('Sub Total (Exclude Pajak)')
+                            ->formatStateUsing(fn ($state, InvoicingReceipt $record): ?string => InvoicingReceipt::formatMoneyDisplay($state, $record->resolved_currency))
                             ->copyable()
                             ->placeholder('-'),
 
                         TextEntry::make('subtotal_include_ppn')
-                            ->label('Sub Total (Include PPN 11%)')
-                            ->money('IDR', locale: 'id')
+                            ->label('Total Tagihan (Include Pajak)')
+                            ->formatStateUsing(fn ($state, InvoicingReceipt $record): ?string => InvoicingReceipt::formatMoneyDisplay($state, $record->resolved_currency))
                             ->weight(FontWeight::Bold)
                             ->color('success')
                             ->copyable()

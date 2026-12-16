@@ -648,6 +648,7 @@ class VendorPoTracking extends Component
         $details = DeliveryOrderReceiptDetail::with([
             'deliveryOrderReceipt.qcHistories.createdBy',
             'deliveryOrderReceipt.grsRdtvItems.grsRdtv.createdBy',
+            'deliveryOrderReceipt.grsRdtvItems.invoicingReceipt',
             'deliveryOrderReceipt.invoicingReceipts',
             'deliveryOrderReceipt.delayLogs.createdBy',
             'deliveryOrderReceipt.termins',
@@ -668,6 +669,12 @@ class VendorPoTracking extends Component
                 $do->id
             ))
             ->values();
+
+        // Deduplikasi item GRS/RDTV per DO agar penerimaan yang sama hanya muncul 1x
+        // (tetap mempertahankan penerimaan berbeda: beda DO, beda No. GRS parsial, atau multi-termin berbeda file)
+        foreach ($uniqueDos as $do) {
+            $do->setRelation('grsRdtvItems', $this->deduplicateGrsItemsForDo($do));
+        }
 
         if ($uniqueDos->isNotEmpty() && empty($this->activeDoTab)) {
             $this->activeDoTab = (string) $uniqueDos->first()->id;
@@ -1169,6 +1176,83 @@ class VendorPoTracking extends Component
             'uploaded_checklist' => $invoicingReceipt?->dokumen_kelengkapan ?? [],
             'uploaded_count' => ! empty($invoicingReceipt?->dokumen_invoice) ? 1 : 0,
         ];
+    }
+
+    /**
+     * Menyaring duplikat GrsRdtvItem pada satu DeliveryOrderReceipt agar 1 penerimaan hanya tampil 1x,
+     * sambil tetap mempertahankan beberapa penerimaan sah (beda No. GRS parsial atau multi-termin berbeda berkas).
+     *
+     * @return Collection<int, GrsRdtvItem>
+     */
+    protected function deduplicateGrsItemsForDo(DeliveryOrderReceipt $do): Collection
+    {
+        $items = $do->grsRdtvItems->filter(fn (GrsRdtvItem $it): bool => $it->grsRdtv !== null);
+        if ($items->count() <= 1) {
+            return $items->values();
+        }
+
+        $result = collect();
+        $byCategory = $items->groupBy(fn (GrsRdtvItem $it): string => strtoupper((string) ($it->grsRdtv?->category ?? 'GRS')));
+
+        foreach ($byCategory as $category => $catItems) {
+            if ($catItems->count() === 1) {
+                $result->push($catItems->first());
+
+                continue;
+            }
+
+            // Prioritaskan item kanonik: punya InvoicingReceipt & No. GRS/RDTV > punya file fisik eksis > ID terbaru
+            $sorted = $catItems->sortByDesc(function (GrsRdtvItem $it) use ($category): array {
+                $docNo = $category === 'RDTV'
+                    ? trim((string) ($it->invoicingReceipt?->no_rdtv ?? ''))
+                    : trim((string) ($it->invoicingReceipt?->no_grs ?? ''));
+                $hasFile = filled($it->file_path) && Storage::disk('public')->exists((string) $it->file_path);
+
+                return [
+                    $it->invoicingReceipt !== null ? 1 : 0,
+                    $docNo !== '' ? 1 : 0,
+                    $hasFile ? 1 : 0,
+                    (int) $it->id,
+                ];
+            })->values();
+
+            // Jika kategori GRS memiliki lebih dari 1 nomor GRS berbeda yang valid (penerimaan parsial), pertahankan 1 per No. GRS
+            if ($category === 'GRS') {
+                $withDistinctNoGrs = $sorted
+                    ->filter(fn (GrsRdtvItem $it): bool => trim((string) ($it->invoicingReceipt?->no_grs ?? '')) !== '')
+                    ->unique(fn (GrsRdtvItem $it): string => strtoupper(trim((string) $it->invoicingReceipt->no_grs)))
+                    ->values();
+
+                if ($withDistinctNoGrs->count() > 1) {
+                    foreach ($withDistinctNoGrs as $partialItem) {
+                        $result->push($partialItem);
+                    }
+
+                    continue;
+                }
+
+                // Jika mode Termin dan memiliki berkas PDF berbeda untuk tiap termin, pertahankan 1 per file_path unik
+                if ($do->receipt_mode === 'Termin') {
+                    $distinctFiles = $sorted
+                        ->filter(fn (GrsRdtvItem $it): bool => filled($it->file_path))
+                        ->unique(fn (GrsRdtvItem $it): string => (string) $it->file_path)
+                        ->values();
+
+                    if ($distinctFiles->count() > 1) {
+                        foreach ($distinctFiles as $terminItem) {
+                            $result->push($terminItem);
+                        }
+
+                        continue;
+                    }
+                }
+            }
+
+            // Selain kasus penerimaan terpisah di atas, ambil hanya 1 item kanonik untuk DO & kategori ini
+            $result->push($sorted->first());
+        }
+
+        return $result->sortBy('id')->values();
     }
 
     /**

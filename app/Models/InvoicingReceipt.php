@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 #[Fillable([
     'grs_rdtv_item_id',
@@ -44,8 +45,10 @@ use Illuminate\Support\Carbon;
     'qty_penagihan',
     'qty_po',
     'uoi',
+    'currency',
     'subtotal_exclude_ppn',
     'subtotal_include_ppn',
+    'tax_mode',
     'tanggal_terima_koreksi_invoice',
     'tanggal_kirim_kasir',
     'lama_pekerjaan',
@@ -61,6 +64,296 @@ class InvoicingReceipt extends Model
     use HasFactory;
 
     public const DEFAULT_MATERIAL_TYPE = 'Non Stock';
+
+    public const DEFAULT_CURRENCY = 'IDR';
+
+    public const TAX_MODE_MANUAL = 'manual';
+
+    public const TAX_MODE_NONE = 'none';
+
+    public const TAX_MODE_PPN_11 = 'ppn_11';
+
+    public const TAX_MODE_PPN_12 = 'ppn_12';
+
+    /**
+     * Daftar pilihan mata uang yang didukung pada modul Invoice Barang.
+     *
+     * @return array<string, string>
+     */
+    public static function currencyOptions(): array
+    {
+        return [
+            'IDR' => 'IDR — Rupiah (Rp)',
+            'USD' => 'USD — US Dollar ($)',
+            'EUR' => 'EUR — Euro (€)',
+            'JPY' => 'JPY — Yen Jepang (¥)',
+            'SGD' => 'SGD — Dollar Singapura (S$)',
+            'AUD' => 'AUD — Dollar Australia (A$)',
+            'GBP' => 'GBP — Poundsterling (£)',
+            'CNY' => 'CNY — Yuan Tiongkok (CN¥)',
+            'MYR' => 'MYR — Ringgit Malaysia (RM)',
+            'CHF' => 'CHF — Franc Swiss (CHF)',
+            'KRW' => 'KRW — Won Korea (₩)',
+        ];
+    }
+
+    /**
+     * Daftar pilihan mode perhitungan pajak pada form Invoice Barang.
+     *
+     * @return array<string, string>
+     */
+    public static function taxModeOptions(): array
+    {
+        return [
+            self::TAX_MODE_MANUAL => 'Manual / Opsional',
+            self::TAX_MODE_NONE => 'Tanpa Pajak (0%)',
+            self::TAX_MODE_PPN_11 => 'Otomatis PPN 11%',
+            self::TAX_MODE_PPN_12 => 'Otomatis PPN 12%',
+        ];
+    }
+
+    /**
+     * Menormalkan kode mata uang menjadi ISO 3 huruf kapital (default IDR).
+     */
+    public static function normalizeCurrency(?string $currency): string
+    {
+        $clean = strtoupper(trim((string) $currency));
+        if ($clean === '' || ! self::isMeaningfulText($clean)) {
+            return self::DEFAULT_CURRENCY;
+        }
+
+        return match ($clean) {
+            'RP', 'RP.', 'RUPIAH' => 'IDR',
+            '$', 'US$', 'USD$' => 'USD',
+            '€' => 'EUR',
+            '¥' => 'JPY',
+            'S$', 'SG$' => 'SGD',
+            'A$', 'AU$' => 'AUD',
+            '£' => 'GBP',
+            default => substr($clean, 0, 10),
+        };
+    }
+
+    /**
+     * Menentukan apakah mata uang merupakan mata uang asing / PO luar negeri (selain IDR).
+     */
+    public static function isForeignCurrency(?string $currency): bool
+    {
+        return self::normalizeCurrency($currency) !== self::DEFAULT_CURRENCY;
+    }
+
+    /**
+     * Mengembalikan simbol ringkas mata uang untuk prefix input dan tampilan nominal.
+     */
+    public static function currencySymbol(?string $currency): string
+    {
+        return match (self::normalizeCurrency($currency)) {
+            'IDR' => 'Rp',
+            'USD' => 'USD',
+            'EUR' => 'EUR',
+            'JPY' => 'JPY',
+            'SGD' => 'SGD',
+            'AUD' => 'AUD',
+            'GBP' => 'GBP',
+            'CNY' => 'CNY',
+            'MYR' => 'MYR',
+            'CHF' => 'CHF',
+            'KRW' => 'KRW',
+            default => self::normalizeCurrency($currency),
+        };
+    }
+
+    /**
+     * Menentukan jumlah digit desimal default per mata uang (IDR/JPY/KRW bulat 0, valas lain 2).
+     */
+    public static function currencyDecimals(?string $currency): int
+    {
+        return in_array(self::normalizeCurrency($currency), ['IDR', 'JPY', 'KRW'], true) ? 0 : 2;
+    }
+
+    /**
+     * Mengambil kode mata uang bawaan dari tabel PurchaseOrderIssued berdasarkan nomor PO.
+     */
+    public static function resolveCurrencyFromPo(?string $noPo): string
+    {
+        $cleanPo = trim((string) $noPo);
+        if ($cleanPo === '' || $cleanPo === '-') {
+            return self::DEFAULT_CURRENCY;
+        }
+
+        try {
+            $poCurrency = PurchaseOrderIssued::query()
+                ->where('purchase_order_no', $cleanPo)
+                ->whereNotNull('currency')
+                ->where('currency', '!=', '')
+                ->value('currency');
+
+            return self::normalizeCurrency(is_string($poCurrency) ? $poCurrency : null);
+        } catch (\Throwable) {
+            return self::DEFAULT_CURRENCY;
+        }
+    }
+
+    /**
+     * Mengurai input nominal multi-mata uang (Rupiah maupun mata uang asing berdesimal seperti USD/EUR/SGD).
+     * Menangani format Indonesia ("1.250,50", "946.000") dan format internasional ("1,250.50", "1250.50").
+     */
+    public static function parseMoney(mixed $value, ?string $currency = self::DEFAULT_CURRENCY): ?float
+    {
+        $normCurrency = self::normalizeCurrency($currency);
+        if (! self::isForeignCurrency($normCurrency)) {
+            return self::parseRupiah($value);
+        }
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $decimals = self::currencyDecimals($normCurrency);
+
+        if (is_int($value) || is_float($value)) {
+            return round((float) $value, $decimals);
+        }
+
+        $clean = trim((string) $value);
+        $clean = preg_replace('/^\s*(?:rp\.?|idr|usd|eur|jpy|sgd|aud|gbp|cny|myr|chf|krw|us\$|s\$|a\$|\$|€|¥|£|₩)\s*/iu', '', $clean) ?? $clean;
+        $clean = trim($clean);
+
+        if ($clean === '' || $clean === '-') {
+            return null;
+        }
+
+        // Angka bulat murni
+        if (preg_match('/^-?\d+$/', $clean) === 1) {
+            return round((float) $clean, $decimals);
+        }
+
+        // Format internasional berkoma ribuan dengan opsional desimal titik (mis. "1,250.50" atau "12,500")
+        if (preg_match('/^-?[1-9]\d{0,2}(,\d{3})+(\.\d{1,4})?$/', $clean) === 1) {
+            return round((float) str_replace(',', '', $clean), $decimals);
+        }
+
+        // Format standar desimal bertitik tanpa ribuan (mis. "1250.50" atau "0.75")
+        if (preg_match('/^-?\d+\.\d{1,4}$/', $clean) === 1) {
+            return round((float) $clean, $decimals);
+        }
+
+        // Format Indonesia bertitik ribuan dengan opsional desimal koma (mis. "1.250,50" atau "150.000")
+        if (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+(,\d{1,4})?$/', $clean) === 1) {
+            $normalized = str_replace('.', '', $clean);
+            $normalized = str_replace(',', '.', $normalized);
+
+            return round((float) $normalized, $decimals);
+        }
+
+        // Format desimal koma tanpa titik ribuan (mis. "1250,50")
+        if (preg_match('/^-?\d+,\d{1,4}$/', $clean) === 1) {
+            return round((float) str_replace(',', '.', $clean), $decimals);
+        }
+
+        $numeric = preg_replace('/[^\d.\-]/', '', str_replace(',', '.', $clean)) ?? '';
+
+        return is_numeric($numeric) ? round((float) $numeric, $decimals) : null;
+    }
+
+    /**
+     * Memformat angka multi-mata uang untuk nilai field input.
+     */
+    public static function formatMoneyInput(mixed $value, ?string $currency = self::DEFAULT_CURRENCY): ?string
+    {
+        $normCurrency = self::normalizeCurrency($currency);
+        $num = self::parseMoney($value, $normCurrency);
+
+        if ($num === null) {
+            return null;
+        }
+
+        $decimals = self::currencyDecimals($normCurrency);
+        if ($decimals === 0) {
+            return number_format($num, 0, ',', '.');
+        }
+
+        // Jika bulat, tetap tampilkan 2 desimal standar valas (mis. 1.250,50 atau 1.250,00)
+        return number_format($num, $decimals, ',', '.');
+    }
+
+    /**
+     * Memformat nominal untuk tampilan tabel/infolist sesuai kode mata uang.
+     */
+    public static function formatMoneyDisplay(mixed $value, ?string $currency = self::DEFAULT_CURRENCY): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $normCurrency = self::normalizeCurrency($currency);
+        $formatted = self::formatMoneyInput($value, $normCurrency);
+        if ($formatted === null) {
+            return null;
+        }
+
+        return self::currencySymbol($normCurrency).' '.$formatted;
+    }
+
+    /**
+     * Menghitung nilai Include Pajak berdasarkan mode pajak yang dipilih.
+     * Mengembalikan null pada mode manual agar input pengguna tidak ditimpa otomatis.
+     */
+    public static function calculateIncludePpn(?float $exclude, ?string $taxMode, ?string $currency = self::DEFAULT_CURRENCY): ?float
+    {
+        if ($exclude === null) {
+            return null;
+        }
+
+        $decimals = self::currencyDecimals($currency);
+
+        return match ($taxMode) {
+            self::TAX_MODE_PPN_11 => round($exclude * 1.11, $decimals),
+            self::TAX_MODE_PPN_12 => round($exclude * 1.12, $decimals),
+            self::TAX_MODE_NONE => round($exclude, $decimals),
+            default => null,
+        };
+    }
+
+    /**
+     * Memeriksa keberadaan kolom `currency` pada tabel invoicing_receipts (aman untuk test SQLite minimal & transisi migrasi).
+     */
+    public static function hasCurrencyColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('invoicing_receipts', 'currency');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Memeriksa keberadaan kolom `tax_mode` pada tabel invoicing_receipts.
+     */
+    public static function hasTaxModeColumn(): bool
+    {
+        try {
+            return Schema::hasColumn('invoicing_receipts', 'tax_mode');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Accessor kode mata uang efektif record ini (memakai kolom currency atau fallback ke PO Terbit).
+     */
+    public function getResolvedCurrencyAttribute(): string
+    {
+        if (filled($this->attributes['currency'] ?? null)) {
+            return self::normalizeCurrency((string) $this->attributes['currency']);
+        }
+
+        if ($this->relationLoaded('purchaseOrderIssued') && filled($this->purchaseOrderIssued?->currency)) {
+            return self::normalizeCurrency((string) $this->purchaseOrderIssued->currency);
+        }
+
+        return self::resolveCurrencyFromPo($this->no_po);
+    }
 
     /**
      * @var list<string>
@@ -532,15 +825,45 @@ class InvoicingReceipt extends Model
                 $record->no_po,
             );
 
-            // Auto hitung Subtotal Include PPN: rumus = Exclude + (Exclude * 11%)
-            // Hanya dijalankan bila subtotal_include_ppn kosong atau exclude diubah tanpa mempertahankan include eksplisit.
-            if ($record->subtotal_exclude_ppn !== null) {
-                $shouldComputeInclude = $record->subtotal_include_ppn === null
-                    || (! $record->preserveExplicitIncludePpn && $record->isDirty('subtotal_exclude_ppn') && ! $record->isDirty('subtotal_include_ppn'));
+            // Normalisasi kode mata uang bila kolom currency tersedia pada skema
+            $hasCurrencyColumn = self::hasCurrencyColumn();
+            $effectiveCurrency = $hasCurrencyColumn
+                ? self::normalizeCurrency(filled($record->currency) ? $record->currency : self::resolveCurrencyFromPo($record->no_po))
+                : self::DEFAULT_CURRENCY;
 
-                if ($shouldComputeInclude) {
-                    $exclude = (float) $record->subtotal_exclude_ppn;
-                    $record->subtotal_include_ppn = round($exclude + ($exclude * 0.11));
+            if ($hasCurrencyColumn) {
+                $record->currency = $effectiveCurrency;
+            }
+
+            $isForeign = self::isForeignCurrency($effectiveCurrency);
+
+            // Auto hitung Subtotal Include Pajak hanya jika bukan mode manual & bukan PO luar negeri tanpa mode pajak eksplisit
+            if ($record->subtotal_exclude_ppn !== null) {
+                $taxMode = self::hasTaxModeColumn() ? $record->tax_mode : null;
+
+                if ($taxMode === self::TAX_MODE_MANUAL || $record->preserveExplicitIncludePpn) {
+                    // Biarkan nilai subtotal_include_ppn sesuai input manual/opsional pengguna
+                } elseif (in_array($taxMode, [self::TAX_MODE_PPN_11, self::TAX_MODE_PPN_12, self::TAX_MODE_NONE], true)) {
+                    $shouldComputeInclude = $record->subtotal_include_ppn === null
+                        || ($record->isDirty('subtotal_exclude_ppn') && ! $record->isDirty('subtotal_include_ppn'))
+                        || ($record->isDirty('tax_mode') && ! $record->isDirty('subtotal_include_ppn'));
+
+                    if ($shouldComputeInclude) {
+                        $record->subtotal_include_ppn = self::calculateIncludePpn(
+                            (float) $record->subtotal_exclude_ppn,
+                            $taxMode,
+                            $effectiveCurrency,
+                        );
+                    }
+                } elseif (! $isForeign) {
+                    // Kompatibilitas lama untuk data IDR tanpa tax_mode eksplisit (mis. impor CSV / auto GRS)
+                    $shouldComputeInclude = $record->subtotal_include_ppn === null
+                        || ($record->isDirty('subtotal_exclude_ppn') && ! $record->isDirty('subtotal_include_ppn'));
+
+                    if ($shouldComputeInclude) {
+                        $exclude = (float) $record->subtotal_exclude_ppn;
+                        $record->subtotal_include_ppn = round($exclude + ($exclude * 0.11));
+                    }
                 }
             }
 

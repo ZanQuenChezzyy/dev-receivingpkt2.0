@@ -19,7 +19,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Filament\Support\RawJs;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -191,9 +190,23 @@ class InvoicingReceiptForm
                                     if (! $get('vendor_name') && $po->vendor_name) {
                                         $set('vendor_name', $po->vendor_name);
                                     }
+                                    $poCurrency = InvoicingReceipt::normalizeCurrency($po->currency);
+                                    $set('currency', $poCurrency);
+                                    if (InvoicingReceipt::isForeignCurrency($poCurrency)) {
+                                        $set('faktur_pajak', null);
+                                        $set('tanggal_faktur_pajak', null);
+                                        $set('tax_mode', InvoicingReceipt::TAX_MODE_MANUAL);
+                                    }
                                     if (! $get('subtotal_exclude_ppn') && $totalAmount > 0) {
-                                        $set('subtotal_exclude_ppn', $totalAmount);
-                                        $set('subtotal_include_ppn', round($totalAmount + ($totalAmount * 0.11), 2));
+                                        $set('subtotal_exclude_ppn', InvoicingReceipt::formatMoneyInput($totalAmount, $poCurrency));
+                                        $computedInclude = InvoicingReceipt::calculateIncludePpn(
+                                            $totalAmount,
+                                            $get('tax_mode') ?: InvoicingReceipt::TAX_MODE_MANUAL,
+                                            $poCurrency,
+                                        );
+                                        if ($computedInclude !== null) {
+                                            $set('subtotal_include_ppn', InvoicingReceipt::formatMoneyInput($computedInclude, $poCurrency));
+                                        }
                                     }
                                     if (! $get('vendor_id') && ($po->vendor_id || $po->vendor_name)) {
                                         $vendor = Vendor::where('vendor_number', $po->vendor_id)
@@ -234,8 +247,16 @@ class InvoicingReceiptForm
                                             $set('qty_penagihan', $sumQty);
                                         }
                                         if ($sumAmount > 0 && (! $get('subtotal_exclude_ppn') || $get('subtotal_exclude_ppn') == 0)) {
-                                            $set('subtotal_exclude_ppn', $sumAmount);
-                                            $set('subtotal_include_ppn', round($sumAmount + ($sumAmount * 0.11), 2));
+                                            $cur = $get('currency') ?: InvoicingReceipt::normalizeCurrency($po?->currency);
+                                            $set('subtotal_exclude_ppn', InvoicingReceipt::formatMoneyInput($sumAmount, $cur));
+                                            $computedInclude = InvoicingReceipt::calculateIncludePpn(
+                                                $sumAmount,
+                                                $get('tax_mode') ?: InvoicingReceipt::TAX_MODE_MANUAL,
+                                                $cur,
+                                            );
+                                            if ($computedInclude !== null) {
+                                                $set('subtotal_include_ppn', InvoicingReceipt::formatMoneyInput($computedInclude, $cur));
+                                            }
                                         }
 
                                         $currentItems = $get('items');
@@ -326,6 +347,37 @@ class InvoicingReceiptForm
                     ->description('Nilai tagihan, nomor faktur pajak, dan kuantitas barang')
                     ->icon('heroicon-o-receipt-percent')
                     ->schema([
+                        Select::make('currency')
+                            ->label('Mata Uang Tagihan')
+                            ->options(function (?InvoicingReceipt $record): array {
+                                $options = InvoicingReceipt::currencyOptions();
+                                $current = $record ? $record->resolved_currency : InvoicingReceipt::DEFAULT_CURRENCY;
+                                if (! isset($options[$current])) {
+                                    $options[$current] = "{$current} — Mata Uang Lainnya";
+                                }
+
+                                return $options;
+                            })
+                            ->default(InvoicingReceipt::DEFAULT_CURRENCY)
+                            ->formatStateUsing(fn (?string $state, ?InvoicingReceipt $record): string => filled($state)
+                                ? InvoicingReceipt::normalizeCurrency($state)
+                                : ($record ? $record->resolved_currency : InvoicingReceipt::DEFAULT_CURRENCY))
+                            ->dehydrateStateUsing(fn (?string $state): string => InvoicingReceipt::normalizeCurrency($state))
+                            ->dehydrated(fn (): bool => InvoicingReceipt::hasCurrencyColumn())
+                            ->searchable()
+                            ->required(fn (): bool => InvoicingReceipt::hasCurrencyColumn())
+                            ->live()
+                            ->afterStateUpdated(function (?string $state, Set $set): void {
+                                if (InvoicingReceipt::isForeignCurrency($state)) {
+                                    $set('faktur_pajak', null);
+                                    $set('tanggal_faktur_pajak', null);
+                                    $set('tax_mode', InvoicingReceipt::TAX_MODE_MANUAL);
+                                }
+                            })
+                            ->helperText(fn (Get $get): string => InvoicingReceipt::isForeignCurrency($get('currency'))
+                                ? 'PO Luar Negeri ('.InvoicingReceipt::normalizeCurrency($get('currency')).'): Faktur Pajak tidak diperlukan & pajak manual/opsional.'
+                                : 'Mendukung IDR, USD, EUR, JPY, SGD, AUD, dan mata uang lainnya.'),
+
                         TextInput::make('no_invoice')
                             ->label('Nomor Invoice')
                             ->placeholder('Nomor tagihan vendor (opsional)')
@@ -351,14 +403,15 @@ class InvoicingReceiptForm
 
                         TextInput::make('faktur_pajak')
                             ->label('Nomor Faktur Pajak')
-                            ->placeholder('Contoh: 010.001-26.12345678 (opsional)'),
+                            ->placeholder('Contoh: 010.001-26.12345678 (opsional)')
+                            ->hidden(fn (Get $get): bool => InvoicingReceipt::isForeignCurrency($get('currency'))),
 
                         DatePicker::make('tanggal_invoice')
                             ->label('Tanggal Invoice')
                             ->native(false)
                             ->live()
-                            ->afterStateUpdated(function ($state, Set $set) {
-                                if (filled($state)) {
+                            ->afterStateUpdated(function ($state, Set $set, Get $get) {
+                                if (filled($state) && ! InvoicingReceipt::isForeignCurrency($get('currency'))) {
                                     $set('tanggal_faktur_pajak', $state);
                                 }
                             })
@@ -367,7 +420,8 @@ class InvoicingReceiptForm
                         DatePicker::make('tanggal_faktur_pajak')
                             ->label('Tanggal Faktur Pajak')
                             ->native(false)
-                            ->helperText('Tanggal faktur pajak (otomatis mengikuti tanggal invoice, dapat diubah jika berbeda).'),
+                            ->hidden(fn (Get $get): bool => InvoicingReceipt::isForeignCurrency($get('currency')))
+                            ->helperText('Tanggal faktur pajak untuk PO Rupiah (IDR), otomatis mengikuti tanggal invoice.'),
 
                         Repeater::make('items')
                             ->label('Rincian Barang yang Ditagihkan')
@@ -425,30 +479,84 @@ class InvoicingReceiptForm
                             ->placeholder('Deskripsi umum material / barang (otomatis dari rincian)')
                             ->columnSpanFull(),
 
+                        Select::make('tax_mode')
+                            ->label('Perhitungan Pajak')
+                            ->options(InvoicingReceipt::taxModeOptions())
+                            ->default(function (?InvoicingReceipt $record): string {
+                                if ($record && InvoicingReceipt::hasTaxModeColumn() && filled($record->tax_mode)) {
+                                    return (string) $record->tax_mode;
+                                }
+
+                                return ($record && InvoicingReceipt::isForeignCurrency($record->resolved_currency))
+                                    ? InvoicingReceipt::TAX_MODE_MANUAL
+                                    : InvoicingReceipt::TAX_MODE_PPN_11;
+                            })
+                            ->formatStateUsing(function (?string $state, ?InvoicingReceipt $record): string {
+                                if (filled($state)) {
+                                    return (string) $state;
+                                }
+
+                                return ($record && InvoicingReceipt::isForeignCurrency($record->resolved_currency))
+                                    ? InvoicingReceipt::TAX_MODE_MANUAL
+                                    : InvoicingReceipt::TAX_MODE_PPN_11;
+                            })
+                            ->dehydrated(fn (): bool => InvoicingReceipt::hasTaxModeColumn())
+                            ->live()
+                            ->afterStateUpdated(function (?string $state, Set $set, Get $get): void {
+                                $currency = $get('currency') ?: InvoicingReceipt::DEFAULT_CURRENCY;
+                                $subtotal = InvoicingReceipt::parseMoney($get('subtotal_exclude_ppn'), $currency);
+                                if ($subtotal === null || $subtotal <= 0) {
+                                    return;
+                                }
+
+                                $computed = InvoicingReceipt::calculateIncludePpn($subtotal, $state, $currency);
+                                if ($computed !== null) {
+                                    $set('subtotal_include_ppn', InvoicingReceipt::formatMoneyInput($computed, $currency));
+                                }
+                            })
+                            ->helperText('Pilih "Manual / Opsional" bila ingin mengisi nilai total akhir sendiri (atau mengosongkannya), atau pilih tarif PPN otomatis.')
+                            ->columnSpanFull(),
+
                         TextInput::make('subtotal_exclude_ppn')
-                            ->label('Total Sub Total (Exclude PPN)')
-                            ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input, \',\', \'.\', 0)'))
-                            ->formatStateUsing(fn ($state) => InvoicingReceipt::formatRupiah($state))
-                            ->dehydrateStateUsing(fn ($state) => InvoicingReceipt::parseRupiah($state))
+                            ->label('Sub Total (Exclude Pajak)')
+                            ->prefix(fn (Get $get): string => InvoicingReceipt::currencySymbol($get('currency')))
+                            ->placeholder(fn (Get $get): string => InvoicingReceipt::isForeignCurrency($get('currency')) ? 'Contoh: 1.250,50 atau 1250.50' : 'Contoh: 10.000.000')
+                            ->formatStateUsing(fn ($state, ?InvoicingReceipt $record): ?string => InvoicingReceipt::formatMoneyInput($state, $record?->resolved_currency ?? InvoicingReceipt::DEFAULT_CURRENCY))
+                            ->dehydrateStateUsing(fn ($state, Get $get): ?float => InvoicingReceipt::parseMoney($state, $get('currency')))
                             ->live(onBlur: true)
-                            ->afterStateUpdated(function ($state, Set $set) {
-                                $subtotal = InvoicingReceipt::parseRupiah($state);
+                            ->afterStateUpdated(function ($state, Set $set, Get $get): void {
+                                $currency = $get('currency') ?: InvoicingReceipt::DEFAULT_CURRENCY;
+                                $subtotal = InvoicingReceipt::parseMoney($state, $currency);
+                                if ($subtotal !== null) {
+                                    $set('subtotal_exclude_ppn', InvoicingReceipt::formatMoneyInput($subtotal, $currency));
+                                }
+
+                                $taxMode = $get('tax_mode') ?: (InvoicingReceipt::isForeignCurrency($currency) ? InvoicingReceipt::TAX_MODE_MANUAL : InvoicingReceipt::TAX_MODE_PPN_11);
                                 if ($subtotal !== null && $subtotal > 0) {
-                                    $incPpn = (int) round($subtotal * 1.11);
-                                    $set('subtotal_include_ppn', InvoicingReceipt::formatRupiah($incPpn));
-                                } else {
+                                    $computed = InvoicingReceipt::calculateIncludePpn($subtotal, $taxMode, $currency);
+                                    if ($computed !== null) {
+                                        $set('subtotal_include_ppn', InvoicingReceipt::formatMoneyInput($computed, $currency));
+                                    }
+                                } elseif ($taxMode !== InvoicingReceipt::TAX_MODE_MANUAL) {
                                     $set('subtotal_include_ppn', null);
                                 }
                             }),
 
                         TextInput::make('subtotal_include_ppn')
-                            ->label('Total Sub Total (Include PPN 11%)')
-                            ->prefix('Rp')
-                            ->mask(RawJs::make('$money($input, \',\', \'.\', 0)'))
-                            ->formatStateUsing(fn ($state) => InvoicingReceipt::formatRupiah($state))
-                            ->dehydrateStateUsing(fn ($state) => InvoicingReceipt::parseRupiah($state))
-                            ->helperText('Rumus otomatis: Sub Total (Exclude PPN) + 11% PPN (Dibulatkan)'),
+                            ->label('Total Tagihan (Include Pajak — Opsional / Manual)')
+                            ->prefix(fn (Get $get): string => InvoicingReceipt::currencySymbol($get('currency')))
+                            ->placeholder('Opsional / isi manual sesuai invoice')
+                            ->formatStateUsing(fn ($state, ?InvoicingReceipt $record): ?string => InvoicingReceipt::formatMoneyInput($state, $record?->resolved_currency ?? InvoicingReceipt::DEFAULT_CURRENCY))
+                            ->dehydrateStateUsing(fn ($state, Get $get): ?float => InvoicingReceipt::parseMoney($state, $get('currency')))
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function ($state, Set $set, Get $get): void {
+                                $currency = $get('currency') ?: InvoicingReceipt::DEFAULT_CURRENCY;
+                                $parsed = InvoicingReceipt::parseMoney($state, $currency);
+                                if ($parsed !== null) {
+                                    $set('subtotal_include_ppn', InvoicingReceipt::formatMoneyInput($parsed, $currency));
+                                }
+                            })
+                            ->helperText('Opsional — bisa diisi manual atau dihitung otomatis sesuai pilihan Mode Pajak di atas.'),
                     ])->columns(2),
 
                 Section::make('Timeline & Verifikasi Dokumen')

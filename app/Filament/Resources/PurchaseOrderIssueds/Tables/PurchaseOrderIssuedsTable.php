@@ -163,7 +163,9 @@ class PurchaseOrderIssuedsTable
 
                     TextColumn::make('requisitioner')
                         ->label('Requisitioner')
-                        ->placeholder('none')
+                        ->searchable()
+                        ->sortable()
+                        ->placeholder('None')
                         ->toggleable(isToggledHiddenByDefault: true),
 
                     TextColumn::make('incoterm')

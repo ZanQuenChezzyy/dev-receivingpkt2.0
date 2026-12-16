@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DeliveryOrderReceipt;
 use App\Models\DeliveryOrderReceiptDetail;
+use App\Models\GrsRdtvItem;
 use App\Models\InvoicingReceipt;
 use App\Models\LocationReceiving;
 use App\Models\PurchaseOrderIssued;
@@ -705,15 +706,32 @@ class CombinedGrsVerificationService
                 // jika DO ditemukan, lanjutkan ke transaksi utama agar status DO diperbarui & GrsRdtvItem Matched
                 // langsung ditautkan ke Invoice eksisting ini (tanpa membuat record Invoice duplikat).
                 if ($eligibility['do'] === null) {
-                    $batch = $this->processingService->findOrCreateBatch($transactionDate, $jenis, $actorId);
-                    $attachedSlipPath = $this->processingService->storeDocumentFile($slipFile, $documentCode);
-                    $attachedItem = $batch->grsRdtvItems()->create([
-                        'delivery_order_receipt_id' => $existingByDocNo->delivery_order_receipt_id,
-                        'document_code' => $documentCode,
-                        'file_path' => $attachedSlipPath,
-                        'status' => $existingByDocNo->delivery_order_receipt_id ? 'Matched' : 'Not Found',
-                        'reason' => $jenis === 'RDTV' && $reason !== '' ? $reason : null,
-                    ]);
+                    $linkedDo = $existingByDocNo->deliveryOrderReceipt;
+                    $reusableItem = $this->processingService->findReusableExistingItem(
+                        do: $linkedDo,
+                        documentCode: $documentCode,
+                        category: $jenis,
+                        uploadedNoGrs: $detectedDocNo !== '' ? $detectedDocNo : null,
+                    );
+
+                    if ($reusableItem instanceof GrsRdtvItem) {
+                        $attachedItem = $this->processingService->replaceItemFile(
+                            $reusableItem,
+                            $slipFile,
+                            $jenis === 'RDTV' && $reason !== '' ? $reason : null,
+                        );
+                        $batch = $attachedItem->grsRdtv ?? $this->processingService->findOrCreateBatch($transactionDate, $jenis, $actorId);
+                    } else {
+                        $batch = $this->processingService->findOrCreateBatch($transactionDate, $jenis, $actorId);
+                        $attachedSlipPath = $this->processingService->storeDocumentFile($slipFile, $documentCode);
+                        $attachedItem = $batch->grsRdtvItems()->create([
+                            'delivery_order_receipt_id' => $existingByDocNo->delivery_order_receipt_id,
+                            'document_code' => $documentCode,
+                            'file_path' => $attachedSlipPath,
+                            'status' => $existingByDocNo->delivery_order_receipt_id ? 'Matched' : 'Not Found',
+                            'reason' => $jenis === 'RDTV' && $reason !== '' ? $reason : null,
+                        ]);
+                    }
                     $existingReceiptUpdates = ['grs_rdtv_item_id' => $attachedItem->id];
                     if ($actorId !== null) {
                         $existingReceiptUpdates['pic_id'] = $actorId;
@@ -822,7 +840,6 @@ class CombinedGrsVerificationService
                 &$storedVerifPath,
             ): array {
                 $batch = $this->processingService->findOrCreateBatch($transactionDate, $jenis, $actorId);
-                $storedSlipPath = $this->processingService->storeDocumentFile($slipFile, $documentCode);
 
                 $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
                 $autoCreatedDo = false;
@@ -872,13 +889,35 @@ class CombinedGrsVerificationService
                     $autoLocationName = $autoBuilt['location_name'];
                 }
 
-                $grsRdtvItem = $batch->grsRdtvItems()->create([
-                    'delivery_order_receipt_id' => $do?->id,
-                    'document_code' => $documentCode,
-                    'file_path' => $storedSlipPath,
-                    'status' => $do ? 'Matched' : 'Not Found',
-                    'reason' => $jenis === 'RDTV' && $reason !== '' ? $reason : null,
-                ]);
+                $reusableItem = $this->processingService->findReusableExistingItem(
+                    do: $do,
+                    documentCode: $documentCode,
+                    category: $jenis,
+                    uploadedNoGrs: $detectedDocNo !== '' ? $detectedDocNo : null,
+                );
+
+                if ($reusableItem instanceof GrsRdtvItem) {
+                    $grsRdtvItem = $this->processingService->replaceItemFile(
+                        $reusableItem,
+                        $slipFile,
+                        $jenis === 'RDTV' && $reason !== '' ? $reason : null,
+                    );
+                    $storedSlipPath = $grsRdtvItem->file_path;
+                    $batch = $grsRdtvItem->grsRdtv ?? $batch;
+                    if ($existingUnattachedReceiptId === null && $grsRdtvItem->invoicingReceipt) {
+                        $existingUnattachedReceiptId = $grsRdtvItem->invoicingReceipt->id;
+                    }
+                } else {
+                    $storedSlipPath = $this->processingService->storeDocumentFile($slipFile, $documentCode);
+
+                    $grsRdtvItem = $batch->grsRdtvItems()->create([
+                        'delivery_order_receipt_id' => $do?->id,
+                        'document_code' => $documentCode,
+                        'file_path' => $storedSlipPath,
+                        'status' => $do ? 'Matched' : 'Not Found',
+                        'reason' => $jenis === 'RDTV' && $reason !== '' ? $reason : null,
+                    ]);
+                }
 
                 $receipt = $this->processingService->createInvoicingReceiptFor(
                     grsRdtvItem: $grsRdtvItem,

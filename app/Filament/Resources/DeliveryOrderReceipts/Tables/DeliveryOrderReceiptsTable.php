@@ -45,6 +45,8 @@ class DeliveryOrderReceiptsTable
                     $query->with(['rdtvCompliances' => fn ($q) => $q->latest()]);
                 }
 
+                $query->with(['deliveryOrderReceiptDetails.purchaseOrderIssued']);
+
                 return $query;
             })
             ->recordClasses(function (DeliveryOrderReceipt $record): ?string {
@@ -95,7 +97,8 @@ class DeliveryOrderReceiptsTable
                         ->searchable(query: function (Builder $query, string $search) {
                             $query->where('delivery_order_no', 'like', "%{$search}%")
                                 ->orWhereHas('deliveryOrderReceiptDetails.purchaseOrderIssued', function ($q) use ($search) {
-                                    $q->where('purchase_order_no', 'like', "%{$search}%");
+                                    $q->where('purchase_order_no', 'like', "%{$search}%")
+                                        ->orWhere('requisitioner', 'like', "%{$search}%");
                                 });
                         })
                         ->copyable()
@@ -289,6 +292,29 @@ class DeliveryOrderReceiptsTable
                         ->formatStateUsing(fn ($state, ?DeliveryOrderReceipt $record) => UserBadgeRenderer::render($record?->receivedBy))
                         ->searchable(query: fn (Builder $query, string $search): Builder => UserBadgeRenderer::searchQuery($query, 'receivedBy', $search))
                         ->sortable(),
+
+                    TextColumn::make('requisitioner')
+                        ->label('Requisitioner')
+                        ->icon('heroicon-m-user-circle')
+                        ->getStateUsing(function ($record): array {
+                            $list = $record->deliveryOrderReceiptDetails
+                                ->map(fn ($detail) => trim((string) ($detail->purchaseOrderIssued?->requisitioner ?? '')))
+                                ->filter()
+                                ->unique()
+                                ->values()
+                                ->all();
+
+                            return $list !== [] ? $list : ['-'];
+                        })
+                        ->listWithLineBreaks()
+                        ->limitList(2)
+                        ->expandableLimitedList()
+                        ->searchable(query: function (Builder $query, string $search): void {
+                            $query->whereHas('deliveryOrderReceiptDetails.purchaseOrderIssued', function (Builder $q) use ($search): void {
+                                $q->where('requisitioner', 'like', "%{$search}%");
+                            });
+                        })
+                        ->toggleable(isToggledHiddenByDefault: true),
 
                     TextColumn::make('item_no')
                         ->label('Item No')

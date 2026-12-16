@@ -10,11 +10,13 @@ class PdNonstockList extends Component
 {
     use WithPagination;
 
-    public $activeTab = 'PD';
+    public const array ALLOWED_TABS = ['PD', 'NONSTOCK', 'INVESTASI'];
 
-    public $search = '';
+    public string $activeTab = 'PD';
 
-    public $layout = 'grid'; // 'grid' or 'table'
+    public string $search = '';
+
+    public string $layout = 'grid'; // 'grid' or 'table'
 
     protected $queryString = [
         'activeTab' => ['except' => 'PD'],
@@ -22,47 +24,66 @@ class PdNonstockList extends Component
         'layout' => ['except' => 'grid'],
     ];
 
-    public function setTab($tab)
+    public function mount(): void
     {
-        $this->activeTab = $tab;
+        $this->activeTab = $this->normalizeTab($this->activeTab);
+    }
+
+    public function setTab(string $tab): void
+    {
+        $this->activeTab = $this->normalizeTab($tab);
         $this->resetPage();
     }
 
     public function updatedActiveTab(): void
     {
+        $this->activeTab = $this->normalizeTab($this->activeTab);
         $this->resetPage();
     }
 
-    public function updatingSearch()
+    public function updatingSearch(): void
     {
         $this->resetPage();
+    }
+
+    protected function normalizeTab(?string $tab): string
+    {
+        $upper = strtoupper(trim((string) $tab));
+
+        return in_array($upper, self::ALLOWED_TABS, true) ? $upper : 'PD';
     }
 
     public function getItemsProperty()
     {
+        $tab = $this->normalizeTab($this->activeTab);
+
         $query = DeliveryOrderReceiptDetail::with(['deliveryOrderReceipt', 'purchaseOrderIssued', 'locationReceiving'])
-            ->where('mrp_type', $this->activeTab === 'PD' ? 'PD' : 'NONSTOCK')
-            ->where(function ($q) {
-                if ($this->activeTab === 'PD') {
-                    $q->where('material_type', 'ZSP');
-                } else {
-                    $q->where('material_type', 'ZSP')
-                        ->orWhereNull('material_type');
-                }
+            ->where('mrp_type', $tab)
+            ->when($tab === 'PD', function ($q): void {
+                $q->where('material_type', 'ZSP');
             })
-            ->whereDoesntHave('deliveryOrderReceipt', function ($q) {
+            ->when($tab === 'NONSTOCK', function ($q): void {
+                $q->where(function ($sub): void {
+                    $sub->where('material_type', 'ZSP')
+                        ->orWhereNull('material_type');
+                });
+            })
+            ->whereDoesntHave('deliveryOrderReceipt', function ($q): void {
                 $q->where('status', 'RDTV');
             })
             ->whereRaw('quantity > (SELECT COALESCE(SUM(diserahkan), 0) FROM material_issue_details WHERE material_issue_details.delivery_order_receipt_detail_id = delivery_order_receipt_details.id)');
 
         if (! empty($this->search)) {
-            $query->where(function ($q) {
-                $q->whereHas('purchaseOrderIssued', function ($qPo) {
-                    $qPo->where('purchase_order_no', 'like', '%'.$this->search.'%')
-                        ->orWhere('description', 'like', '%'.$this->search.'%')
-                        ->orWhere('material_code', 'like', '%'.$this->search.'%')
-                        ->orWhere('requisitioner', 'like', '%'.$this->search.'%');
-                });
+            $term = trim($this->search);
+            $query->where(function ($q) use ($term): void {
+                $q->where('description', 'like', '%'.$term.'%')
+                    ->orWhere('material_code', 'like', '%'.$term.'%')
+                    ->orWhereHas('purchaseOrderIssued', function ($qPo) use ($term): void {
+                        $qPo->where('purchase_order_no', 'like', '%'.$term.'%')
+                            ->orWhere('description', 'like', '%'.$term.'%')
+                            ->orWhere('material_code', 'like', '%'.$term.'%')
+                            ->orWhere('requisitioner', 'like', '%'.$term.'%');
+                    });
             });
         }
 
@@ -73,6 +94,6 @@ class PdNonstockList extends Component
     {
         return view('livewire.frontend.pd-nonstock-list')
             ->layout('components.layouts.frontend')
-            ->title(__('Daftar Material PD & Non-Stock'));
+            ->title(__('Daftar Material PD, Non-Stock & Investasi'));
     }
 }

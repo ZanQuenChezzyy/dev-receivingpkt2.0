@@ -173,8 +173,8 @@ class GrsRdtvProcessingService
                 }
 
                 $documentCode = $this->extractDocumentCode($file);
-                $path = $this->storeDocumentFile($file, $documentCode);
                 $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
+                $uploadedNoGrs = $this->extractNoGrsFromUploadedFile($file);
 
                 if ($do) {
                     $updateDo = ['status' => $category];
@@ -187,6 +187,15 @@ class GrsRdtvProcessingService
                 } else {
                     $notFoundDocs[] = $documentCode;
                 }
+
+                $reusableItem = $this->findReusableExistingItem($do, $documentCode, $category, $uploadedNoGrs);
+                if ($reusableItem instanceof GrsRdtvItem) {
+                    $this->replaceItemFile($reusableItem, $file);
+
+                    continue;
+                }
+
+                $path = $this->storeDocumentFile($file, $documentCode);
 
                 $grsRdtvItem = $grsRdtv->grsRdtvItems()->create([
                     'delivery_order_receipt_id' => $do?->id,
@@ -211,7 +220,6 @@ class GrsRdtvProcessingService
                 }
 
                 $documentCode = $this->extractDocumentCode($file);
-                $path = $this->storeDocumentFile($file, $documentCode);
                 $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
 
                 if ($do) {
@@ -224,6 +232,15 @@ class GrsRdtvProcessingService
                 } else {
                     $notFoundDocs[] = $documentCode;
                 }
+
+                $reusableItem = $this->findReusableExistingItem($do, $documentCode, $category);
+                if ($reusableItem instanceof GrsRdtvItem) {
+                    $this->replaceItemFile($reusableItem, $file, $reason);
+
+                    continue;
+                }
+
+                $path = $this->storeDocumentFile($file, $documentCode);
 
                 $grsRdtvItem = $grsRdtv->grsRdtvItems()->create([
                     'delivery_order_receipt_id' => $do?->id,
@@ -242,6 +259,75 @@ class GrsRdtvProcessingService
             'not_found' => $notFoundDocs,
             'processed_count' => count($matchedDocs) + count($notFoundDocs),
         ];
+    }
+
+    /**
+     * Mencari item GRS/RDTV eksisting yang dapat digunakan ulang (diganti filenya) untuk mencegah
+     * duplikasi record dan berkas fisik pada penerimaan yang sama, sambil tetap mengizinkan
+     * penerimaan parsial (beda No. GRS) atau mode Termin (multi-tahap).
+     */
+    public function findReusableExistingItem(
+        ?DeliveryOrderReceipt $do,
+        string $documentCode,
+        string $category,
+        ?string $uploadedNoGrs = null,
+    ): ?GrsRdtvItem {
+        $cleanCode = trim($documentCode);
+        $cleanNoGrs = trim((string) $uploadedNoGrs);
+
+        $query = GrsRdtvItem::query()
+            ->with(['grsRdtv', 'invoicingReceipt'])
+            ->whereHas('grsRdtv', fn (Builder $q) => $q->where('category', $category));
+
+        if ($do instanceof DeliveryOrderReceipt) {
+            $query->where('delivery_order_receipt_id', $do->id);
+        } elseif ($cleanCode !== '') {
+            $query->whereNull('delivery_order_receipt_id')
+                ->where('document_code', $cleanCode);
+        } else {
+            return null;
+        }
+
+        $existingItems = $query->orderByDesc('id')->get();
+        if ($existingItems->isEmpty()) {
+            return null;
+        }
+
+        // Mode Termin: izinkan membuat item GRS baru selama jumlah GRS masih kurang dari jumlah termin
+        if ($do instanceof DeliveryOrderReceipt && $category === 'GRS' && $do->receipt_mode === 'Termin') {
+            $totalTermins = $do->termins()->count();
+            if ($totalTermins > 0 && $existingItems->count() < $totalTermins) {
+                return null;
+            }
+        }
+
+        // GRS Parsial berbeda: jika PDF membawa No. GRS yang berbeda dari seluruh item GRS eksisting, izinkan baris baru
+        if ($category === 'GRS' && $cleanNoGrs !== '') {
+            $existingGrsNumbers = $existingItems
+                ->flatMap(function (GrsRdtvItem $it): array {
+                    $raw = trim((string) ($it->invoicingReceipt?->no_grs ?? ''));
+                    if ($raw === '') {
+                        return [];
+                    }
+
+                    return array_values(array_filter(array_map('trim', explode(',', $raw))));
+                })
+                ->unique()
+                ->all();
+
+            if ($existingGrsNumbers !== [] && ! in_array($cleanNoGrs, $existingGrsNumbers, true)) {
+                return null;
+            }
+        }
+
+        // Prioritaskan item kanonik yang sudah tertaut ke InvoicingReceipt, lalu item terbaru
+        return $existingItems->sortByDesc(function (GrsRdtvItem $it): array {
+            return [
+                $it->invoicingReceipt !== null ? 1 : 0,
+                filled($it->invoicingReceipt?->no_grs) ? 1 : 0,
+                (int) $it->id,
+            ];
+        })->first();
     }
 
     /**
