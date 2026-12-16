@@ -161,7 +161,8 @@ it('streams a single 3x2in landscape pdf label with exact page count and distinc
     // Pastikan template blade mempertahankan ukuran 3in x 2in landscape & desain khas Pergudangan
     $blade = file_get_contents(resource_path('views/pdf/sparepart-stock-label.blade.php'));
     expect($blade)->toContain('size: 3in 2in landscape;')
-        ->and($blade)->toContain('KODE MATERIAL SAP')
+        ->and($blade)->toContain('KODE MATERIAL')
+        ->and($blade)->not->toContain('SAP')
         ->and($blade)->toContain('BIN / LOKASI RAK')
         ->and($blade)->toContain('MIN / MAX');
 });

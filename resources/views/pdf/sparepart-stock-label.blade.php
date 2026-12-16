@@ -69,7 +69,7 @@
             display: block;
         }
 
-        /* 2. Identitas Utama: Kode Material SAP Besar + Kotak BIN/RAK */
+        /* 2. Identitas Utama: Kode Material Besar + Kotak BIN/RAK */
         .id-row td {
             border-bottom: 1pt solid #000000;
             padding: 2pt 4pt 1.5pt 4pt;
@@ -122,7 +122,7 @@
             overflow-wrap: break-word;
         }
 
-        /* 4. Grid Spesifikasi SAP 4 Kolom */
+        /* 4. Grid Spesifikasi Material 4 Kolom */
         .spec-row td {
             border-bottom: 0.9pt dashed #000000;
             border-right: 0.7pt solid #000000;
@@ -222,10 +222,10 @@
                     </td>
                 </tr>
 
-                <!-- 2. Kode Material SAP Besar + Kotak BIN / Lokasi Rak -->
+                <!-- 2. Kode Material Besar + Kotak BIN / Lokasi Rak -->
                 <tr class="id-row">
                     <td colspan="2">
-                        <div class="micro-lbl">KODE MATERIAL SAP</div>
+                        <div class="micro-lbl">KODE MATERIAL</div>
                         <div class="mat-code">{{ $item['material_code'] }}</div>
                     </td>
                     <td colspan="2" class="bin-cell">
@@ -242,7 +242,7 @@
                     </td>
                 </tr>
 
-                <!-- 4. Grid Spesifikasi SAP R15 (4 Kolom Rapi) -->
+                <!-- 4. Grid Spesifikasi Material (4 Kolom Rapi) -->
                 <tr class="spec-row">
                     <td>
                         <div class="micro-lbl">UOM</div>
@@ -275,7 +275,7 @@
                     </td>
                     <td class="qr-cell">
                         <img src="{{ $item['qr'] }}" alt="QR {{ $item['material_code'] }}" class="qr-img">
-                        <div class="qr-lbl">SCAN SAP</div>
+                        <div class="qr-lbl">SCAN QR</div>
                     </td>
                 </tr>
 
