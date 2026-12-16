@@ -13,6 +13,7 @@ use App\Services\SparepartWarehouseAccessService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -125,6 +126,92 @@ class SparepartStockResource extends Resource
                             ->required()
                             ->helperText('Untuk perubahan saldo dengan jejak Kartu Stok, gunakan aksi Penyesuaian Stok di tabel.'),
                     ]),
+
+                Section::make('Parameter SAP & Inventaris (R15)')
+                    ->description('Data perencanaan MRP, nilai inventaris, dan riwayat pergerakan dari laporan SAP R15.')
+                    ->icon('heroicon-o-chart-bar')
+                    ->columnSpanFull()
+                    ->columns(3)
+                    ->collapsible()
+                    ->schema([
+                        TextInput::make('mrp_type')
+                            ->label('MRP Type')
+                            ->placeholder('Contoh: V1, PD, ND')
+                            ->maxLength(16),
+
+                        TextInput::make('abc_indicator')
+                            ->label('ABC Indicator')
+                            ->placeholder('Contoh: A, B, C')
+                            ->maxLength(8),
+
+                        TextInput::make('lot_size')
+                            ->label('Lot Size')
+                            ->placeholder('Contoh: HB, EX, FX')
+                            ->maxLength(16),
+
+                        TextInput::make('min_reorder_point')
+                            ->label('MIN (Re-Order Point)')
+                            ->numeric()
+                            ->step('any'),
+
+                        TextInput::make('max_stock_level')
+                            ->label('MAX (Max Stock Level)')
+                            ->numeric()
+                            ->step('any'),
+
+                        TextInput::make('po_on_order_stock')
+                            ->label('PO On Order Stock')
+                            ->numeric()
+                            ->step('any'),
+
+                        TextInput::make('pr_open_quantity')
+                            ->label('PR Open Quantity')
+                            ->numeric()
+                            ->step('any'),
+
+                        TextInput::make('moving_avg_price')
+                            ->label('Moving Avg Price (MAP)')
+                            ->numeric()
+                            ->step('any')
+                            ->prefix('Rp'),
+
+                        TextInput::make('value_inventory')
+                            ->label('Value Inventory')
+                            ->numeric()
+                            ->step('any')
+                            ->prefix('Rp'),
+
+                        DatePicker::make('last_issue_date')
+                            ->label('Last Issue'),
+
+                        DatePicker::make('last_receipt_date')
+                            ->label('Last Receipt'),
+
+                        TextInput::make('valuation_type')
+                            ->label('Val. Type')
+                            ->maxLength(32),
+
+                        TextInput::make('purchasing_group')
+                            ->label('Purch. Group')
+                            ->maxLength(16),
+
+                        TextInput::make('mrp_controller')
+                            ->label('MRP Controller')
+                            ->maxLength(16),
+
+                        TextInput::make('material_type')
+                            ->label('Mat. Type')
+                            ->maxLength(16),
+
+                        TextInput::make('material_group')
+                            ->label('Material Group')
+                            ->maxLength(32),
+
+                        TextInput::make('plant')
+                            ->label('Plant')
+                            ->maxLength(120)
+                            ->columnSpan(2),
+                    ]),
             ]);
     }
 
@@ -187,6 +274,126 @@ class SparepartStockResource extends Resource
                     ->searchable()
                     ->sortable(),
 
+                TextColumn::make('mrp_type')
+                    ->label('MRP')
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'V1' => 'info',
+                        'PD' => 'warning',
+                        'ND' => 'gray',
+                        default => 'gray',
+                    })
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('abc_indicator')
+                    ->label('ABC')
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'A' => 'danger',
+                        'B' => 'warning',
+                        'C' => 'success',
+                        default => 'gray',
+                    })
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('min_reorder_point')
+                    ->label('MIN')
+                    ->numeric(decimalPlaces: 2)
+                    ->alignEnd()
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('max_stock_level')
+                    ->label('MAX')
+                    ->numeric(decimalPlaces: 2)
+                    ->alignEnd()
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('moving_avg_price')
+                    ->label('MAP (Rp)')
+                    ->numeric(decimalPlaces: 0)
+                    ->alignEnd()
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('value_inventory')
+                    ->label('Value Inventory (Rp)')
+                    ->numeric(decimalPlaces: 0)
+                    ->alignEnd()
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(),
+
+                TextColumn::make('last_issue_date')
+                    ->label('Last Issue')
+                    ->date('d/m/Y')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('last_receipt_date')
+                    ->label('Last Receipt')
+                    ->date('d/m/Y')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('po_on_order_stock')
+                    ->label('PO On Order')
+                    ->numeric(decimalPlaces: 2)
+                    ->alignEnd()
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('pr_open_quantity')
+                    ->label('PR Open')
+                    ->numeric(decimalPlaces: 2)
+                    ->alignEnd()
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('material_group')
+                    ->label('Mat. Group')
+                    ->placeholder('-')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('purchasing_group')
+                    ->label('Purch. Group')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('mrp_controller')
+                    ->label('MRP Ctrl')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('lot_size')
+                    ->label('Lot Size')
+                    ->placeholder('-')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('valuation_type')
+                    ->label('Val. Type')
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('-')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('old_stock_no')
                     ->label('Old Stock No')
                     ->placeholder('-')
@@ -206,6 +413,37 @@ class SparepartStockResource extends Resource
                     ->getOptionLabelFromRecordUsing(fn (SparepartWarehouse $record): string => "{$record->storage_location} — {$record->name}")
                     ->searchable()
                     ->preload(),
+
+                SelectFilter::make('mrp_type')
+                    ->label('MRP Type')
+                    ->options([
+                        'V1' => 'V1 (Reorder Point)',
+                        'PD' => 'PD (MRP)',
+                        'ND' => 'ND (No Planning)',
+                    ]),
+
+                SelectFilter::make('abc_indicator')
+                    ->label('ABC Indicator')
+                    ->options([
+                        'A' => 'A',
+                        'B' => 'B',
+                        'C' => 'C',
+                        'E' => 'E',
+                        'X' => 'X',
+                    ]),
+
+                SelectFilter::make('valuation_type')
+                    ->label('Val. Type')
+                    ->options([
+                        'ZORI' => 'ZORI',
+                        'ZXREP' => 'ZXREP',
+                    ]),
+
+                Filter::make('below_reorder_point')
+                    ->label('Di Bawah Re-Order Point (BOH < MIN)')
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('min_reorder_point')
+                        ->where('min_reorder_point', '>', 0)
+                        ->whereColumn('qty_boh', '<', 'min_reorder_point')),
 
                 Filter::make('negative_boh')
                     ->label('Stok Negatif (BOH < 0)')
