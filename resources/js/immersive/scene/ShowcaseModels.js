@@ -5,18 +5,21 @@
  *  3. ZPM — 3D Karung (Palet Kayu + Tumpukan Karung Kosong + 1-Ton FIBC Jumbo Bag)
  *  4. ZSM — 3D IBC Tank 1000L (Tangki HDPE Semi-Transparan + Rangka Pipa Baja Galvanis)
  *  5. ZFP — 3D Karung Pupuk NPK Pelangi 50 Kg (Pillowed Mesh bertekstur resmi npk-pelangi.png)
- *  6. ALEX — 3D Quad-Drone Inspeksi & Inti Telemetri Logistik PKT
+ *  6. ALEX — 3D Otak Robot AI & Inti Jaringan Saraf Logistik PKT
  */
 import {
     BoxGeometry,
+    CatmullRomCurve3,
     CylinderGeometry,
     DoubleSide,
     ExtrudeGeometry,
     Group,
+    IcosahedronGeometry,
     LatheGeometry,
     Mesh,
     MeshPhysicalMaterial,
     MeshStandardMaterial,
+    OctahedronGeometry,
     Path,
     PlaneGeometry,
     Shape,
@@ -24,7 +27,9 @@ import {
     SRGBColorSpace,
     TextureLoader,
     TorusGeometry,
+    TubeGeometry,
     Vector2,
+    Vector3,
 } from 'three';
 
 export const PKT_PALETTE = {
@@ -836,182 +841,388 @@ export function buildZfpNpkPelangiSack(textureUrl = '/images/materials/npk-pelan
 }
 
 /**
- * 6. ALEX — 3D Autonomous Quad-Drone Inspeksi & Inti Telemetri Logistik PKT
+ * Bentuk geometri belahan korteks otak robot (hemisfer kiri/kanan) dengan lipatan gyri & sulci
+ * yang presisi secara anatomis namun tetap berkarakter mekanik/sibernetik.
+ *
+ * @param {-1 | 1} side -1 untuk hemisfer kiri, +1 untuk hemisfer kanan
+ * @returns {SphereGeometry}
  */
-export function buildAlexDrone() {
-    const group = new Group();
-    const drone = new Group();
-    drone.position.y = 1.1;
-    group.add(drone);
+function createCyberBrainHemisphereGeometry(side) {
+    const geo = new SphereGeometry(1, 44, 32);
+    const pos = geo.attributes.position;
 
-    const chassisMat = new MeshStandardMaterial({
-        color: PKT_PALETTE.navy,
-        metalness: 0.62,
+    for (let i = 0; i < pos.count; i++) {
+        const ux = pos.getX(i);
+        const uy = pos.getY(i);
+        const uz = pos.getZ(i);
+
+        // Ratakan sisi medial (celah tengah antar hemisfer) dan perluas sisi lateral
+        const isMedial = ux * side < 0;
+        let x = ux * (isMedial ? 0.24 : 0.62);
+
+        // Panjangkan lobus frontal (+z) dan oksipital (-z), sedikit melengkung di bagian belakang
+        let z = uz * 0.96;
+        if (uz > 0) {
+            x *= 1 - uz * 0.14;
+        }
+
+        // Bentuk kubah korteks atas dan lekukan lobus temporal di bagian bawah
+        let y = uy * (uy >= 0 ? 0.72 : 0.52);
+        const temporalBulge = Math.exp(-Math.pow((uz + 0.08) * 2.1, 2)) * Math.max(0, -uy) * (isMedial ? 0.05 : 0.16);
+        y -= temporalBulge;
+
+        // Angkat bagian bawah depan (frontal base) agar siluet otak makin jelas
+        if (uy < -0.15 && uz > 0.2) {
+            y += Math.abs(uy) * uz * 0.18;
+        }
+
+        // Lipatan korteks (gyri & sulci) halus yang memudar pada dinding medial
+        const outerWeight = isMedial ? 0.18 : 1.0;
+        const ridgeA = Math.sin(ux * 11.2 * side + Math.cos(uz * 6.8) * 1.45) * Math.cos(uy * 10.4 + Math.sin(ux * 6.2) * 1.15);
+        const ridgeB = Math.sin(uz * 13.4 - uy * 8.2 + ux * 4.5 * side);
+        const fold = (ridgeA * 0.052 + ridgeB * 0.022) * outerWeight;
+
+        const scaleFactor = 1 + fold;
+        pos.setXYZ(i, x * scaleFactor, y * scaleFactor, z * scaleFactor);
+    }
+
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+
+    return geo;
+}
+
+/**
+ * 6. ALEX — 3D Otak Robot AI & Inti Jaringan Saraf Logistik PKT
+ */
+export function buildAlexAiBrain() {
+    const group = new Group();
+    const brainRig = new Group();
+    brainRig.position.y = 1.16;
+    group.add(brainRig);
+
+    const cortexMetalMat = new MeshPhysicalMaterial({
+        color: 0x0d2b57,
+        emissive: 0x07264d,
+        emissiveIntensity: 0.35,
+        metalness: 0.72,
         roughness: 0.24,
+        clearcoat: 0.75,
+        clearcoatRoughness: 0.18,
+    });
+    const cortexWireMat = new MeshStandardMaterial({
+        color: PKT_PALETTE.cyanGlow,
+        emissive: PKT_PALETTE.cyanGlow,
+        emissiveIntensity: 0.95,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.22,
     });
     const titaniumMat = new MeshStandardMaterial({
         color: 0xdbe4ee,
         metalness: 0.88,
         roughness: 0.2,
     });
-    const carbonMat = new MeshStandardMaterial({
+    const darkAlloyMat = new MeshStandardMaterial({
         color: 0x1e293b,
-        metalness: 0.55,
-        roughness: 0.42,
-    });
-    const orangeAccentMat = new MeshStandardMaterial({
-        color: PKT_PALETTE.orange,
-        emissive: PKT_PALETTE.orange,
-        emissiveIntensity: 0.35,
-        metalness: 0.35,
-        roughness: 0.28,
+        metalness: 0.72,
+        roughness: 0.34,
     });
     const cyanGlowMat = new MeshStandardMaterial({
+        color: 0x7dd3fc,
+        emissive: PKT_PALETTE.cyanGlow,
+        emissiveIntensity: 1.55,
+        roughness: 0.12,
+        metalness: 0.2,
+    });
+    const orangeGlowMat = new MeshStandardMaterial({
+        color: 0xfdba74,
+        emissive: PKT_PALETTE.orange,
+        emissiveIntensity: 1.25,
+        roughness: 0.18,
+        metalness: 0.25,
+    });
+    const synapseLineCyanMat = new MeshStandardMaterial({
         color: PKT_PALETTE.cyanGlow,
         emissive: PKT_PALETTE.cyanGlow,
-        emissiveIntensity: 1.4,
-        roughness: 0.15,
-    });
-    const rotorDiscMat = new MeshStandardMaterial({
-        color: 0xbae6fd,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.35,
-        transparent: true,
-        opacity: 0.38,
-        side: DoubleSide,
+        emissiveIntensity: 1.15,
         roughness: 0.2,
+        transparent: true,
+        opacity: 0.88,
+    });
+    const synapseLineOrangeMat = new MeshStandardMaterial({
+        color: PKT_PALETTE.orange,
+        emissive: PKT_PALETTE.orange,
+        emissiveIntensity: 1.05,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.85,
     });
 
-    // Badan utama heksagonal aerodinamis
-    const bodyMain = new Mesh(new CylinderGeometry(0.46, 0.54, 0.22, 6), chassisMat);
-    const bodyTopCap = new Mesh(new CylinderGeometry(0.32, 0.44, 0.12, 6), titaniumMat);
-    bodyTopCap.position.y = 0.16;
-    const statusStrip = new Mesh(new TorusGeometry(0.44, 0.022, 10, 6), orangeAccentMat);
-    statusStrip.rotation.x = Math.PI * 0.5;
-    statusStrip.position.y = 0.04;
-    const frontVisor = new Mesh(new BoxGeometry(0.38, 0.07, 0.12), cyanGlowMat);
-    frontVisor.position.set(0, 0.02, 0.46);
-    drone.add(bodyMain, bodyTopCap, statusStrip, frontVisor);
+    // Dua hemisfer korteks otak robot (kiri & kanan)
+    const leftGeo = createCyberBrainHemisphereGeometry(-1);
+    const rightGeo = createCyberBrainHemisphereGeometry(1);
 
-    // 4 Lengan Karbon + Shrouded Rotor Ducts + Rotor Berputar
-    /** @type {Array<Mesh>} */
-    const rotors = [];
-    const armAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
-    armAngles.forEach((ang) => {
-        const dx = Math.cos(ang);
-        const dz = Math.sin(ang);
+    const leftLobe = new Mesh(leftGeo, cortexMetalMat);
+    leftLobe.position.set(-0.34, 0.14, 0);
+    leftLobe.rotation.z = 0.04;
 
-        const arm = new Mesh(new CylinderGeometry(0.036, 0.048, 1.05, 10), carbonMat);
-        arm.position.set(dx * 0.52, 0.04, dz * 0.52);
-        arm.rotation.z = Math.PI * 0.5;
-        arm.rotation.y = -ang;
-        drone.add(arm);
+    const rightLobe = new Mesh(rightGeo, cortexMetalMat);
+    rightLobe.position.set(0.34, 0.14, 0);
+    rightLobe.rotation.z = -0.04;
 
-        const podX = dx * 1.02;
-        const podZ = dz * 1.02;
+    const leftWire = new Mesh(leftGeo, cortexWireMat);
+    leftWire.position.copy(leftLobe.position);
+    leftWire.rotation.copy(leftLobe.rotation);
+    leftWire.scale.setScalar(1.022);
 
-        const motor = new Mesh(new CylinderGeometry(0.085, 0.095, 0.18, 16), titaniumMat);
-        motor.position.set(podX, 0.08, podZ);
-        const duct = new Mesh(new TorusGeometry(0.34, 0.032, 12, 28), chassisMat);
-        duct.rotation.x = Math.PI * 0.5;
-        duct.position.set(podX, 0.16, podZ);
-        const ductAccent = new Mesh(new TorusGeometry(0.355, 0.012, 8, 28), orangeAccentMat);
-        ductAccent.rotation.x = Math.PI * 0.5;
-        ductAccent.position.set(podX, 0.16, podZ);
+    const rightWire = new Mesh(rightGeo, cortexWireMat);
+    rightWire.position.copy(rightLobe.position);
+    rightWire.rotation.copy(rightLobe.rotation);
+    rightWire.scale.setScalar(1.022);
 
-        const blade = new Mesh(new BoxGeometry(0.58, 0.014, 0.055), titaniumMat);
-        blade.position.set(podX, 0.18, podZ);
-        const blurDisc = new Mesh(new CylinderGeometry(0.3, 0.3, 0.006, 24), rotorDiscMat);
-        blurDisc.position.set(podX, 0.18, podZ);
+    brainRig.add(leftLobe, rightLobe, leftWire, rightWire);
 
-        drone.add(motor, duct, ductAccent, blade, blurDisc);
-        rotors.push(blade);
+    // Serebelum sibernetik (otak kecil belakang bawah) dengan bilah titanium
+    [-0.24, 0.24].forEach((cx) => {
+        const cerebellum = new Mesh(new SphereGeometry(0.24, 20, 16), titaniumMat);
+        cerebellum.scale.set(1.05, 0.72, 0.92);
+        cerebellum.position.set(cx, -0.32, -0.52);
+        brainRig.add(cerebellum);
+
+        const finRing = new Mesh(new TorusGeometry(0.2, 0.014, 8, 24), cyanGlowMat);
+        finRing.rotation.x = Math.PI * 0.42;
+        finRing.position.set(cx, -0.32, -0.54);
+        brainRig.add(finRing);
     });
 
-    // Gimbal Kamera Pemindai QR/PO di bawah badan
-    const gimbalMount = new Mesh(new CylinderGeometry(0.11, 0.14, 0.12, 16), carbonMat);
-    gimbalMount.position.y = -0.16;
-    const cameraHousing = new Mesh(new SphereGeometry(0.17, 20, 16), titaniumMat);
-    cameraHousing.position.y = -0.32;
-    const lensRing = new Mesh(new CylinderGeometry(0.095, 0.095, 0.1, 18), orangeAccentMat);
-    lensRing.rotation.x = Math.PI * 0.5;
-    lensRing.position.set(0, -0.32, 0.14);
-    const lensGlass = new Mesh(new CylinderGeometry(0.072, 0.072, 0.11, 18), cyanGlowMat);
-    lensGlass.rotation.x = Math.PI * 0.5;
-    lensGlass.position.set(0, -0.32, 0.15);
-    drone.add(gimbalMount, cameraHousing, lensRing, lensGlass);
+    // Inti Prosesor AI berpendar di celah tengah (corpus callosum)
+    const coreGroup = new Group();
+    coreGroup.position.set(0, 0.04, 0.02);
+    const coreCrystal = new Mesh(new OctahedronGeometry(0.22, 0), cyanGlowMat);
+    const coreCage = new Mesh(
+        new IcosahedronGeometry(0.31, 0),
+        new MeshStandardMaterial({
+            color: PKT_PALETTE.orange,
+            emissive: PKT_PALETTE.orange,
+            emissiveIntensity: 0.9,
+            wireframe: true,
+        })
+    );
+    coreGroup.add(coreCrystal, coreCage);
+    brainRig.add(coreGroup);
 
-    // Kaki pendarat ramping
-    [-0.28, 0.28].forEach((lx) => {
-        const skid = new Mesh(new CylinderGeometry(0.022, 0.022, 0.86, 10), carbonMat);
-        skid.rotation.x = Math.PI * 0.5;
-        skid.position.set(lx, -0.46, 0);
-        const strutF = new Mesh(new CylinderGeometry(0.018, 0.018, 0.38, 8), carbonMat);
-        strutF.position.set(lx * 0.88, -0.28, 0.22);
-        strutF.rotation.z = lx > 0 ? 0.22 : -0.22;
-        const strutB = new Mesh(new CylinderGeometry(0.018, 0.018, 0.38, 8), carbonMat);
-        strutB.position.set(lx * 0.88, -0.28, -0.22);
-        strutB.rotation.z = lx > 0 ? 0.22 : -0.22;
-        drone.add(skid, strutF, strutB);
+    // Batang otak prosesor (cybernetic brainstem) & cincin koneksi bawah
+    const stemBase = new Mesh(new CylinderGeometry(0.16, 0.22, 0.46, 20), darkAlloyMat);
+    stemBase.position.set(0, -0.48, -0.14);
+    stemBase.rotation.x = 0.14;
+    const stemCollarTop = new Mesh(new TorusGeometry(0.18, 0.024, 10, 28), titaniumMat);
+    stemCollarTop.rotation.x = Math.PI * 0.5;
+    stemCollarTop.position.set(0, -0.34, -0.12);
+    const stemCollarMid = new Mesh(new TorusGeometry(0.2, 0.018, 10, 28), orangeGlowMat);
+    stemCollarMid.rotation.x = Math.PI * 0.5;
+    stemCollarMid.position.set(0, -0.49, -0.14);
+    const stemCollarLow = new Mesh(new TorusGeometry(0.23, 0.02, 10, 28), cyanGlowMat);
+    stemCollarLow.rotation.x = Math.PI * 0.5;
+    stemCollarLow.position.set(0, -0.64, -0.16);
+    brainRig.add(stemBase, stemCollarTop, stemCollarMid, stemCollarLow);
+
+    // Simpul sinapsis (neural nodes) & jalur sirkuit saraf bercahaya pada permukaan otak
+    const nodeGeo = new SphereGeometry(0.042, 12, 10);
+    /** @type {Array<{ mesh: Mesh, phase: number, baseScale: number }>} */
+    const neuralNodes = [];
+
+    const rightTemplates = [
+        [0.44, 0.66, 0.54],
+        [0.64, 0.46, 0.58],
+        [0.78, 0.2, 0.44],
+        [0.86, 0.34, 0.06],
+        [0.74, 0.66, 0.08],
+        [0.54, 0.78, -0.14],
+        [0.82, 0.16, -0.28],
+        [0.68, 0.48, -0.52],
+        [0.46, 0.3, -0.78],
+        [0.52, -0.06, 0.68],
+        [0.72, -0.12, 0.12],
+        [0.54, 0.14, 0.84],
+    ];
+
+    /** @type {Array<Vector3>} */
+    const leftPts = [];
+    /** @type {Array<Vector3>} */
+    const rightPts = [];
+
+    rightTemplates.forEach(([rx, ry, rz], idx) => {
+        const isOrange = idx % 3 === 0;
+        const rPos = new Vector3(rx, ry, rz);
+        const lPos = new Vector3(-rx, ry, rz);
+        rightPts.push(rPos);
+        leftPts.push(lPos);
+
+        [
+            { pos: rPos, offset: idx * 0.55 },
+            { pos: lPos, offset: idx * 0.55 + Math.PI * 0.65 },
+        ].forEach(({ pos, offset }) => {
+            const node = new Mesh(nodeGeo, isOrange ? orangeGlowMat : cyanGlowMat);
+            node.position.copy(pos);
+            brainRig.add(node);
+            neuralNodes.push({
+                mesh: node,
+                phase: offset,
+                baseScale: isOrange ? 1.08 : 0.94,
+            });
+        });
     });
 
-    // Cincin Telemetri Hologram di sekitar drone
+    // Jalur akson intra-hemisfer (lengkung 3D mengikuti kontur otak)
+    const intraLinks = [
+        [0, 1],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+        [3, 6],
+        [6, 7],
+        [7, 8],
+        [1, 11],
+        [9, 10],
+        [10, 6],
+        [0, 4],
+    ];
+
+    const addCurvedSynapse = (a, b, lift, mat) => {
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        const dir = mid.clone().normalize();
+        mid.addScaledVector(dir, lift);
+        const curve = new CatmullRomCurve3([a, mid, b]);
+        const tube = new Mesh(new TubeGeometry(curve, 14, 0.011, 6, false), mat);
+        brainRig.add(tube);
+    };
+
+    intraLinks.forEach(([aIdx, bIdx], idx) => {
+        const mat = idx % 4 === 0 ? synapseLineOrangeMat : synapseLineCyanMat;
+        addCurvedSynapse(rightPts[aIdx], rightPts[bIdx], 0.075, mat);
+        addCurvedSynapse(leftPts[aIdx], leftPts[bIdx], 0.075, mat);
+    });
+
+    // Jembatan saraf lintas-hemisfer (corpus callosum) melewati celah tengah
+    [0, 4, 5, 7, 11].forEach((idx, i) => {
+        const a = leftPts[idx];
+        const b = rightPts[idx];
+        const mid = a.clone().add(b).multiplyScalar(0.5);
+        mid.y += 0.14;
+        const curve = new CatmullRomCurve3([a, mid, b]);
+        const bridge = new Mesh(
+            new TubeGeometry(curve, 16, 0.012, 6, false),
+            i % 2 === 0 ? synapseLineCyanMat : synapseLineOrangeMat
+        );
+        brainRig.add(bridge);
+    });
+
+    // Cincin orbit data hologram di sekeliling otak AI
+    const ringOuterGroup = new Group();
+    ringOuterGroup.position.y = 1.12;
+    ringOuterGroup.rotation.x = Math.PI * 0.42;
+    ringOuterGroup.rotation.y = 0.22;
+
     const ringOuter = new Mesh(
-        new TorusGeometry(1.56, 0.016, 10, 64),
+        new TorusGeometry(1.48, 0.016, 10, 72),
         new MeshStandardMaterial({
             color: PKT_PALETTE.cyanGlow,
             emissive: PKT_PALETTE.cyanGlow,
-            emissiveIntensity: 0.9,
+            emissiveIntensity: 0.95,
             transparent: true,
             opacity: 0.72,
         })
     );
-    ringOuter.rotation.x = Math.PI * 0.46;
-    ringOuter.position.y = 0.72;
+    ringOuterGroup.add(ringOuter);
+
+    const ringInnerGroup = new Group();
+    ringInnerGroup.position.y = 1.12;
+    ringInnerGroup.rotation.x = -Math.PI * 0.36;
+    ringInnerGroup.rotation.y = -0.34;
 
     const ringInner = new Mesh(
-        new TorusGeometry(1.22, 0.014, 10, 56),
+        new TorusGeometry(1.24, 0.014, 10, 64),
         new MeshStandardMaterial({
             color: PKT_PALETTE.orange,
             emissive: PKT_PALETTE.orange,
-            emissiveIntensity: 0.85,
+            emissiveIntensity: 0.9,
             transparent: true,
-            opacity: 0.65,
+            opacity: 0.68,
         })
     );
-    ringInner.rotation.x = Math.PI * 0.52;
-    ringInner.rotation.y = 0.25;
-    ringInner.position.y = 0.56;
+    ringInnerGroup.add(ringInner);
 
-    // Piringan proyeksi pemindaian QR bawah
-    const scanPlane = new Mesh(
-        new PlaneGeometry(0.95, 0.95),
+    // Paket sinyal data kecil yang mengorbit sepanjang kedua cincin
+    const packetGeo = new SphereGeometry(0.044, 10, 8);
+    for (let i = 0; i < 3; i++) {
+        const ang = (i / 3) * Math.PI * 2;
+        const pOuter = new Mesh(packetGeo, cyanGlowMat);
+        pOuter.position.set(Math.cos(ang) * 1.48, Math.sin(ang) * 1.48, 0);
+        ringOuterGroup.add(pOuter);
+
+        const pInner = new Mesh(packetGeo, orangeGlowMat);
+        pInner.position.set(Math.cos(ang + 1.0) * 1.24, Math.sin(ang + 1.0) * 1.24, 0);
+        ringInnerGroup.add(pInner);
+    }
+
+    // Proyeksi piringan matriks AI di bawah batang otak
+    const baseHaloRing = new Mesh(
+        new TorusGeometry(0.76, 0.018, 10, 48),
         new MeshStandardMaterial({
             color: PKT_PALETTE.cyanGlow,
             emissive: PKT_PALETTE.cyanGlow,
-            emissiveIntensity: 0.45,
+            emissiveIntensity: 0.85,
             transparent: true,
-            opacity: 0.16,
-            side: DoubleSide,
+            opacity: 0.58,
         })
     );
-    scanPlane.rotation.x = -Math.PI * 0.5;
-    scanPlane.position.y = 0.08;
+    baseHaloRing.rotation.x = Math.PI * 0.5;
+    baseHaloRing.position.y = 0.24;
 
-    group.add(ringOuter, ringInner, scanPlane);
+    const baseCoreDisc = new Mesh(
+        new CylinderGeometry(0.56, 0.62, 0.03, 36),
+        new MeshStandardMaterial({
+            color: PKT_PALETTE.navyDeep,
+            emissive: PKT_PALETTE.cyanGlow,
+            emissiveIntensity: 0.28,
+            metalness: 0.7,
+            roughness: 0.25,
+            transparent: true,
+            opacity: 0.68,
+        })
+    );
+    baseCoreDisc.position.y = 0.2;
+
+    group.add(ringOuterGroup, ringInnerGroup, baseHaloRing, baseCoreDisc);
 
     return {
         group,
         update(elapsed) {
-            drone.position.y = 1.12 + Math.sin(elapsed * 2.1) * 0.085;
-            drone.rotation.z = Math.sin(elapsed * 1.1) * 0.045;
-            drone.rotation.x = Math.cos(elapsed * 0.9) * 0.035;
-            rotors.forEach((blade, idx) => {
-                blade.rotation.y = elapsed * (idx % 2 === 0 ? 28 : -28);
+            brainRig.position.y = 1.16 + Math.sin(elapsed * 1.85) * 0.065;
+            brainRig.rotation.z = Math.sin(elapsed * 0.95) * 0.035;
+            brainRig.rotation.x = Math.cos(elapsed * 0.8) * 0.03;
+
+            coreGroup.rotation.y = elapsed * 1.35;
+            coreGroup.rotation.x = Math.sin(elapsed * 1.1) * 0.35;
+            const corePulse = 1 + Math.sin(elapsed * 3.2) * 0.1;
+            coreCrystal.scale.setScalar(corePulse);
+
+            neuralNodes.forEach((item) => {
+                const wave = 0.86 + Math.sin(elapsed * 3.1 + item.phase) * 0.26;
+                item.mesh.scale.setScalar(item.baseScale * wave);
             });
-            ringOuter.rotation.z = elapsed * 0.45;
-            ringInner.rotation.z = -elapsed * 0.65;
+
+            ringOuterGroup.rotation.z = elapsed * 0.48;
+            ringInnerGroup.rotation.z = -elapsed * 0.64;
+            baseHaloRing.rotation.z = elapsed * 0.35;
         },
         dispose() {},
     };
 }
+
+/**
+ * Alias kompatibilitas untuk referensi lama.
+ */
+export const buildAlexDrone = buildAlexAiBrain;

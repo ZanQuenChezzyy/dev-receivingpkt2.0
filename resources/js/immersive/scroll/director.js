@@ -332,12 +332,12 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     }
                     setAlpineTime(9.62);
                     setAlpineMeta({
-                        eyebrow: 'ASISTEN LOGISTIK PKT',
-                        word: 'DRONE',
+                        eyebrow: 'ASISTEN AI LOGISTIK PKT',
+                        word: 'OTAK AI',
                         num: 'AI',
                         railLabel: 'ALEX',
                         statValue: 'ONLINE',
-                        statLabel: 'TELEMETRI',
+                        statLabel: 'ASISTEN AI',
                     });
                 }
             },
@@ -387,12 +387,12 @@ export function createScrollDirector({ root, scene, alpineStage, tier }) {
                     }
                     setAlpineTime(9.62);
                     setAlpineMeta({
-                        eyebrow: 'ASISTEN LOGISTIK PKT',
-                        word: 'DRONE',
+                        eyebrow: 'ASISTEN AI LOGISTIK PKT',
+                        word: 'OTAK AI',
                         num: 'AI',
                         railLabel: 'ALEX',
                         statValue: 'ONLINE',
-                        statLabel: 'TELEMETRI',
+                        statLabel: 'ASISTEN AI',
                     });
                 }
             },

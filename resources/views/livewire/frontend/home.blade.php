@@ -2561,7 +2561,7 @@
                     </div>
                 </div>
 
-                <!-- Kanan (6 Kolom): Panggung Terbuka 3D Drone Inspeksi & Telemetri ALEX -->
+                <!-- Kanan (6 Kolom): Panggung Terbuka 3D Otak Robot AI ALEX -->
                 <div class="lg:col-span-6">
                     <div
                         data-orbit-pad="alex"
@@ -2570,18 +2570,18 @@
                         <div class="relative z-10 flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/78 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white">
                                 <span class="w-2 h-2 rounded-full bg-sky-400"></span>
-                                <span>{{ __('3D Drone Inspeksi & Telemetri ALEX') }}</span>
+                                <span>{{ __('3D Otak AI & Jaringan Saraf ALEX') }}</span>
                             </span>
                         </div>
 
                         <div class="alpine-light-preview my-6 p-5 rounded-2xl bg-white/95 dark:bg-[#151B24]/95 border border-black/[0.06] dark:border-white/[0.08] text-center space-y-1.5">
-                            <p class="text-sm font-extrabold text-[#10141A] dark:text-white">{{ __('Drone Inspeksi Logistik ALEX') }}</p>
-                            <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Pemindaian status PO/DO, lokasi rak gudang, dan panduan pengajuan MIR Departemen PP&P.') }}</p>
+                            <p class="text-sm font-extrabold text-[#10141A] dark:text-white">{{ __('Inti AI Asisten Logistik ALEX') }}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Bantuan pencarian status PO/DO, lokasi rak gudang, dan panduan pengajuan MIR Departemen PP&P.') }}</p>
                         </div>
 
                         <div class="relative z-10 alpine-orbit-only flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
-                                <span>{{ __('Geser untuk memutar 3D Drone Inspeksi ALEX') }}</span>
+                                <span>{{ __('Geser untuk memutar 3D Otak AI ALEX') }}</span>
                             </span>
                         </div>
                     </div>

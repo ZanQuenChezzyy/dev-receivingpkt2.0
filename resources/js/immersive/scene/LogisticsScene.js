@@ -1,10 +1,10 @@
 /**
- * Scene Controller WebGL Three.js PBR — Panggung 5 Material SAP (ZSP–ZFP + npk-pelangi.png) & Drone ALEX
+ * Scene Controller WebGL Three.js PBR — Panggung 5 Material SAP (ZSP–ZFP + npk-pelangi.png) & Otak Robot AI ALEX
  *
  * Berjalan secara transparan (alpha: true) di atas 7 diorama HD & kanvas video terbang drone #alpine-flight:
  *  - Mode 'ambient' (Bab 0–4): partikel atmosfer halus tanpa menutupi visual diorama/video HD.
  *  - Mode 'materials' (Bab 5): panggung pedestal PBR interaktif 5 Tipe Material SAP (drag-to-orbit).
- *  - Mode 'alex' (Bab 6): panggung PBR interaktif 3D Drone Inspeksi & Inti Telemetri ALEX.
+ *  - Mode 'alex' (Bab 6): panggung PBR interaktif 3D Otak Robot AI & Jaringan Saraf ALEX.
  */
 import {
     ACESFilmicToneMapping,
@@ -30,7 +30,7 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
-    buildAlexDrone,
+    buildAlexAiBrain,
     buildZfpNpkPelangiSack,
     buildZpmPackagingSacks,
     buildZrmCargoShip,
@@ -226,7 +226,7 @@ export function createLogisticsScene(canvas, opts) {
         materialHolder.add(entry.group);
     });
 
-    const alexEntry = buildAlexDrone();
+    const alexEntry = buildAlexAiBrain();
     alexEntry.group.visible = false;
     alexEntry.group.scale.setScalar(0.001);
     turntable.add(alexEntry.group);

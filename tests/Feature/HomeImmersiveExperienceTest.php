@@ -157,7 +157,7 @@ test('material showcase and alex chapter expose interactive 3d pbr stage with np
         ->assertSee('3D Karung')
         ->assertSee('3D IBC Tank')
         ->assertSee('3D Pupuk NPK Pelangi')
-        ->assertSee('Drone Inspeksi');
+        ->assertSee('3D Otak AI');
 
     $modelsPath = resource_path('js/immersive/scene/ShowcaseModels.js');
     expect(file_exists($modelsPath))->toBeTrue();
@@ -168,7 +168,7 @@ test('material showcase and alex chapter expose interactive 3d pbr stage with np
         ->and($modelsJs)->toContain('export function buildZpmPackagingSacks')
         ->and($modelsJs)->toContain('export function buildZsmIbcTank')
         ->and($modelsJs)->toContain('export function buildZfpNpkPelangiSack')
-        ->and($modelsJs)->toContain('export function buildAlexDrone');
+        ->and($modelsJs)->toContain('export function buildAlexAiBrain');
 
     $sceneJs = file_get_contents(resource_path('js/immersive/scene/LogisticsScene.js'));
     expect($sceneJs)->toContain('RoomEnvironment')
