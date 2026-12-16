@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class WarehouseDeliveryBatchItem extends Model
 {
@@ -64,6 +65,11 @@ class WarehouseDeliveryBatchItem extends Model
     public function warehouseTransmittal(): BelongsTo
     {
         return $this->belongsTo(WarehouseTransmittal::class);
+    }
+
+    public function transmittalItem(): HasOne
+    {
+        return $this->hasOne(WarehouseTransmittalItem::class, 'warehouse_delivery_batch_item_id')->latestOfMany('id');
     }
 
     /**

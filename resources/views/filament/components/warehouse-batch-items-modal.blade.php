@@ -2,7 +2,10 @@
     search: '', 
     statusFilter: 'all',
     matches(item) {
-        const matchesStatus = this.statusFilter === 'all' || item.status === this.statusFilter;
+        const matchesStatus = this.statusFilter === 'all'
+            || (this.statusFilter === 'warehouse_received' && (item.receive_status === 'matched' || item.receive_status === 'discrepancy'))
+            || (this.statusFilter === 'discrepancy' && item.receive_status === 'discrepancy')
+            || item.status === this.statusFilter;
         if (!this.search.trim()) return matchesStatus;
         
         const q = this.search.toLowerCase();
@@ -13,22 +16,33 @@
             (item.material_code || '') + ' ' + 
             (item.storage_location || '') + ' ' + 
             (item.storage_text || '') + ' ' + 
-            (item.do_number || '')
+            (item.do_number || '') + ' ' +
+            (item.received_by || '') + ' ' +
+            (item.bin_lokasi || '')
         ).toLowerCase();
 
         return matchesStatus && searchTarget.includes(q);
     }
 }" class="space-y-4">
 
+    @php
+        $receivedAtWarehouseCount = $items->filter(fn ($it) => in_array($it->transmittalItem?->receive_status, ['matched', 'discrepancy'], true))->count();
+        $discrepancyAtWarehouseCount = $items->filter(fn ($it) => $it->transmittalItem?->receive_status === 'discrepancy')->count();
+    @endphp
+
     <!-- Summary Stats Bar -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div class="p-3 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10">
             <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Total Material</span>
             <span class="text-lg font-bold text-slate-900 dark:text-white">{{ count($items) }} Item</span>
         </div>
         <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400">
-            <span class="text-[11px] font-semibold uppercase tracking-wider block">Sudah Terkirim</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider block">Terkirim Receiving</span>
             <span class="text-lg font-bold">{{ $items->where('status', 'delivered')->count() }} Item</span>
+        </div>
+        <div class="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-700 dark:text-teal-300">
+            <span class="text-[11px] font-semibold uppercase tracking-wider block">Diterima Gudang SP</span>
+            <span class="text-lg font-bold">{{ $receivedAtWarehouseCount }} Item</span>
         </div>
         <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400">
             <span class="text-[11px] font-semibold uppercase tracking-wider block">Belum Terkirim</span>
@@ -81,6 +95,24 @@
             >
                 Terkirim
             </button>
+            <button 
+                type="button" 
+                @click="statusFilter = 'warehouse_received'"
+                :class="statusFilter === 'warehouse_received' ? 'bg-teal-600 text-white shadow-xs' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-white/10'"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+            >
+                Diterima Gudang
+            </button>
+            @if ($discrepancyAtWarehouseCount > 0)
+                <button 
+                    type="button" 
+                    @click="statusFilter = 'discrepancy'"
+                    :class="statusFilter === 'discrepancy' ? 'bg-rose-600 text-white shadow-xs' : 'bg-rose-500/10 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20'"
+                    class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all"
+                >
+                    Kurang Qty ({{ $discrepancyAtWarehouseCount }})
+                </button>
+            @endif
         </div>
     </div>
 
@@ -104,8 +136,15 @@
                 <tbody class="divide-y divide-slate-100 dark:divide-white/5 text-slate-700 dark:text-slate-200">
                     @forelse ($items as $idx => $item)
                         @php
+                            $tItem = $item->transmittalItem;
+                            $receiveStatus = $tItem?->receive_status;
+                            $receivedByName = $tItem?->receivedByUser?->name;
+                            $assignedBin = $tItem?->assigned_bin_lokasi;
+                            $targetSloc = $item->warehouseTransmittal?->targetSparepartWarehouse?->storage_location;
+
                             $jsItem = json_encode([
                                 'status' => $item->status,
+                                'receive_status' => $receiveStatus,
                                 'po_number' => $item->po_number,
                                 'mat_doc_105' => $item->mat_doc_105,
                                 'description' => $item->description,
@@ -113,6 +152,8 @@
                                 'storage_location' => $item->storage_location,
                                 'storage_text' => $item->storage_text,
                                 'do_number' => $item->deliveryOrderReceipt?->delivery_order_no,
+                                'received_by' => $receivedByName,
+                                'bin_lokasi' => $assignedBin,
                             ]);
                         @endphp
                         <tr x-show="matches({{ $jsItem }})" class="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors">
@@ -158,11 +199,30 @@
                                 </div>
                             </td>
                             <td class="px-3 py-2">
-                                @if ($item->status === 'delivered')
+                                @if ($receiveStatus === 'matched')
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/25">
+                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                                            Diterima Gudang{{ $targetSloc ? ' ('.$targetSloc.')' : '' }}
+                                        </span>
+                                        <span class="text-[9px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+                                            {{ $receivedByName ?: 'Gudang SP' }}{{ $assignedBin ? ' · Rak '.$assignedBin : '' }}{{ $tItem?->received_at ? ' · '.$tItem->received_at->format('d/m H:i') : '' }}
+                                        </span>
+                                    </div>
+                                @elseif ($receiveStatus === 'discrepancy')
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/25">
+                                            Kurang {{ rtrim(rtrim(number_format(abs((float) ($tItem?->qty_discrepancy ?? 0)), 3, ',', '.'), '0'), ',') }} {{ $item->uom }}
+                                        </span>
+                                        <span class="text-[9px] text-slate-500 dark:text-slate-400 truncate max-w-[160px]" title="{{ $tItem?->discrepancy_notes }}">
+                                            Terima: {{ rtrim(rtrim(number_format((float) ($tItem?->qty_received ?? 0), 3, ',', '.'), '0'), ',') }} · {{ $receivedByName ?: 'Gudang SP' }}
+                                        </span>
+                                    </div>
+                                @elseif ($item->status === 'delivered')
                                     <div class="flex flex-col gap-0.5">
                                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
                                             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                            Terkirim
+                                            Terkirim (Menunggu Gudang)
                                         </span>
                                         @if ($item->warehouseTransmittal)
                                             <span class="text-[9px] font-mono text-slate-400 truncate max-w-[130px]" title="{{ $item->warehouseTransmittal->destination?->name }}">

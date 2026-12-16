@@ -29,6 +29,7 @@ class ItemsRelationManager extends RelationManager
                 'detail.deliveryOrderReceipt',
                 'detail.purchaseOrderIssued',
                 'batchItem.deliveryOrderReceipt',
+                'receivedByUser',
             ]))
             ->recordTitleAttribute('id')
             ->columns([
@@ -149,6 +150,18 @@ class ItemsRelationManager extends RelationManager
                         default => 'gray',
                     })
                     ->description(fn ($record): ?string => filled($record->discrepancy_notes) ? (string) $record->discrepancy_notes : null),
+
+                TextColumn::make('assigned_bin_lokasi')
+                    ->label('BIN / Rak Gudang')
+                    ->placeholder('-')
+                    ->fontFamily('mono')
+                    ->toggleable(),
+
+                TextColumn::make('receivedByUser.name')
+                    ->label('Diterima Oleh')
+                    ->placeholder('-')
+                    ->description(fn ($record): ?string => $record->received_at?->format('d/m/Y H:i'))
+                    ->toggleable(),
             ])
             ->filters([
                 //

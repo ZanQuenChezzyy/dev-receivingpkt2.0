@@ -457,14 +457,18 @@ test('Scan HP per Kode 105 loads only that 105 item, supports partial receipt, s
 
     expect((float) $stock2->qty_boh)->toBe(3.0);
 
-    // Notifikasi kekurangan masuk ke pembuat transmittal DAN petugas Receiving
-    $senderNotif = DB::table('notifications')->where('notifiable_id', $sender->id)->first();
-    $receivingStaffNotif = DB::table('notifications')->where('notifiable_id', $receivingStaff->id)->first();
+    // Notifikasi penerimaan parsial & kekurangan masuk ke pembuat transmittal DAN petugas Receiving
+    $senderNotifs = DB::table('notifications')->where('notifiable_id', $sender->id)->pluck('data');
+    $receivingStaffNotifs = DB::table('notifications')->where('notifiable_id', $receivingStaff->id)->pluck('data');
 
-    expect($senderNotif)->not->toBeNull()
-        ->and($receivingStaffNotif)->not->toBeNull()
-        ->and((string) $senderNotif->data)->toContain('5007772222')
-        ->and((string) $senderNotif->data)->toContain('Kurang: 2 PC');
+    $shortageNotif = $senderNotifs->first(fn ($data): bool => str_contains((string) $data, '5007772222'));
+    $matchedNotif = $senderNotifs->first(fn ($data): bool => str_contains((string) $data, '5007771111'));
+
+    expect($senderNotifs)->toHaveCount(2)
+        ->and($receivingStaffNotifs)->toHaveCount(2)
+        ->and($matchedNotif)->not->toBeNull()
+        ->and($shortageNotif)->not->toBeNull()
+        ->and((string) $shortageNotif)->toContain('Kurang: 2 PC');
 });
 
 test('Warehouse users can view MIR Receiving read-only inside Pergudangan Sparepart without create/edit/delete access', function (): void {
@@ -558,4 +562,127 @@ test('Warehouse users can view MIR Receiving read-only inside Pergudangan Sparep
 
     Livewire::test(ListReceivingMaterialIssues::class)
         ->assertCanSeeTableRecords([$mir]);
+});
+
+test('Receiving sender and active Receiving staff receive database notifications on both partial and complete matched warehouse receipts without duplicates on re-scan', function (): void {
+    $receivingRole = Role::findOrCreate('Staff Receiving', 'web');
+
+    $sender = User::factory()->create(['name' => 'Michael Siburian', 'npk' => '3400301', 'is_active' => true]);
+    $receivingColleague = User::factory()->create(['name' => 'Rina Receiving', 'npk' => '3400302', 'is_active' => true]);
+    $receivingColleague->assignRole($receivingRole);
+
+    $staff1 = User::factory()->create(['name' => 'Ardy Gudang', 'npk' => '3400303', 'is_active' => true]);
+    $staff1->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
+
+    $wh3b01 = SparepartWarehouse::query()->where('storage_location', '3B01')->firstOrFail();
+    $dest1 = WarehouseDestination::query()->where('name', 'GUDANG SPAREPART 1')->firstOrFail();
+
+    $transmittal = WarehouseTransmittal::query()->create([
+        'transmittal_no' => 'TRM-GDG/202612/0099',
+        'warehouse_destination_id' => $dest1->id,
+        'tanggal' => now()->toDateString(),
+        'created_by' => $sender->id,
+        'handover_status' => 'sent',
+        'dispatched_at' => now(),
+    ]);
+
+    $batch1 = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'po_number' => '5300090001',
+        'material_code' => '6000007',
+        'description' => 'CONTROL,TEMPERATURE:BENTLY',
+        'quantity' => 5,
+        'uom' => 'EA',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5009111111',
+        'status' => 'delivered',
+    ]);
+    $batch2 = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'po_number' => '5300090002',
+        'material_code' => '6000008',
+        'description' => 'BEARING SKF 6308',
+        'quantity' => 3,
+        'uom' => 'EA',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5009222222',
+        'status' => 'delivered',
+    ]);
+
+    $item1 = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batch1->id,
+        'qty_sent' => 5,
+        'receive_status' => 'pending',
+    ]);
+    $item2 = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batch2->id,
+        'qty_sent' => 3,
+        'receive_status' => 'pending',
+    ]);
+
+    $service = app(SparepartTransmittalHandoverService::class);
+
+    // 1. Terima Kode 105 pertama (parsial 1/2 item) -> Receiving mendapat notifikasi info
+    $service->confirmReceipt(
+        transmittal: $transmittal,
+        targetWarehouse: $wh3b01,
+        itemsPayload: [
+            $item1->id => ['qty_received' => 5, 'bin_lokasi' => '01CRT2D02'],
+        ],
+        receiver: $staff1,
+    );
+
+    $senderNotifsAfterFirst = DB::table('notifications')->where('notifiable_id', $sender->id)->get();
+    expect($senderNotifsAfterFirst)->toHaveCount(1)
+        ->and(DB::table('notifications')->where('notifiable_id', $receivingColleague->id)->count())->toBe(1);
+
+    $firstPayload = json_decode((string) $senderNotifsAfterFirst->first()->data, true);
+    expect($firstPayload['title'])->toContain('Material Diterima Gudang (1/2 Item)')
+        ->and($firstPayload['title'])->toContain('TRM-GDG/202612/0099')
+        ->and($firstPayload['body'])->toContain('Ardy Gudang')
+        ->and($firstPayload['body'])->toContain('3B01')
+        ->and($firstPayload['body'])->toContain('105:5009111111')
+        ->and($firstPayload['body'])->toContain('Rak: 01CRT2D02');
+
+    // 2. Re-scan item pertama (idempoten) -> TIDAK boleh mengirim notifikasi duplikat
+    $service->confirmReceipt(
+        transmittal: $transmittal->fresh(),
+        targetWarehouse: $wh3b01,
+        itemsPayload: [
+            $item1->id => ['qty_received' => 5, 'bin_lokasi' => '01CRT2D02'],
+        ],
+        receiver: $staff1,
+    );
+    expect(DB::table('notifications')->where('notifiable_id', $sender->id)->count())->toBe(1);
+
+    // 3. Terima Kode 105 kedua (lengkap 2/2 item) -> Receiving mendapat notifikasi diterima lengkap
+    $service->confirmReceipt(
+        transmittal: $transmittal->fresh(),
+        targetWarehouse: $wh3b01,
+        itemsPayload: [
+            $item2->id => ['qty_received' => 3, 'bin_lokasi' => '01B-04'],
+        ],
+        receiver: $staff1,
+    );
+
+    $senderNotifsAfterSecond = DB::table('notifications')
+        ->where('notifiable_id', $sender->id)
+        ->pluck('data')
+        ->map(fn ($raw): array => json_decode((string) $raw, true) ?: []);
+
+    expect($senderNotifsAfterSecond)->toHaveCount(2);
+    $completePayload = $senderNotifsAfterSecond->first(
+        fn (array $payload): bool => str_contains((string) ($payload['title'] ?? ''), 'Material Diterima Lengkap'),
+    );
+    expect($completePayload)->not->toBeNull()
+        ->and($completePayload['title'])->toContain('Material Diterima Lengkap')
+        ->and($completePayload['body'])->toContain('2/2 item selesai')
+        ->and($completePayload['body'])->toContain('105:5009222222')
+        ->and($completePayload['body'])->toContain('Rak: 01B-04');
+
+    // Relasi batchItem -> transmittalItem tersedia untuk tampilan status MB51
+    expect($batch1->fresh()->transmittalItem?->receive_status)->toBe('matched')
+        ->and($batch2->fresh()->transmittalItem?->assigned_bin_lokasi)->toBe('01B-04');
 });

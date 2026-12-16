@@ -19,6 +19,16 @@ class WarehouseDeliveryBatchesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount([
+                'items as warehouse_received_count' => fn (Builder $q): Builder => $q->whereHas(
+                    'transmittalItem',
+                    fn (Builder $ti): Builder => $ti->whereIn('receive_status', ['matched', 'discrepancy']),
+                ),
+                'items as warehouse_discrepancy_count' => fn (Builder $q): Builder => $q->whereHas(
+                    'transmittalItem',
+                    fn (Builder $ti): Builder => $ti->where('receive_status', 'discrepancy'),
+                ),
+            ]))
             ->defaultSort('start_date', 'desc')
             ->columns([
                 TextColumn::make('batch_title')
@@ -104,6 +114,44 @@ class WarehouseDeliveryBatchesTable
                         return 'gray';
                     }),
 
+                TextColumn::make('warehouse_received_progress')
+                    ->label('Diterima Gudang SP')
+                    ->badge()
+                    ->getStateUsing(function (WarehouseDeliveryBatch $record): string {
+                        $delivered = (int) ($record->delivered_count ?? $record->items()->where('status', 'delivered')->count());
+                        $received = (int) ($record->warehouse_received_count ?? 0);
+                        $shortage = (int) ($record->warehouse_discrepancy_count ?? 0);
+
+                        if ($delivered === 0) {
+                            return 'Belum Dikirim';
+                        }
+
+                        if ($shortage > 0) {
+                            return "{$received} / {$delivered} ({$shortage} Kurang)";
+                        }
+
+                        return "{$received} / {$delivered} Diterima";
+                    })
+                    ->color(function (WarehouseDeliveryBatch $record): string {
+                        $delivered = (int) ($record->delivered_count ?? $record->items()->where('status', 'delivered')->count());
+                        $received = (int) ($record->warehouse_received_count ?? 0);
+                        $shortage = (int) ($record->warehouse_discrepancy_count ?? 0);
+
+                        if ($shortage > 0) {
+                            return 'danger';
+                        }
+
+                        if ($delivered > 0 && $received >= $delivered) {
+                            return 'success';
+                        }
+
+                        if ($received > 0) {
+                            return 'info';
+                        }
+
+                        return 'gray';
+                    }),
+
                 TextColumn::make('uploader.name')
                     ->label('Diupload Oleh')
                     ->html()
@@ -138,7 +186,12 @@ class WarehouseDeliveryBatchesTable
                         ->modalCancelActionLabel('Tutup')
                         ->modalContent(function (WarehouseDeliveryBatch $record) {
                             $items = $record->items()
-                                ->with(['deliveryOrderReceipt', 'warehouseTransmittal.destination'])
+                                ->with([
+                                    'deliveryOrderReceipt',
+                                    'warehouseTransmittal.destination',
+                                    'warehouseTransmittal.targetSparepartWarehouse',
+                                    'transmittalItem.receivedByUser',
+                                ])
                                 ->orderBy('posting_date', 'asc')
                                 ->get();
 

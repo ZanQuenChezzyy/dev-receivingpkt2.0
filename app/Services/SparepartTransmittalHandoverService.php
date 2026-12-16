@@ -307,8 +307,14 @@ class SparepartTransmittalHandoverService
             }
         }
 
+        $matchedSummaries = [];
         $discrepancySummaries = [];
         $lockedCreator = null;
+        $progressMeta = [
+            'done' => 0,
+            'total' => 0,
+            'overall_status' => 'sent',
+        ];
 
         $result = DB::transaction(function () use (
             $transmittal,
@@ -316,8 +322,10 @@ class SparepartTransmittalHandoverService
             $itemsPayload,
             $receiver,
             $handoverNotes,
+            &$matchedSummaries,
             &$discrepancySummaries,
             &$lockedCreator,
+            &$progressMeta,
         ): array {
             /** @var WarehouseTransmittal $lockedTransmittal */
             $lockedTransmittal = WarehouseTransmittal::query()
@@ -437,6 +445,9 @@ class SparepartTransmittalHandoverService
                     $discrepancySummaries[] = "{$docPrefix}{$materialCode} (Kirim: {$qtySent}, Terima: {$qtyReceived}, Kurang: {$shortageQty} {$uom}){$noteSuffix}";
                 } else {
                     $matched++;
+                    $docPrefix = $matDoc105 !== '' ? "105:{$matDoc105} · " : '';
+                    $binSuffix = $binLokasi !== null ? " [Rak: {$binLokasi}]" : '';
+                    $matchedSummaries[] = "{$docPrefix}{$materialCode} ({$qtyReceived} {$uom}){$binSuffix}";
                 }
             }
 
@@ -472,6 +483,12 @@ class SparepartTransmittalHandoverService
                 'handover_notes' => $handoverNotes ?? $lockedTransmittal->handover_notes,
             ]);
 
+            $progressMeta = [
+                'done' => $doneItems,
+                'total' => $totalItems,
+                'overall_status' => $overallStatus,
+            ];
+
             return [
                 'status' => $overallStatus,
                 'matched' => $matched,
@@ -480,49 +497,112 @@ class SparepartTransmittalHandoverService
             ];
         });
 
-        // Kirim notifikasi database ke pembuat Transmittal & tim Receiving bila ditemukan kekurangan/selisih BOH
-        if ($discrepancySummaries !== []) {
-            $recipients = $this->resolveReceivingDiscrepancyRecipients($transmittal, $lockedCreator, $receiver);
-
-            if ($recipients->isNotEmpty()) {
-                try {
-                    $transmittalUrl = null;
-                    try {
-                        $transmittalUrl = WarehouseTransmittalResource::getUrl(
-                            'edit',
-                            ['record' => $transmittal->id],
-                            panel: PortalAccessService::PANEL_RECEIVING,
-                        );
-                    } catch (\Throwable) {
-                        $transmittalUrl = url("/receiving/pengiriman-gudang/warehouse-transmittals/{$transmittal->id}/edit");
-                    }
-
-                    $notification = Notification::make()
-                        ->title("Kekurangan Material · {$transmittal->transmittal_no}")
-                        ->body(
-                            "Dilaporkan oleh {$receiver->name} di Gudang {$targetWarehouse->storage_location}: "
-                            .implode('; ', $discrepancySummaries)
-                        )
-                        ->warning();
-
-                    if (is_string($transmittalUrl) && $transmittalUrl !== '') {
-                        $notification->actions([
-                            Action::make('lihat_transmittal_selisih')
-                                ->label('Lihat Transmittal')
-                                ->button()
-                                ->color('warning')
-                                ->url($transmittalUrl),
-                        ]);
-                    }
-
-                    $notification->sendToDatabase($recipients);
-                } catch (\Throwable) {
-                    // Jangan menggagalkan transaksi utama bila driver notifikasi tidak aktif
-                }
-            }
+        // Kirim notifikasi database ke pembuat Transmittal & tim Receiving untuk setiap penerimaan fisik di Gudang SP
+        // (baik lengkap/sesuai, diterima sebagian, maupun terdapat kekurangan qty)
+        if ($discrepancySummaries !== [] || $matchedSummaries !== []) {
+            $this->notifyReceivingOnWarehouseReceipt(
+                transmittal: $transmittal,
+                targetWarehouse: $targetWarehouse,
+                receiver: $receiver,
+                creator: $lockedCreator,
+                matchedSummaries: $matchedSummaries,
+                discrepancySummaries: $discrepancySummaries,
+                doneItems: $progressMeta['done'],
+                totalItems: $progressMeta['total'],
+                overallStatus: $progressMeta['overall_status'],
+            );
         }
 
         return $result;
+    }
+
+    /**
+     * Mengirim notifikasi database ke pembuat Transmittal & tim Receiving saat Pergudangan Sparepart
+     * mengonfirmasi penerimaan barang (diterima lengkap, diterima sebagian, atau kekurangan qty).
+     *
+     * @param  list<string>  $matchedSummaries
+     * @param  list<string>  $discrepancySummaries
+     */
+    protected function notifyReceivingOnWarehouseReceipt(
+        WarehouseTransmittal $transmittal,
+        SparepartWarehouse $targetWarehouse,
+        User $receiver,
+        ?User $creator,
+        array $matchedSummaries,
+        array $discrepancySummaries,
+        int $doneItems,
+        int $totalItems,
+        string $overallStatus,
+    ): void {
+        $recipients = $this->resolveReceivingDiscrepancyRecipients($transmittal, $creator, $receiver);
+
+        if ($recipients->isEmpty()) {
+            return;
+        }
+
+        try {
+            $transmittalUrl = null;
+            try {
+                $transmittalUrl = WarehouseTransmittalResource::getUrl(
+                    'edit',
+                    ['record' => $transmittal->id],
+                    panel: PortalAccessService::PANEL_RECEIVING,
+                );
+            } catch (\Throwable) {
+                $transmittalUrl = url("/receiving/pengiriman-gudang/warehouse-transmittals/{$transmittal->id}/edit");
+            }
+
+            $warehouseLabel = "{$targetWarehouse->storage_location} ({$targetWarehouse->name})";
+            $hasDiscrepancy = $discrepancySummaries !== [];
+
+            if ($hasDiscrepancy) {
+                $title = "Kekurangan Material · {$transmittal->transmittal_no}";
+                $bodyParts = [
+                    "Dilaporkan oleh {$receiver->name} di Gudang {$warehouseLabel}: ".implode('; ', $discrepancySummaries),
+                ];
+                if ($matchedSummaries !== []) {
+                    $bodyParts[] = 'Sesuai: '.implode('; ', $matchedSummaries);
+                }
+                $body = implode(' | ', $bodyParts);
+                $notification = Notification::make()
+                    ->title($title)
+                    ->body($body)
+                    ->warning();
+                $actionColor = 'warning';
+            } elseif ($overallStatus === 'received') {
+                $title = "Material Diterima Lengkap · {$transmittal->transmittal_no}";
+                $body = "Diterima oleh {$receiver->name} di Gudang {$warehouseLabel} ({$doneItems}/{$totalItems} item selesai): "
+                    .implode('; ', $matchedSummaries);
+                $notification = Notification::make()
+                    ->title($title)
+                    ->body($body)
+                    ->success();
+                $actionColor = 'success';
+            } else {
+                $title = "Material Diterima Gudang ({$doneItems}/{$totalItems} Item) · {$transmittal->transmittal_no}";
+                $body = "Diterima oleh {$receiver->name} di Gudang {$warehouseLabel}: "
+                    .implode('; ', $matchedSummaries);
+                $notification = Notification::make()
+                    ->title($title)
+                    ->body($body)
+                    ->info();
+                $actionColor = 'info';
+            }
+
+            if (is_string($transmittalUrl) && $transmittalUrl !== '') {
+                $notification->actions([
+                    Action::make('lihat_transmittal_gudang')
+                        ->label('Lihat Transmittal')
+                        ->button()
+                        ->color($actionColor)
+                        ->url($transmittalUrl),
+                ]);
+            }
+
+            $notification->sendToDatabase($recipients);
+        } catch (\Throwable) {
+            // Jangan menggagalkan transaksi utama bila driver notifikasi tidak aktif
+        }
     }
 
     /**

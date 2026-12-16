@@ -25,9 +25,13 @@ class WarehouseTransmittalsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withCount([
-                'items as discrepancy_items_count' => fn (Builder $q): Builder => $q->where('receive_status', 'discrepancy'),
-            ]))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->with(['targetSparepartWarehouse', 'receivedByUser'])
+                ->withCount([
+                    'items',
+                    'items as received_items_count' => fn (Builder $q): Builder => $q->whereIn('receive_status', ['matched', 'discrepancy']),
+                    'items as discrepancy_items_count' => fn (Builder $q): Builder => $q->where('receive_status', 'discrepancy'),
+                ]))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 // 📄 GRUP 1: INFORMASI TRANSMITTAL
@@ -73,12 +77,17 @@ class WarehouseTransmittalsTable
                     TextColumn::make('handover_status')
                         ->label('Serah Terima Gudang')
                         ->badge()
-                        ->formatStateUsing(fn (?string $state): string => match ($state) {
-                            'received' => 'Diterima (Sesuai)',
-                            'discrepancy' => 'Ada Kekurangan Qty',
-                            'partially_received' => 'Diterima Sebagian',
-                            'legacy' => 'Arsip Lama',
-                            default => 'Dikirim ke Gudang',
+                        ->formatStateUsing(function (?string $state, $record): string {
+                            $total = (int) ($record->items_count ?? 0);
+                            $done = (int) ($record->received_items_count ?? 0);
+
+                            return match ($state) {
+                                'received' => 'Diterima Lengkap',
+                                'discrepancy' => 'Ada Kekurangan Qty',
+                                'partially_received' => $total > 0 ? "Diterima Sebagian ({$done}/{$total})" : 'Diterima Sebagian',
+                                'legacy' => 'Arsip Lama',
+                                default => 'Menunggu Gudang',
+                            };
                         })
                         ->color(fn (?string $state): string => match ($state) {
                             'received' => 'success',
@@ -94,14 +103,30 @@ class WarehouseTransmittalsTable
                                 if ($shortageCount > 0) {
                                     $parts[] = "{$shortageCount} item kurang";
                                 }
+                            } elseif ($record->handover_status === 'received' && (int) ($record->items_count ?? 0) > 0) {
+                                $parts[] = "{$record->items_count}/{$record->items_count} item sesuai";
                             }
                             if ($record->received_at) {
-                                $parts[] = 'Diterima '.$record->received_at->format('d/m/Y H:i');
+                                $parts[] = $record->received_at->format('d/m/Y H:i');
                             }
 
                             return $parts !== [] ? implode(' · ', $parts) : null;
                         })
                         ->sortable(),
+
+                    TextColumn::make('receivedByUser.name')
+                        ->label('Diterima Gudang Oleh')
+                        ->placeholder('Belum diterima')
+                        ->description(function ($record): ?string {
+                            $wh = $record->targetSparepartWarehouse;
+                            if (! $wh) {
+                                return null;
+                            }
+
+                            return "{$wh->storage_location} — {$wh->name}";
+                        })
+                        ->searchable()
+                        ->toggleable(),
                 ]),
 
                 // 👤 GRUP 3: LOG SISTEM
@@ -176,6 +201,15 @@ class WarehouseTransmittalsTable
                     ->button()
                     ->outlined()
                     ->visible(fn ($record): bool => $record->handover_status === 'discrepancy')
+                    ->url(fn ($record): string => WarehouseTransmittalResource::getUrl('edit', ['record' => $record])),
+
+                Action::make('detail_penerimaan')
+                    ->label('Detail Terima')
+                    ->icon('heroicon-o-check-badge')
+                    ->color('info')
+                    ->button()
+                    ->outlined()
+                    ->visible(fn ($record): bool => in_array($record->handover_status, ['received', 'partially_received'], true))
                     ->url(fn ($record): string => WarehouseTransmittalResource::getUrl('edit', ['record' => $record])),
 
                 Action::make('print')
