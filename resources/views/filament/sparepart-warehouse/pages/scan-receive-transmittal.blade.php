@@ -386,6 +386,12 @@
                             $cardStateClass = $isLocked
                                 ? 'sp-item-locked'
                                 : ($isShortage ? 'sp-item-shortage' : ($isExcess ? 'sp-item-excess' : 'sp-item-default'));
+
+                            $mirInfo = $mirInfoByItem[$item->id] ?? ['has_mir' => false, 'total_mir_qty' => 0.0, 'has_missing_reservation' => false, 'records' => []];
+                            $hasMir = (bool) ($mirInfo['has_mir'] ?? false);
+                            $totalMirQty = (float) ($mirInfo['total_mir_qty'] ?? 0);
+                            $fmtMirTotal = rtrim(rtrim(number_format($totalMirQty, 3, ',', '.'), '0'), ',');
+                            $isShortageOrDiscrepancy = $isShortage || $item->receive_status === 'discrepancy';
                         @endphp
 
                         <div class="sp-item-card {{ $cardStateClass }}">
@@ -397,6 +403,19 @@
                                         <span class="sp-pill sp-pill-neutral font-mono">PO {{ $poNo }} · Item {{ $itemNo }}</span>
                                         @if ($sloc !== '-')
                                             <span class="sp-pill sp-pill-blue font-mono">SLoc {{ $sloc }}</span>
+                                        @endif
+                                        @if ($hasMir)
+                                            <span class="sp-pill {{ ! empty($mirInfo['has_missing_reservation']) ? 'sp-pill-amber' : 'sp-pill-emerald' }}">
+                                                <x-heroicon-m-clipboard-document-list class="w-3.5 h-3.5" />
+                                                <span>
+                                                    Ada MIR{{ $totalMirQty > 0 ? " ({$fmtMirTotal} {$uom})" : '' }}
+                                                    @if (! empty($mirInfo['has_missing_reservation']))
+                                                        &middot; Belum Ada Reservasi
+                                                    @else
+                                                        &middot; Reservasi Lengkap
+                                                    @endif
+                                                </span>
+                                            </span>
                                         @endif
                                     </div>
                                     <p class="text-xs sp-body-text leading-snug">{{ $desc }}</p>
@@ -505,6 +524,128 @@
                                     @endif
                                 </div>
                             </div>
+
+                            {{-- Panel Info MIR Receiving & Status Reservasi (terutama saat ada kekurangan GRS) --}}
+                            @if ($hasMir)
+                                <div class="sp-mir-panel {{ $isShortageOrDiscrepancy ? 'sp-mir-panel-alert' : 'sp-mir-panel-info' }}">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 sp-divider-bottom">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <x-heroicon-m-clipboard-document-check class="w-4 h-4 shrink-0 {{ $isShortageOrDiscrepancy ? 'sp-text-amber' : 'sp-text-blue' }}" />
+                                            <div class="text-xs font-bold sp-heading">
+                                                @if ($isShortageOrDiscrepancy)
+                                                    Material pada GRS / Kode 105 ini memiliki MIR di Receiving
+                                                    @if ($totalMirQty > 0)
+                                                        (Total Diambil: {{ $fmtMirTotal }} {{ $uom }})
+                                                    @endif
+                                                @else
+                                                    Informasi MIR Terkait pada Material Ini
+                                                    @if ($totalMirQty > 0)
+                                                        (Diambil di MIR: {{ $fmtMirTotal }} {{ $uom }})
+                                                    @endif
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        @if (! $isLocked && $totalMirQty > 0 && ! $isShortage)
+                                            <button
+                                                type="button"
+                                                wire:click="applyMirShortageQty({{ $item->id }})"
+                                                class="sp-btn-mir-adjust"
+                                            >
+                                                Sesuaikan Qty Fisik (&minus;{{ $fmtMirTotal }} {{ $uom }} MIR)
+                                            </button>
+                                        @endif
+                                    </div>
+
+                                    <div class="space-y-2.5 pt-2.5">
+                                        @foreach ($mirInfo['records'] as $mirRec)
+                                            @php
+                                                $fmtMirQty = $mirRec['qty_taken'] > 0
+                                                    ? rtrim(rtrim(number_format((float) $mirRec['qty_taken'], 3, ',', '.'), '0'), ',').' '.$mirRec['uom']
+                                                    : 'Lihat dokumen MIR';
+                                            @endphp
+                                            <div class="sp-mir-row">
+                                                <div class="space-y-1.5 min-w-0 flex-1">
+                                                    <div class="flex flex-wrap items-center gap-2">
+                                                        <span class="font-mono text-xs font-extrabold sp-heading">{{ $mirRec['mir_number'] }}</span>
+                                                        <span class="sp-pill sp-pill-neutral">Tgl: {{ $mirRec['tanggal'] }}</span>
+                                                        <span class="sp-pill sp-pill-blue">Qty Diambil: {{ $fmtMirQty }}</span>
+                                                        @if ($mirRec['has_reservation'])
+                                                            <span class="sp-pill sp-pill-emerald">
+                                                                <x-heroicon-m-check-circle class="w-3.5 h-3.5" />
+                                                                <span>Reservasi: {{ $mirRec['no_reservasi'] }}</span>
+                                                            </span>
+                                                        @else
+                                                            <span class="sp-pill sp-pill-rose">
+                                                                <x-heroicon-m-exclamation-triangle class="w-3.5 h-3.5" />
+                                                                <span>Belum Ada Nomor Reservasi</span>
+                                                            </span>
+                                                        @endif
+                                                    </div>
+
+                                                    <div class="text-xs sp-body-text">
+                                                        Pengambil: <strong class="sp-heading">{{ $mirRec['requester_name'] }}</strong>
+                                                        @if ($mirRec['requester_npk'])
+                                                            <span class="font-mono sp-muted">(NPK {{ $mirRec['requester_npk'] }})</span>
+                                                        @endif
+                                                        @if ($mirRec['unit_kerja'] !== '-')
+                                                            <span class="sp-muted">&middot; {{ $mirRec['unit_kerja'] }}</span>
+                                                        @endif
+                                                        @if ($mirRec['raw_phone'])
+                                                            <span class="font-mono sp-muted">&middot; HP: {{ $mirRec['raw_phone'] }}</span>
+                                                        @endif
+                                                    </div>
+
+                                                    @if ($mirRec['has_reservation'])
+                                                        <p class="text-[11px] sp-text-emerald font-medium">
+                                                            Nomor reservasi sudah tercantum pada MIR &mdash; petugas gudang tidak perlu menghubungi user.
+                                                        </p>
+                                                    @else
+                                                        <p class="text-[11px] sp-text-amber font-medium">
+                                                            Nomor reservasi belum terisi pada MIR. Silakan hubungi user pengambil untuk menagih nomor Reservasi.
+                                                        </p>
+                                                    @endif
+                                                </div>
+
+                                                @if (! $mirRec['has_reservation'])
+                                                    <div
+                                                        x-data="{ copied: false }"
+                                                        class="flex flex-wrap items-center gap-2 shrink-0"
+                                                    >
+                                                        @if ($mirRec['whatsapp_url'])
+                                                            <a
+                                                                href="{{ $mirRec['whatsapp_url'] }}"
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                class="sp-btn sp-btn-wa text-xs py-2 px-3.5"
+                                                            >
+                                                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                                                    <path d="M12.031 2C6.51 2 2.02 6.49 2.02 12.011c0 1.763.46 3.485 1.335 5.002L2 22l5.127-1.344a9.97 9.97 0 004.904 1.288h.004c5.52 0 10.011-4.49 10.011-10.011C22.046 6.412 17.552 2 12.031 2zm5.826 14.132c-.245.69-1.43 1.318-1.976 1.4-.502.075-1.154.107-1.862-.118-.43-.136-.98-.318-1.686-.623-2.967-1.281-4.905-4.267-5.053-4.464-.148-.197-1.208-1.608-1.208-3.068 0-1.46.765-2.178 1.036-2.474.271-.296.592-.37.789-.37.197 0 .394.002.567.01.182.009.427-.069.668.51.246.592.838 2.047.912 2.195.074.148.123.321.025.518-.099.197-.148.321-.296.493-.148.173-.312.386-.444.518-.148.148-.302.309-.13.605.173.296.767 1.265 1.646 2.049 1.132 1.009 2.086 1.322 2.382 1.47.296.148.469.123.642-.074.173-.197.74-.863.937-1.159.197-.296.394-.247.666-.148.271.099 1.727.814 2.023.962.296.148.493.222.567.345.074.124.074.716-.171 1.406z"/>
+                                                                </svg>
+                                                                <span>Hubungi via WhatsApp</span>
+                                                            </a>
+                                                        @else
+                                                            <span class="sp-pill sp-pill-neutral text-[11px]">
+                                                                No. HP tidak tercatat di MIR
+                                                            </span>
+                                                        @endif
+
+                                                        @if ($mirRec['whatsapp_message'])
+                                                            <button
+                                                                type="button"
+                                                                x-on:click="navigator.clipboard?.writeText(@js($mirRec['whatsapp_message'])); copied = true; setTimeout(() => copied = false, 2200);"
+                                                                class="sp-btn sp-btn-ghost text-xs py-2 px-3"
+                                                            >
+                                                                <span x-text="copied ? 'Pesan Disalin' : 'Salin Pesan'">Salin Pesan</span>
+                                                            </button>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
 
                             {{-- Baris Bawah: Bin Lokasi & Catatan Kekurangan --}}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -841,6 +982,84 @@
             background: rgba(244, 63, 94, 0.22);
             color: #fda4af;
             border-color: rgba(251, 113, 133, 0.4);
+        }
+        .sp-pill-amber {
+            background: rgba(245, 158, 11, 0.16);
+            color: #b45309;
+            border: 1px solid rgba(245, 158, 11, 0.36);
+        }
+        html.dark .sp-pill-amber {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fcd34d;
+            border-color: rgba(251, 191, 36, 0.42);
+        }
+        .sp-text-amber { color: #b45309; }
+        .sp-text-blue { color: #1d4ed8; }
+        html.dark .sp-text-amber { color: #fcd34d; }
+        html.dark .sp-text-blue { color: #93c5fd; }
+
+        /* Panel Info MIR & WhatsApp Penagihan Reservasi */
+        .sp-mir-panel {
+            border-radius: 0.75rem;
+            padding: 0.85rem 0.95rem;
+        }
+        .sp-mir-panel-info {
+            background: rgba(37, 99, 235, 0.06);
+            border: 1px solid rgba(37, 99, 235, 0.24);
+        }
+        html.dark .sp-mir-panel-info {
+            background: rgba(30, 58, 138, 0.22);
+            border-color: rgba(96, 165, 250, 0.32);
+        }
+        .sp-mir-panel-alert {
+            background: rgba(245, 158, 11, 0.09);
+            border: 1.5px solid rgba(245, 158, 11, 0.48);
+        }
+        html.dark .sp-mir-panel-alert {
+            background: rgba(120, 53, 15, 0.28);
+            border-color: rgba(251, 191, 36, 0.5);
+        }
+        .sp-mir-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.65rem 0.75rem;
+            border-radius: 0.65rem;
+            background: var(--sp-surface-elevated);
+            border: 1px solid var(--sp-border-soft);
+        }
+        .sp-btn-wa {
+            background: #16a34a;
+            color: #ffffff;
+            border: 1px solid #15803d;
+            text-decoration: none;
+        }
+        .sp-btn-wa:hover {
+            background: #15803d;
+            color: #ffffff;
+        }
+        .sp-btn-mir-adjust {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.3rem 0.65rem;
+            border-radius: 0.5rem;
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(245, 158, 11, 0.14);
+            color: #b45309;
+            border: 1px solid rgba(245, 158, 11, 0.38);
+            cursor: pointer;
+            transition: background-color 140ms ease;
+        }
+        .sp-btn-mir-adjust:hover {
+            background: rgba(245, 158, 11, 0.24);
+        }
+        html.dark .sp-btn-mir-adjust {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fde68a;
+            border-color: rgba(251, 191, 36, 0.44);
         }
 
         /* Item Card */

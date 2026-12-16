@@ -4,6 +4,7 @@ use App\Filament\SparepartWarehouse\Pages\ScanReceiveTransmittal;
 use App\Filament\SparepartWarehouse\Resources\ReceivingMaterialIssues\Pages\ListReceivingMaterialIssues;
 use App\Filament\SparepartWarehouse\Resources\ReceivingMaterialIssues\ReceivingMaterialIssueResource;
 use App\Models\MaterialIssue;
+use App\Models\MaterialIssueDetail;
 use App\Models\SparepartReceipt;
 use App\Models\SparepartStock;
 use App\Models\SparepartStockCard;
@@ -685,4 +686,229 @@ test('Receiving sender and active Receiving staff receive database notifications
     // Relasi batchItem -> transmittalItem tersedia untuk tampilan status MB51
     expect($batch1->fresh()->transmittalItem?->receive_status)->toBe('matched')
         ->and($batch2->fresh()->transmittalItem?->assigned_bin_lokasi)->toBe('01B-04');
+});
+
+test('Scan Terima Transmittal shows MIR info, qty taken, requester, hides WhatsApp when reservation exists, and shows polite WhatsApp reservation reminder button when reservation is missing', function (): void {
+    if (! Schema::hasTable('material_issues')) {
+        Schema::create('material_issues', function (Blueprint $table): void {
+            $table->id();
+            $table->string('jenis_mir')->default('digital');
+            $table->string('mir_number')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->string('po_number')->nullable();
+            $table->foreignId('delivery_order_receipt_id')->nullable();
+            $table->string('no_hp')->nullable();
+            $table->string('no_reservasi')->nullable();
+            $table->string('diminta_oleh')->nullable();
+            $table->string('diterima_oleh')->nullable();
+            $table->string('npk')->nullable();
+            $table->string('departemen')->nullable();
+            $table->string('bagian')->nullable();
+            $table->foreignId('created_by')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('material_issue_details')) {
+        Schema::create('material_issue_details', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('material_issue_id');
+            $table->foreignId('delivery_order_receipt_detail_id')->nullable();
+            $table->decimal('diminta', 15, 3)->nullable();
+            $table->decimal('diserahkan', 15, 3)->nullable();
+            $table->decimal('boh', 15, 3)->nullable();
+            $table->string('stage_when_issued')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('delivery_order_receipt_details')) {
+        Schema::create('delivery_order_receipt_details', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('delivery_order_receipt_id')->nullable();
+            $table->foreignId('purchase_order_issued_id')->nullable();
+            $table->string('item_no')->nullable();
+            $table->string('material_code')->nullable();
+            $table->string('description')->nullable();
+            $table->decimal('quantity', 15, 3)->nullable();
+            $table->string('uoi')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    $service = app(SparepartTransmittalHandoverService::class);
+
+    // Uji normalisasi nomor WhatsApp Indonesia
+    expect($service->formatIndonesianWhatsappPhone('0812-3456-7890'))->toBe('6281234567890')
+        ->and($service->formatIndonesianWhatsappPhone('+62 813 9988 7766'))->toBe('6281399887766')
+        ->and($service->formatIndonesianWhatsappPhone('81299998888'))->toBe('6281299998888')
+        ->and($service->formatIndonesianWhatsappPhone('620811223344'))->toBe('62811223344')
+        ->and($service->formatIndonesianWhatsappPhone('-'))->toBeNull();
+
+    $staff1 = User::factory()->create(['name' => 'Ardy Gudang', 'npk' => '3400401', 'is_active' => true]);
+    $staff1->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
+    $dest1 = WarehouseDestination::query()->where('name', 'GUDANG SPAREPART 1')->firstOrFail();
+
+    $transmittal = WarehouseTransmittal::query()->create([
+        'transmittal_no' => 'TR-WH/2026/12/0401',
+        'warehouse_destination_id' => $dest1->id,
+        'tanggal' => now()->toDateString(),
+        'handover_status' => 'sent',
+    ]);
+
+    // Kasus 1: Material punya MIR TANPA nomor reservasi -> wajib tampil info MIR + tombol WhatsApp penagihan reservasi
+    $doDetailNoRes = DB::table('delivery_order_receipt_details')->insertGetId([
+        'item_no' => '10',
+        'material_code' => '6001111',
+        'description' => 'VALVE GLOBE 2 INCH',
+        'quantity' => 10,
+        'uoi' => 'EA',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $batchNoRes = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'delivery_order_receipt_detail_id' => $doDetailNoRes,
+        'po_number' => '5300091111',
+        'item_no' => '10',
+        'material_code' => '6001111',
+        'description' => 'VALVE GLOBE 2 INCH',
+        'quantity' => 10,
+        'uom' => 'EA',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5009333333',
+        'status' => 'delivered',
+    ]);
+
+    $itemNoRes = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batchNoRes->id,
+        'delivery_order_receipt_detail_id' => $doDetailNoRes,
+        'qty_sent' => 10,
+        'receive_status' => 'pending',
+    ]);
+
+    $mirNoRes = MaterialIssue::query()->create([
+        'jenis_mir' => 'digital',
+        'mir_number' => 'MIR/202612/0111',
+        'tanggal' => now()->toDateString(),
+        'po_number' => '5300091111',
+        'no_hp' => '0812-3456-7890',
+        'no_reservasi' => null,
+        'diminta_oleh' => 'Hendra Wijaya',
+        'npk' => '2100777',
+        'departemen' => 'Pemeliharaan',
+        'bagian' => 'Mekanik P1A',
+    ]);
+
+    MaterialIssueDetail::query()->create([
+        'material_issue_id' => $mirNoRes->id,
+        'delivery_order_receipt_detail_id' => $doDetailNoRes,
+        'diminta' => 3,
+        'diserahkan' => 3,
+    ]);
+
+    // Kasus 2: Material punya MIR DENGAN nomor reservasi -> tampil nomor reservasi & TIDAK ada tombol WhatsApp
+    $doDetailWithRes = DB::table('delivery_order_receipt_details')->insertGetId([
+        'item_no' => '20',
+        'material_code' => '6002222',
+        'description' => 'GASKET SPIRAL WOUND',
+        'quantity' => 8,
+        'uoi' => 'EA',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $batchWithRes = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'delivery_order_receipt_detail_id' => $doDetailWithRes,
+        'po_number' => '5300092222',
+        'item_no' => '20',
+        'material_code' => '6002222',
+        'description' => 'GASKET SPIRAL WOUND',
+        'quantity' => 8,
+        'uom' => 'EA',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5009444444',
+        'status' => 'delivered',
+    ]);
+
+    $itemWithRes = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batchWithRes->id,
+        'delivery_order_receipt_detail_id' => $doDetailWithRes,
+        'qty_sent' => 8,
+        'receive_status' => 'pending',
+    ]);
+
+    $mirWithRes = MaterialIssue::query()->create([
+        'jenis_mir' => 'digital',
+        'mir_number' => 'MIR/202612/0222',
+        'tanggal' => now()->toDateString(),
+        'po_number' => '5300092222',
+        'no_hp' => '0813-9999-0000',
+        'no_reservasi' => '4500987654',
+        'diminta_oleh' => 'Dedi Kurniawan',
+        'npk' => '2100888',
+        'departemen' => 'Operasi',
+        'bagian' => 'Pabrik 2',
+    ]);
+
+    MaterialIssueDetail::query()->create([
+        'material_issue_id' => $mirWithRes->id,
+        'delivery_order_receipt_detail_id' => $doDetailWithRes,
+        'diminta' => 2,
+        'diserahkan' => 2,
+    ]);
+
+    // Verifikasi hasil service untuk kedua kasus
+    $mirMap = $service->resolveMirInfoForItems(
+        WarehouseTransmittalItem::query()->with(['batchItem', 'detail'])->whereIn('id', [$itemNoRes->id, $itemWithRes->id])->get(),
+        '3B01 — Gudang Sparepart 1',
+    );
+
+    $noResInfo = $mirMap[$itemNoRes->id];
+    expect($noResInfo['has_mir'])->toBeTrue()
+        ->and($noResInfo['total_mir_qty'])->toBe(3.0)
+        ->and($noResInfo['has_missing_reservation'])->toBeTrue()
+        ->and($noResInfo['records'][0]['requester_name'])->toBe('Hendra Wijaya')
+        ->and($noResInfo['records'][0]['has_reservation'])->toBeFalse()
+        ->and($noResInfo['records'][0]['whatsapp_phone'])->toBe('6281234567890')
+        ->and($noResInfo['records'][0]['whatsapp_url'])->toStartWith('https://wa.me/6281234567890?text=')
+        ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('Hendra Wijaya')
+        ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('Reservasi')
+        ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('MIR/202612/0111')
+        ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('5009333333');
+
+    $withResInfo = $mirMap[$itemWithRes->id];
+    expect($withResInfo['has_mir'])->toBeTrue()
+        ->and($withResInfo['total_mir_qty'])->toBe(2.0)
+        ->and($withResInfo['has_missing_reservation'])->toBeFalse()
+        ->and($withResInfo['records'][0]['no_reservasi'])->toBe('4500987654')
+        ->and($withResInfo['records'][0]['whatsapp_url'])->toBeNull();
+
+    // Verifikasi tampilan Livewire ScanReceiveTransmittal
+    $this->actingAs($staff1);
+    Filament::setCurrentPanel(Filament::getPanel(PortalAccessService::PANEL_WAREHOUSE_SPAREPART));
+
+    // Scan Kode 105 tanpa reservasi -> tampil tombol WhatsApp & aksi penyesuaian Qty MIR bekerja
+    Livewire::test(ScanReceiveTransmittal::class)
+        ->call('processScan', '5009333333')
+        ->assertSee('MIR/202612/0111')
+        ->assertSee('Hendra Wijaya')
+        ->assertSee('Belum Ada Nomor Reservasi')
+        ->assertSee('Hubungi via WhatsApp')
+        ->assertSee('https://wa.me/6281234567890?text=', false)
+        ->call('applyMirShortageQty', $itemNoRes->id)
+        ->assertSet("itemInputs.{$itemNoRes->id}.qty_received", '7');
+
+    // Scan Kode 105 yang sudah punya nomor reservasi -> tampil nomor reservasi & tombol WhatsApp TIDAK ditampilkan
+    Livewire::test(ScanReceiveTransmittal::class)
+        ->call('processScan', '5009444444')
+        ->assertSee('MIR/202612/0222')
+        ->assertSee('Dedi Kurniawan')
+        ->assertSee('Reservasi: 4500987654')
+        ->assertSee('tidak perlu menghubungi user')
+        ->assertDontSee('Hubungi via WhatsApp');
 });

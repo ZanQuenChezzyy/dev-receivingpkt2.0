@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
+use App\Models\MaterialIssue;
+use App\Models\MaterialIssueDetail;
+use App\Models\SparepartMasterUser;
 use App\Models\SparepartReceipt;
 use App\Models\SparepartStockCard;
 use App\Models\SparepartWarehouse;
@@ -15,6 +18,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -640,5 +644,329 @@ class SparepartTransmittalHandoverService
         }
 
         return $recipients->unique('id')->values();
+    }
+
+    /**
+     * Memeriksa apakah setiap item Transmittal (Kode 105 / GRS) yang discan memiliki data MIR di Receiving,
+     * beserta qty yang diambil di MIR, nama/unit user pengambil, status nomor reservasi,
+     * dan tautan WhatsApp penagihan nomor reservasi bila nomor reservasi belum tersedia.
+     *
+     * @param  Collection<int, WarehouseTransmittalItem>  $items
+     * @return array<int, array{
+     *     has_mir: bool,
+     *     total_mir_qty: float,
+     *     has_missing_reservation: bool,
+     *     records: list<array{
+     *         mir_id: int,
+     *         mir_number: string,
+     *         jenis_mir: string,
+     *         tanggal: string,
+     *         qty_taken: float,
+     *         qty_requested: float,
+     *         uom: string,
+     *         requester_name: string,
+     *         requester_npk: ?string,
+     *         unit_kerja: string,
+     *         no_reservasi: ?string,
+     *         has_reservation: bool,
+     *         raw_phone: ?string,
+     *         whatsapp_phone: ?string,
+     *         whatsapp_message: ?string,
+     *         whatsapp_url: ?string
+     *     }>
+     * }>
+     */
+    public function resolveMirInfoForItems(Collection $items, ?string $warehouseLabel = null): array
+    {
+        $result = [];
+
+        if ($items->isEmpty() || ! Schema::hasTable('material_issues')) {
+            return $result;
+        }
+
+        $hasDetailsTable = Schema::hasTable('material_issue_details');
+        $hasMasterUsersTable = Schema::hasTable('sparepart_master_users');
+
+        foreach ($items as $item) {
+            $batchItem = $item->batchItem;
+            $doDetail = $item->detail;
+
+            $doDetailId = $item->delivery_order_receipt_detail_id
+                ?: $batchItem?->delivery_order_receipt_detail_id;
+            $doReceiptId = $batchItem?->delivery_order_receipt_id
+                ?: $doDetail?->delivery_order_receipt_id;
+            $poNumber = trim((string) ($batchItem?->po_number ?: ($doDetail?->purchaseOrderIssued?->purchase_order_no ?: '')));
+            $materialCode = trim((string) ($batchItem?->material_code ?: ($doDetail?->material_code ?: '')));
+            $itemNo = trim((string) ($batchItem?->item_no ?: ($doDetail?->item_no ?: '')));
+            $description = trim((string) ($batchItem?->description ?: ($doDetail?->description ?: $materialCode)));
+            $uom = trim((string) ($batchItem?->uom ?: ($doDetail?->uoi ?: 'EA')));
+            $matDoc105 = trim((string) ($batchItem?->mat_doc_105 ?: ''));
+
+            $matchedEntries = collect();
+
+            // 1. Jalur utama: langsung melalui delivery_order_receipt_detail_id pada material_issue_details
+            if ($hasDetailsTable && $doDetailId) {
+                $details = MaterialIssueDetail::query()
+                    ->with('materialIssue')
+                    ->where('delivery_order_receipt_detail_id', $doDetailId)
+                    ->whereHas('materialIssue')
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($details as $mirDetail) {
+                    if ($mirDetail->materialIssue instanceof MaterialIssue) {
+                        $matchedEntries->push([
+                            'mir' => $mirDetail->materialIssue,
+                            'qty_taken' => (float) ($mirDetail->diserahkan > 0 ? $mirDetail->diserahkan : ($mirDetail->diminta ?? 0)),
+                            'qty_requested' => (float) ($mirDetail->diminta ?? 0),
+                        ]);
+                    }
+                }
+            }
+
+            // 2. Fallback: cocokan lewat DO / PO + kode material / item_no pada detail MIR
+            if ($matchedEntries->isEmpty() && $hasDetailsTable && ($doReceiptId || $poNumber !== '') && ($materialCode !== '' || $itemNo !== '')) {
+                $details = MaterialIssueDetail::query()
+                    ->with('materialIssue')
+                    ->whereHas('materialIssue', function (Builder $q) use ($doReceiptId, $poNumber): void {
+                        $q->where(function (Builder $sub) use ($doReceiptId, $poNumber): void {
+                            if ($doReceiptId) {
+                                $sub->orWhere('delivery_order_receipt_id', $doReceiptId);
+                            }
+                            if ($poNumber !== '') {
+                                $sub->orWhere('po_number', $poNumber);
+                            }
+                        });
+                    })
+                    ->whereHas('deliveryOrderReceiptDetail', function (Builder $q) use ($materialCode, $itemNo): void {
+                        $q->where(function (Builder $sub) use ($materialCode, $itemNo): void {
+                            if ($materialCode !== '') {
+                                $sub->orWhere('material_code', $materialCode);
+                            }
+                            if ($itemNo !== '') {
+                                $sub->orWhere('item_no', $itemNo);
+                            }
+                        });
+                    })
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($details as $mirDetail) {
+                    if ($mirDetail->materialIssue instanceof MaterialIssue) {
+                        $matchedEntries->push([
+                            'mir' => $mirDetail->materialIssue,
+                            'qty_taken' => (float) ($mirDetail->diserahkan > 0 ? $mirDetail->diserahkan : ($mirDetail->diminta ?? 0)),
+                            'qty_requested' => (float) ($mirDetail->diminta ?? 0),
+                        ]);
+                    }
+                }
+            }
+
+            // 3. Fallback MIR Manual (tanpa baris detail) yang terhubung ke DO / PO yang sama
+            if ($matchedEntries->isEmpty() && ($doReceiptId || $poNumber !== '')) {
+                $manualMirs = MaterialIssue::query()
+                    ->where(function (Builder $q) use ($doReceiptId, $poNumber): void {
+                        if ($doReceiptId) {
+                            $q->orWhere('delivery_order_receipt_id', $doReceiptId);
+                        }
+                        if ($poNumber !== '') {
+                            $q->orWhere('po_number', $poNumber);
+                        }
+                    })
+                    ->when($hasDetailsTable, fn (Builder $q): Builder => $q->doesntHave('materialIssueDetails'))
+                    ->orderBy('id')
+                    ->get();
+
+                foreach ($manualMirs as $manualMir) {
+                    $matchedEntries->push([
+                        'mir' => $manualMir,
+                        'qty_taken' => 0.0,
+                        'qty_requested' => 0.0,
+                    ]);
+                }
+            }
+
+            // Gabungkan bila 1 MIR memiliki lebih dari 1 baris detail untuk material yang sama
+            $records = [];
+            $totalMirQty = 0.0;
+            $hasMissingReservation = false;
+
+            foreach ($matchedEntries->groupBy(fn (array $entry): int => (int) $entry['mir']->id) as $mirId => $group) {
+                /** @var MaterialIssue $mir */
+                $mir = $group->first()['mir'];
+                $qtyTaken = round((float) $group->sum('qty_taken'), 4);
+                $qtyRequested = round((float) $group->sum('qty_requested'), 4);
+                $totalMirQty = round($totalMirQty + $qtyTaken, 4);
+
+                $noReservasi = trim((string) ($mir->no_reservasi ?? ''));
+                $hasReservation = $noReservasi !== '' && ! in_array(Str::upper($noReservasi), ['-', 'N/A', 'NULL', 'BELUM ADA'], true);
+
+                if (! $hasReservation) {
+                    $hasMissingReservation = true;
+                }
+
+                $requesterName = trim((string) ($mir->diminta_oleh ?: ($mir->diterima_oleh ?: 'User')));
+                $requesterNpk = trim((string) ($mir->npk ?? '')) ?: null;
+                $unitParts = array_values(array_filter([
+                    trim((string) ($mir->departemen ?? '')),
+                    trim((string) ($mir->bagian ?? '')),
+                ]));
+
+                $rawPhone = trim((string) ($mir->no_hp ?? '')) ?: null;
+                if ($rawPhone === null && $hasMasterUsersTable && ($requesterNpk !== null || $requesterName !== 'User')) {
+                    $masterPhone = SparepartMasterUser::query()
+                        ->whereNotNull('no_hp')
+                        ->where('no_hp', '!=', '')
+                        ->where(function (Builder $q) use ($requesterNpk, $requesterName): void {
+                            if ($requesterNpk !== null) {
+                                $q->orWhere('npk', $requesterNpk);
+                            }
+                            if ($requesterName !== 'User') {
+                                $q->orWhere('name', $requesterName);
+                            }
+                        })
+                        ->value('no_hp');
+
+                    $rawPhone = is_string($masterPhone) && trim($masterPhone) !== '' ? trim($masterPhone) : null;
+                }
+
+                $whatsappPhone = $this->formatIndonesianWhatsappPhone($rawPhone);
+                $mirLabel = trim((string) ($mir->mir_number ?? '')) !== ''
+                    ? trim((string) $mir->mir_number)
+                    : ($mir->jenis_mir === 'manual' ? "MIR Manual #{$mirId}" : "MIR #{$mirId}");
+
+                $whatsappMessage = null;
+                $whatsappUrl = null;
+
+                if (! $hasReservation) {
+                    $whatsappMessage = $this->buildReservationReminderMessage(
+                        requesterName: $requesterName,
+                        mirNumber: $mirLabel,
+                        matDoc105: $matDoc105,
+                        poNumber: $poNumber,
+                        materialCode: $materialCode,
+                        description: $description,
+                        qtyTaken: $qtyTaken,
+                        uom: $uom,
+                        warehouseLabel: $warehouseLabel,
+                    );
+
+                    if ($whatsappPhone !== null) {
+                        $whatsappUrl = 'https://wa.me/'.$whatsappPhone.'?text='.rawurlencode($whatsappMessage);
+                    }
+                }
+
+                $records[] = [
+                    'mir_id' => (int) $mirId,
+                    'mir_number' => $mirLabel,
+                    'jenis_mir' => (string) ($mir->jenis_mir ?? 'digital'),
+                    'tanggal' => $mir->tanggal?->format('d/m/Y') ?? '-',
+                    'qty_taken' => $qtyTaken,
+                    'qty_requested' => $qtyRequested,
+                    'uom' => $uom,
+                    'requester_name' => $requesterName,
+                    'requester_npk' => $requesterNpk,
+                    'unit_kerja' => $unitParts !== [] ? implode(' / ', $unitParts) : '-',
+                    'no_reservasi' => $hasReservation ? $noReservasi : null,
+                    'has_reservation' => $hasReservation,
+                    'raw_phone' => $rawPhone,
+                    'whatsapp_phone' => $whatsappPhone,
+                    'whatsapp_message' => $whatsappMessage,
+                    'whatsapp_url' => $whatsappUrl,
+                ];
+            }
+
+            $result[(int) $item->id] = [
+                'has_mir' => $records !== [],
+                'total_mir_qty' => $totalMirQty,
+                'has_missing_reservation' => $hasMissingReservation,
+                'records' => $records,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Menormalkan nomor telepon Indonesia menjadi format internasional `62...` untuk tautan `wa.me`.
+     */
+    public function formatIndonesianWhatsappPhone(?string $rawPhone): ?string
+    {
+        if ($rawPhone === null) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $rawPhone) ?? '';
+        if ($digits === '' || strlen($digits) < 9) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '620')) {
+            $digits = '62'.substr($digits, 3);
+        } elseif (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        return strlen($digits) >= 10 ? $digits : null;
+    }
+
+    /**
+     * Menyusun teks pesan WhatsApp yang sopan dengan ucapan pembuka default
+     * untuk menagih nomor Reservasi kepada user pengambil MIR.
+     */
+    public function buildReservationReminderMessage(
+        string $requesterName,
+        string $mirNumber,
+        string $matDoc105,
+        string $poNumber,
+        string $materialCode,
+        string $description,
+        float $qtyTaken,
+        string $uom,
+        ?string $warehouseLabel = null,
+    ): string {
+        $hour = (int) now()->setTimezone('Asia/Makassar')->format('H');
+        $greeting = match (true) {
+            $hour >= 4 && $hour < 11 => 'Selamat pagi',
+            $hour >= 11 && $hour < 15 => 'Selamat siang',
+            $hour >= 15 && $hour < 18 => 'Selamat sore',
+            default => 'Selamat malam',
+        };
+
+        $warehouseText = filled($warehouseLabel)
+            ? "Unit Pergudangan Sparepart ({$warehouseLabel})"
+            : 'Unit Pergudangan Sparepart';
+
+        $qtyFormatted = $qtyTaken > 0
+            ? rtrim(rtrim(number_format($qtyTaken, 3, ',', '.'), '0'), ',')." {$uom}"
+            : 'sesuai dokumen MIR';
+
+        $lines = [
+            "Assalamu'alaikum / {$greeting} Bapak/Ibu {$requesterName},",
+            '',
+            "Perkenalkan, kami dari {$warehouseText} Departemen PP&P PT Pupuk Kalimantan Timur.",
+            '',
+            'Berdasarkan pemeriksaan penerimaan fisik barang dari Receiving, terdapat selisih kuantitas pada material yang tercatat sudah diambil melalui MIR berikut:',
+        ];
+
+        if ($matDoc105 !== '') {
+            $lines[] = "- Kode 105 / GRS : {$matDoc105}";
+        }
+        if ($poNumber !== '') {
+            $lines[] = "- Nomor PO : {$poNumber}";
+        }
+        if ($materialCode !== '') {
+            $lines[] = "- Material : {$materialCode}".($description !== '' && $description !== $materialCode ? " — {$description}" : '');
+        }
+        $lines[] = "- Nomor MIR : {$mirNumber}";
+        $lines[] = "- Qty Diambil (MIR) : {$qtyFormatted}";
+        $lines[] = '';
+        $lines[] = 'Pada dokumen MIR tersebut, nomor *Reservasi* belum tercantum. Mohon bantuannya untuk menginformasikan atau mengirimkan nomor *Reservasi* atas pengambilan material tersebut agar pencocokan stok dan administrasi gudang dapat segera kami selesaikan.';
+        $lines[] = '';
+        $lines[] = 'Terima kasih atas perhatian dan kerja samanya.';
+
+        return implode("\n", $lines);
     }
 }

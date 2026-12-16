@@ -145,10 +145,16 @@ class ScanReceiveTransmittal extends Page
             return;
         }
 
+        $mirMap = $service->resolveMirInfoForItems($items);
+        $mirItemCount = collect($mirMap)->filter(fn (array $m): bool => $m['has_mir'])->count();
+
         Notification::make()
             ->title("Kode 105 {$normalized} Ditemukan")
-            ->body("{$pendingCount} baris material siap dicocokkan jumlah fisiknya.")
-            ->success()
+            ->body(
+                "{$pendingCount} baris material siap dicocokkan jumlah fisiknya."
+                .($mirItemCount > 0 ? " Perhatian: {$mirItemCount} material memiliki data MIR di Receiving." : '')
+            )
+            ->color($mirItemCount > 0 ? 'warning' : 'success')
             ->send();
     }
 
@@ -202,6 +208,38 @@ class ScanReceiveTransmittal extends Page
         }
 
         $this->itemInputs[$itemId]['qty_received'] = $this->formatInputQty($this->resolveItemQtySent($item));
+    }
+
+    public function applyMirShortageQty(int $itemId): void
+    {
+        $item = WarehouseTransmittalItem::query()->with(['batchItem', 'detail'])->find($itemId);
+        if (! $item instanceof WarehouseTransmittalItem) {
+            return;
+        }
+
+        if (in_array($item->receive_status, ['matched', 'discrepancy'], true)) {
+            return;
+        }
+
+        $mirMap = app(SparepartTransmittalHandoverService::class)->resolveMirInfoForItems(collect([$item]));
+        $mirInfo = $mirMap[$item->id] ?? null;
+        $mirQty = (float) ($mirInfo['total_mir_qty'] ?? 0);
+
+        if ($mirQty <= 0) {
+            return;
+        }
+
+        $qtySent = $this->resolveItemQtySent($item);
+        $adjusted = round(max(0.0, $qtySent - $mirQty), 4);
+        $this->itemInputs[$itemId]['qty_received'] = $this->formatInputQty($adjusted);
+
+        if (trim((string) ($this->itemInputs[$itemId]['notes'] ?? '')) === '') {
+            $mirNumbers = collect($mirInfo['records'] ?? [])
+                ->pluck('mir_number')
+                ->filter()
+                ->implode(', ');
+            $this->itemInputs[$itemId]['notes'] = 'Selisih sesuai pengambilan MIR'.($mirNumbers !== '' ? " ({$mirNumbers})" : '');
+        }
     }
 
     public function clearActiveScan(): void
@@ -513,11 +551,19 @@ class ScanReceiveTransmittal extends Page
                 ->values();
         }
 
+        $selectedWarehouseLabel = $selectedWarehouse instanceof SparepartWarehouse
+            ? "{$selectedWarehouse->storage_location} — {$selectedWarehouse->name}"
+            : null;
+
+        $mirInfoByItem = app(SparepartTransmittalHandoverService::class)
+            ->resolveMirInfoForItems($activeItems, $selectedWarehouseLabel);
+
         return [
             'manageableWarehouses' => $manageableWarehouses,
             'allActiveWarehouses' => $allActiveWarehouses,
             'activeItems' => $activeItems,
             'activeTransmittal' => $activeTransmittal,
+            'mirInfoByItem' => $mirInfoByItem,
             'hasPendingActiveItems' => $hasPendingActiveItems,
             'hasAnyShortageInput' => $hasAnyShortageInput,
             'canManageSelected' => $canManageSelected,
