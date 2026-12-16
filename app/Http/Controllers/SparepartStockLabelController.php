@@ -129,21 +129,36 @@ class SparepartStockLabelController extends Controller
                 $stock->abc_indicator ? 'ABC '.strtoupper(trim($stock->abc_indicator)) : null,
             ]));
 
-            $barcode = $this->barcodeService->toDataUri($materialCode, heightPx: 54, moduleWidth: 2);
-            $qr = $this->generateQrDataUri($materialCode);
-
             $qtyBohFormatted = rtrim(rtrim(number_format((float) $stock->qty_boh, 2, ',', '.'), '0'), ',');
+            $formatCompactNum = static function (mixed $val): ?string {
+                if ($val === null || $val === '') {
+                    return null;
+                }
+
+                return rtrim(rtrim(number_format((float) $val, 2, ',', '.'), '0'), ',');
+            };
+            $minVal = $formatCompactNum($stock->min_reorder_point);
+            $maxVal = $formatCompactNum($stock->max_stock_level);
+            $minMax = ($minVal !== null || $maxVal !== null)
+                ? ($minVal ?? '0').' / '.($maxVal ?? '-')
+                : '-';
+
+            $barcode = $this->barcodeService->toDataUri($materialCode, heightPx: 64, moduleWidth: 2);
+            $qr = $this->generateQrDataUri($materialCode);
 
             $payload = [
                 'stock' => $stock,
                 'sloc' => $sloc,
                 'warehouse_name' => mb_strtoupper($warehouseName),
                 'material_code' => $materialCode,
-                'description' => mb_substr($descFlat !== '' ? $descFlat : '-', 0, 72),
+                'description' => mb_substr($descFlat !== '' ? $descFlat : '-', 0, 76),
                 'bin_lokasi' => trim((string) ($stock->bin_lokasi ?: '-')),
                 'uom' => strtoupper(trim((string) ($stock->uom ?: 'EA'))),
-                'mrp_abc' => $mrpParts !== [] ? implode(' | ', $mrpParts) : 'ZSP',
+                'mrp_abc' => $mrpParts !== [] ? implode(' · ', $mrpParts) : 'ZSP',
+                'min_max' => $minMax,
                 'material_group' => trim((string) ($stock->material_group ?: '-')),
+                'purchasing_group' => trim((string) ($stock->purchasing_group ?: '-')),
+                'material_type' => strtoupper(trim((string) ($stock->material_type ?: 'ZSP'))),
                 'valuation_type' => $stock->valuation_type ? strtoupper(trim($stock->valuation_type)) : null,
                 'qty_boh' => $qtyBohFormatted,
                 'barcode' => $barcode,

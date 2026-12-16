@@ -117,13 +117,17 @@ it('streams a single 3x2in landscape pdf label with exact page count and distinc
     $stock = SparepartStock::query()->create([
         'sparepart_warehouse_id' => $warehouse->id,
         'material_code_sap' => '6176198',
-        'description' => 'CABLE TIES:SIZE3.6X250 MM;NYLON;WHITE',
+        'description' => 'CABLE TIES:SIZE3.6X250 MM;NYLON;WHITE HEAVY DUTY INDUSTRIAL PACKAGING EXTRA',
         'uom' => 'PAK',
         'qty_boh' => 34254,
         'bin_lokasi' => 'O7SAFETY',
         'mrp_type' => 'V1',
         'abc_indicator' => 'A',
+        'min_reorder_point' => 38042,
+        'max_stock_level' => 66581,
         'material_group' => '5900',
+        'purchasing_group' => 'D12',
+        'material_type' => 'ZSP',
         'valuation_type' => 'ZORI',
     ]);
 
@@ -158,7 +162,8 @@ it('streams a single 3x2in landscape pdf label with exact page count and distinc
     $blade = file_get_contents(resource_path('views/pdf/sparepart-stock-label.blade.php'));
     expect($blade)->toContain('size: 3in 2in landscape;')
         ->and($blade)->toContain('KODE MATERIAL SAP')
-        ->and($blade)->toContain('BIN / RAK');
+        ->and($blade)->toContain('BIN / LOKASI RAK')
+        ->and($blade)->toContain('MIN / MAX');
 });
 
 it('streams bulk pdf labels for multiple selected stocks and enforces authorization', function (): void {
