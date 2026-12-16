@@ -52,7 +52,7 @@
     "src": "_instrument-sans-600-normal-DMks36a2.woff"
   },
   "resources/css/app.css": {
-    "file": "assets/app-CuNmFrzZ.css",
+    "file": "assets/app-Dwtwx4p9.css",
     "name": "app",
     "names": [
       "app.css"
@@ -61,7 +61,7 @@
     "isEntry": true
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-Dy4IOw0s.css",
+    "file": "assets/theme-Dr2gcwRU.css",
     "name": "theme",
     "names": [
       "theme.css"
@@ -70,7 +70,7 @@
     "isEntry": true
   },
   "resources/css/immersive.css": {
-    "file": "assets/immersive-xVO0OvTl.css",
+    "file": "assets/immersive-CYQP0Wq9.css",
     "name": "immersive",
     "names": [
       "immersive.css"
@@ -85,7 +85,7 @@
     "isEntry": true
   },
   "resources/js/home-immersive.js": {
-    "file": "assets/home-immersive-D7gg0Ezz.js",
+    "file": "assets/home-immersive-B6K6guFr.js",
     "name": "home-immersive",
     "src": "resources/js/home-immersive.js",
     "isEntry": true,
@@ -102,7 +102,7 @@
     "isDynamicEntry": true
   },
   "resources/js/immersive/scene/LogisticsScene.js": {
-    "file": "assets/LogisticsScene-Dfp8DkVP.js",
+    "file": "assets/LogisticsScene-HIvktBD6.js",
     "name": "LogisticsScene",
     "src": "resources/js/immersive/scene/LogisticsScene.js",
     "isDynamicEntry": true

@@ -290,10 +290,16 @@ export function mountImmersiveHome(root) {
 
             alpineStage = alpineModule.createAlpineStage(stage, { reducedMotion: false });
 
+            const materialsPad = root.querySelector('[data-orbit-pad="materials"]');
+            const alexPad = root.querySelector('[data-orbit-pad="alex"]');
+
             scene = sceneModule.createLogisticsScene(canvas, {
                 tier,
                 isDark,
                 npkTextureUrl,
+                homeStage: stage,
+                materialsPad: materialsPad instanceof HTMLElement ? materialsPad : null,
+                alexPad: alexPad instanceof HTMLElement ? alexPad : null,
                 onContextLost: () => {
                     teardown();
                     ensureFreshCanvas(stage);
@@ -346,11 +352,15 @@ export function mountImmersiveHome(root) {
                 if (!(pad instanceof HTMLElement)) {
                     return;
                 }
+                const padKind = pad.getAttribute('data-orbit-pad');
                 let dragging = false;
                 let lastX = 0;
                 let lastY = 0;
 
                 const onDown = (ev) => {
+                    if (scene && (padKind === 'materials' || padKind === 'alex')) {
+                        scene.setShowcaseMode(padKind, true);
+                    }
                     if (ev.target instanceof Element && ev.target.closest('button, a')) {
                         return;
                     }
@@ -397,6 +407,7 @@ export function mountImmersiveHome(root) {
             // Dengarkan event sorotan / pemilihan model 3D MTART
             const onMaterialEvent = (event) => {
                 if (scene && event.detail) {
+                    scene.setShowcaseMode('materials', true);
                     scene.highlightMaterial(event.detail);
                 }
             };

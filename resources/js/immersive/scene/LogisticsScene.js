@@ -146,16 +146,19 @@ export function createLogisticsScene(canvas, opts) {
     const tier = opts?.tier === 'high' ? 'high' : 'low';
     const onContextLostCallback = typeof opts?.onContextLost === 'function' ? opts.onContextLost : null;
     const npkTextureUrl = opts?.npkTextureUrl || '/images/materials/npk-pelangi.png';
+    const homeStage = opts?.homeStage instanceof HTMLElement ? opts.homeStage : canvas.parentElement;
+    const materialsPad = opts?.materialsPad instanceof HTMLElement ? opts.materialsPad : null;
+    const alexPad = opts?.alexPad instanceof HTMLElement ? opts.alexPad : null;
     let isDark = Boolean(opts?.isDark);
 
     const renderer = new WebGLRenderer({
         canvas,
-        antialias: tier === 'high',
+        antialias: true,
         alpha: true,
         powerPreference: 'high-performance',
     });
 
-    const maxDpr = tier === 'high' ? 1.75 : 1.25;
+    const maxDpr = tier === 'high' ? 2 : 1.75;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -256,7 +259,79 @@ export function createLogisticsScene(canvas, opts) {
     let resizeTimer = null;
     let disposed = false;
 
+    let activeHost = homeStage;
+    let resizeObserver = null;
+    let padVisibilityObserver = null;
+    const padVisibility = {
+        materials: 0,
+        alex: 0,
+    };
+
+    function isDockedInPad() {
+        return activeHost !== null && activeHost !== homeStage;
+    }
+
+    function applyShowcaseMode(mode) {
+        if (mode !== 'materials' && mode !== 'alex' && mode !== 'ambient') {
+            return;
+        }
+        showcaseMode = mode;
+        syncCanvasHost(showcaseMode);
+        updateStageAnchorPlacement();
+        applyDimStyle(currentDim);
+    }
+
+    function syncShowcaseByVisibility() {
+        if (!materialsPad && !alexPad) {
+            return;
+        }
+        const mVis = padVisibility.materials;
+        const aVis = padVisibility.alex;
+        if (mVis >= 0.04 || aVis >= 0.04) {
+            const preferred = aVis > mVis ? 'alex' : 'materials';
+            if (showcaseMode !== preferred) {
+                applyShowcaseMode(preferred);
+            }
+        } else if (showcaseMode !== 'ambient') {
+            applyShowcaseMode('ambient');
+        }
+    }
+
+    function syncCanvasHost(mode) {
+        let nextHost = homeStage;
+        if (mode === 'materials' && materialsPad) {
+            nextHost = materialsPad;
+        } else if (mode === 'alex' && alexPad) {
+            nextHost = alexPad;
+        }
+
+        if (nextHost && nextHost !== activeHost) {
+            activeHost = nextHost;
+            if (nextHost === homeStage) {
+                nextHost.appendChild(canvas);
+            } else {
+                nextHost.insertBefore(canvas, nextHost.firstChild);
+            }
+            if (resizeObserver) {
+                resizeObserver.disconnect();
+                resizeObserver.observe(nextHost);
+            }
+            handleResize();
+        }
+    }
+
     function updateStageAnchorPlacement() {
+        if (isDockedInPad()) {
+            if (showcaseMode === 'materials') {
+                showcaseAnchor.position.set(0, -0.68, 0);
+            } else if (showcaseMode === 'alex') {
+                showcaseAnchor.position.set(0, -0.32, 0);
+            } else {
+                showcaseAnchor.position.set(0, -0.8, 0);
+            }
+            return;
+        }
+
         const isDesktop = lastWidth >= 1024;
         if (showcaseMode === 'materials') {
             showcaseAnchor.position.set(isDesktop ? 1.38 : 0, isDesktop ? -0.95 : -0.45, 0);
@@ -268,6 +343,10 @@ export function createLogisticsScene(canvas, opts) {
     }
 
     function applyDimStyle(amount) {
+        if (isDockedInPad()) {
+            canvas.style.opacity = '1';
+            return;
+        }
         const clamped = Math.max(0, Math.min(1, amount));
         canvas.style.opacity = String(1 - clamped * 0.78);
     }
@@ -296,17 +375,24 @@ export function createLogisticsScene(canvas, opts) {
             applyDimStyle(currentDim);
         }
 
-        ambientParticles.update(elapsed);
+        ambientParticles.points.visible = !isDockedInPad();
+        if (ambientParticles.points.visible) {
+            ambientParticles.update(elapsed);
+        }
 
         const targetShowcaseScale = showcaseMode === 'ambient' ? 0 : 1;
-        currentShowcaseScale += (targetShowcaseScale - currentShowcaseScale) * 0.11;
+        currentShowcaseScale += (targetShowcaseScale - currentShowcaseScale) * 0.14;
 
         const showStage = currentShowcaseScale > 0.015;
         showcaseAnchor.visible = showStage;
 
         if (showStage) {
             const aspect = lastWidth / Math.max(lastHeight, 1);
-            const responsiveBaseScale = lastWidth >= 1024 ? 1.0 : Math.min(0.84, Math.max(0.54, aspect * 1.12));
+            const responsiveBaseScale = isDockedInPad()
+                ? Math.min(1.06, Math.max(0.76, aspect * 0.96))
+                : lastWidth >= 1024
+                  ? 1.0
+                  : Math.min(0.84, Math.max(0.54, aspect * 1.12));
             showcaseAnchor.scale.setScalar(currentShowcaseScale * responsiveBaseScale);
             updateStageAnchorPlacement();
 
@@ -345,10 +431,17 @@ export function createLogisticsScene(canvas, opts) {
         }
 
         const aspect = lastWidth / Math.max(lastHeight, 1);
-        camera.position.x = smoothPointerX * 0.25;
-        camera.position.y = 2.18 + smoothPointerY * 0.16;
-        camera.position.z = lastWidth >= 1024 ? 6.35 : Math.max(7.2, 4.1 / Math.max(aspect, 0.42));
-        lookAtVec.set(0, 0.15, 0);
+        if (isDockedInPad()) {
+            camera.position.x = smoothPointerX * 0.22;
+            camera.position.y = 1.92 + smoothPointerY * 0.14;
+            camera.position.z = Math.max(5.55, 5.1 / Math.max(aspect, 0.72));
+            lookAtVec.set(0, 0.28, 0);
+        } else {
+            camera.position.x = smoothPointerX * 0.25;
+            camera.position.y = 2.18 + smoothPointerY * 0.16;
+            camera.position.z = lastWidth >= 1024 ? 6.35 : Math.max(7.2, 4.1 / Math.max(aspect, 0.42));
+            lookAtVec.set(0, 0.15, 0);
+        }
         camera.lookAt(lookAtVec);
 
         renderer.render(scene, camera);
@@ -396,6 +489,36 @@ export function createLogisticsScene(canvas, opts) {
         }
     };
 
+    if (typeof window.ResizeObserver === 'function') {
+        resizeObserver = new window.ResizeObserver(() => handleResize());
+        if (activeHost) {
+            resizeObserver.observe(activeHost);
+        }
+    }
+
+    if (typeof window.IntersectionObserver === 'function' && (materialsPad || alexPad)) {
+        padVisibilityObserver = new window.IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    const ratio = entry.isIntersecting ? entry.intersectionRatio : 0;
+                    if (entry.target === materialsPad) {
+                        padVisibility.materials = ratio;
+                    } else if (entry.target === alexPad) {
+                        padVisibility.alex = ratio;
+                    }
+                });
+                syncShowcaseByVisibility();
+            },
+            { threshold: [0, 0.05, 0.15, 0.3, 0.5, 0.75, 1] }
+        );
+        if (materialsPad) {
+            padVisibilityObserver.observe(materialsPad);
+        }
+        if (alexPad) {
+            padVisibilityObserver.observe(alexPad);
+        }
+    }
+
     window.addEventListener('resize', onWindowResize, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
     canvas.addEventListener('webglcontextlost', onContextLost, false);
@@ -410,20 +533,41 @@ export function createLogisticsScene(canvas, opts) {
             rafId = window.requestAnimationFrame(renderLoop);
         },
         setChapter(chapterIndex) {
+            let nextMode = 'ambient';
             if (chapterIndex === 5) {
-                showcaseMode = 'materials';
+                nextMode = 'materials';
             } else if (chapterIndex === 6) {
-                showcaseMode = 'alex';
-            } else {
-                showcaseMode = 'ambient';
+                nextMode = 'alex';
             }
-            updateStageAnchorPlacement();
+
+            // Hormati visibilitas kartu showcase yang benar-benar tampil di layar (penting di mobile)
+            if (padVisibilityObserver) {
+                if (nextMode === 'alex' && padVisibility.materials > padVisibility.alex + 0.04) {
+                    nextMode = 'materials';
+                } else if (nextMode === 'materials' && padVisibility.alex > padVisibility.materials + 0.04) {
+                    nextMode = 'alex';
+                } else if (nextMode === 'ambient' && (padVisibility.materials >= 0.05 || padVisibility.alex >= 0.05)) {
+                    nextMode = padVisibility.alex > padVisibility.materials ? 'alex' : 'materials';
+                }
+            }
+
+            applyShowcaseMode(nextMode);
         },
-        setShowcaseMode(mode) {
-            if (mode === 'materials' || mode === 'alex' || mode === 'ambient') {
-                showcaseMode = mode;
-                updateStageAnchorPlacement();
+        setShowcaseMode(mode, force = false) {
+            if (mode !== 'materials' && mode !== 'alex' && mode !== 'ambient') {
+                return;
             }
+            let nextMode = mode;
+            if (!force && padVisibilityObserver) {
+                if (nextMode === 'alex' && padVisibility.materials > padVisibility.alex + 0.04) {
+                    nextMode = 'materials';
+                } else if (nextMode === 'materials' && padVisibility.alex > padVisibility.materials + 0.04) {
+                    nextMode = 'alex';
+                } else if (nextMode === 'ambient' && (padVisibility.materials >= 0.05 || padVisibility.alex >= 0.05)) {
+                    nextMode = padVisibility.alex > padVisibility.materials ? 'alex' : 'materials';
+                }
+            }
+            applyShowcaseMode(nextMode);
         },
         highlightMaterial(code) {
             if (code && MATERIAL_CODES.includes(code)) {
@@ -459,6 +603,18 @@ export function createLogisticsScene(canvas, opts) {
             if (resizeTimer) {
                 window.clearTimeout(resizeTimer);
                 resizeTimer = null;
+            }
+
+            if (resizeObserver) {
+                resizeObserver.disconnect();
+                resizeObserver = null;
+            }
+            if (padVisibilityObserver) {
+                padVisibilityObserver.disconnect();
+                padVisibilityObserver = null;
+            }
+            if (homeStage && canvas.parentElement !== homeStage) {
+                homeStage.appendChild(canvas);
             }
 
             window.removeEventListener('resize', onWindowResize);

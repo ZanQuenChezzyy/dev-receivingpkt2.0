@@ -2399,9 +2399,9 @@
                 <div class="lg:col-span-7 lg:sticky lg:top-24">
                     <div
                         data-orbit-pad="materials"
-                        class="alpine-orbit-pad rounded-3xl border border-white/18 bg-[#0D1B38]/28 backdrop-blur-[2px] min-h-[380px] sm:min-h-[460px] lg:min-h-[540px] p-5 flex flex-col justify-between"
+                        class="alpine-orbit-pad rounded-3xl overflow-hidden border border-white/20 bg-[#081326]/72 backdrop-blur-md min-h-[400px] sm:min-h-[460px] lg:min-h-[540px] p-5 flex flex-col justify-between shadow-2xl"
                     >
-                        <div class="flex items-center justify-between gap-3">
+                        <div class="relative z-10 flex items-center justify-between gap-3">
                             <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/78 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white shadow-lg">
                                 <span class="w-2 h-2 rounded-full bg-[#F47920]"></span>
                                 <span x-text="labels[active]">ZSP · 3D Sparepart (Roda Gigi, Bearing &amp; Katup)</span>
@@ -2441,7 +2441,7 @@
                             </p>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                        <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-2">
                             <span class="alpine-orbit-only inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
                                 <svg class="w-3.5 h-3.5 text-[#FDBA74]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                 <span>{{ __('Geser area ini untuk memutar objek 3D') }}</span>
@@ -2565,9 +2565,9 @@
                 <div class="lg:col-span-6">
                     <div
                         data-orbit-pad="alex"
-                        class="alpine-orbit-pad rounded-3xl border border-white/18 bg-[#0D1B38]/24 backdrop-blur-[2px] min-h-[340px] sm:min-h-[420px] p-5 flex flex-col justify-between"
+                        class="alpine-orbit-pad rounded-3xl overflow-hidden border border-white/20 bg-[#081326]/72 backdrop-blur-md min-h-[360px] sm:min-h-[420px] p-5 flex flex-col justify-between shadow-2xl"
                     >
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="relative z-10 flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0D1B38]/78 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white">
                                 <span class="w-2 h-2 rounded-full bg-sky-400"></span>
                                 <span>{{ __('3D Drone Inspeksi & Telemetri ALEX') }}</span>
@@ -2579,7 +2579,7 @@
                             <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Pemindaian status PO/DO, lokasi rak gudang, dan panduan pengajuan MIR Departemen PP&P.') }}</p>
                         </div>
 
-                        <div class="alpine-orbit-only flex items-center justify-between gap-2">
+                        <div class="relative z-10 alpine-orbit-only flex items-center justify-between gap-2">
                             <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0D1B38]/75 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-slate-200">
                                 <span>{{ __('Geser untuk memutar 3D Drone Inspeksi ALEX') }}</span>
                             </span>

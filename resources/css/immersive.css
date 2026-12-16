@@ -40,11 +40,12 @@
 #immersive-stage canvas[data-webgl-canvas] {
     position: absolute;
     inset: 0;
-    z-index: 3;
+    z-index: 6;
     display: block;
     width: 100%;
     height: 100%;
     opacity: 1;
+    pointer-events: none;
     transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -526,9 +527,23 @@ html.immersive-active .alpine-sticky-header {
 /* Kartu khusus showcase 3D drag-to-orbit (#tipe-material & ALEX) */
 .alpine-orbit-pad {
     position: relative;
+    isolation: isolate;
     cursor: grab;
     touch-action: pan-y;
     user-select: none;
+}
+
+/* Kanvas WebGL yang di-dock langsung di dalam panggung showcase berada di DEPAN kaca latar (tanpa blur)
+   dan di BELAKANG tombol/label kontrol (z-10) sehingga 3D tampil tajam & tidak tertutup komponen lain */
+.alpine-orbit-pad > canvas[data-webgl-canvas] {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+    opacity: 1 !important;
+    pointer-events: none;
 }
 
 .alpine-orbit-pad:active {
