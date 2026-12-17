@@ -686,6 +686,7 @@ class SparepartTransmittalHandoverService
 
         $hasDetailsTable = Schema::hasTable('material_issue_details');
         $hasMasterUsersTable = Schema::hasTable('sparepart_master_users');
+        $hasStatusColumn = Schema::hasColumn('material_issues', 'status');
 
         foreach ($items as $item) {
             $batchItem = $item->batchItem;
@@ -709,7 +710,14 @@ class SparepartTransmittalHandoverService
                 $details = MaterialIssueDetail::query()
                     ->with('materialIssue')
                     ->where('delivery_order_receipt_detail_id', $doDetailId)
-                    ->whereHas('materialIssue')
+                    ->whereHas('materialIssue', function (Builder $q) use ($hasStatusColumn): void {
+                        if ($hasStatusColumn) {
+                            $q->where(function (Builder $sub): void {
+                                $sub->whereNull('status')
+                                    ->orWhere('status', '!=', MaterialIssue::STATUS_DRAFT);
+                            });
+                        }
+                    })
                     ->orderBy('id')
                     ->get();
 
@@ -728,7 +736,13 @@ class SparepartTransmittalHandoverService
             if ($matchedEntries->isEmpty() && $hasDetailsTable && ($doReceiptId || $poNumber !== '') && ($materialCode !== '' || $itemNo !== '')) {
                 $details = MaterialIssueDetail::query()
                     ->with('materialIssue')
-                    ->whereHas('materialIssue', function (Builder $q) use ($doReceiptId, $poNumber): void {
+                    ->whereHas('materialIssue', function (Builder $q) use ($doReceiptId, $poNumber, $hasStatusColumn): void {
+                        if ($hasStatusColumn) {
+                            $q->where(function (Builder $statusSub): void {
+                                $statusSub->whereNull('status')
+                                    ->orWhere('status', '!=', MaterialIssue::STATUS_DRAFT);
+                            });
+                        }
                         $q->where(function (Builder $sub) use ($doReceiptId, $poNumber): void {
                             if ($doReceiptId) {
                                 $sub->orWhere('delivery_order_receipt_id', $doReceiptId);
@@ -765,6 +779,12 @@ class SparepartTransmittalHandoverService
             // 3. Fallback MIR Manual (tanpa baris detail) yang terhubung ke DO / PO yang sama
             if ($matchedEntries->isEmpty() && ($doReceiptId || $poNumber !== '')) {
                 $manualMirs = MaterialIssue::query()
+                    ->when($hasStatusColumn, function (Builder $q): void {
+                        $q->where(function (Builder $sub): void {
+                            $sub->whereNull('status')
+                                ->orWhere('status', '!=', MaterialIssue::STATUS_DRAFT);
+                        });
+                    })
                     ->where(function (Builder $q) use ($doReceiptId, $poNumber): void {
                         if ($doReceiptId) {
                             $q->orWhere('delivery_order_receipt_id', $doReceiptId);

@@ -51,8 +51,23 @@
                 </span>
             </div>
 
-            <!-- Header Action Button: Buka Panduan Pengisian -->
-            <div class="mt-5 flex justify-center">
+            <!-- Header Action Buttons: Daftar Draft MIR & Panduan Pengisian -->
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                @if ($hasDraftSupport)
+                    <button type="button" wire:click="openDraftListModal"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 dark:bg-slate-900/80 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-white/15 text-slate-800 dark:text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+                        <svg class="w-4 h-4 text-[#0A4F86] dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span>{{ __('Daftar Draft MIR') }}</span>
+                        @if ($draftCount > 0)
+                            <span class="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-[#F47920] text-white text-[11px] font-black">
+                                {{ $draftCount }}
+                            </span>
+                        @endif
+                    </button>
+                @endif
+
                 <button type="button" @click.prevent="startTour()"
                     class="uiverse-outline-btn px-4.5 py-2 rounded-full text-slate-800 dark:text-white text-xs cursor-pointer">
                     <span class="text-amber-500">💡</span>
@@ -90,6 +105,32 @@
             ...mirFormMethods()
         }"
         @signature-updated.window="onSignatureChange($event.detail)"
+        @draft-loaded.window="
+            diminta_oleh = $event.detail.diminta_oleh ?? '';
+            npk = $event.detail.npk ?? '';
+            no_hp = $event.detail.no_hp ?? '';
+            departemen = $event.detail.departemen ?? '';
+            bagian = $event.detail.bagian ?? '';
+            hasDimintaSig = Boolean($event.detail.hasDimintaSig);
+            hasDisetujuiSig = Boolean($event.detail.hasDisetujuiSig);
+            hasDiserahkanSig = Boolean($event.detail.hasDiserahkanSig);
+            triggerToast(@js(__('Draft :code berhasil dimuat beserta data dan tanda tangan tersimpan.')).replace(':code', ($event.detail.draftCode || '')), 'success');
+        "
+        @draft-saved.window="
+            triggerToast(@js(__('Draft MIR :code berhasil disimpan.')).replace(':code', ($event.detail.draftCode || '')), 'success');
+        "
+        @draft-deleted.window="
+            triggerToast(@js(__('Draft MIR berhasil dihapus.')), 'info');
+        "
+        @draft-not-found.window="
+            triggerToast($event.detail.message || @js(__('Draft MIR tidak ditemukan.')), 'warning');
+        "
+        @copy-draft-link.window="
+            if ($event.detail && $event.detail.url) {
+                navigator.clipboard?.writeText($event.detail.url);
+                triggerToast(@js(__('Tautan draft berhasil disalin.')), 'success');
+            }
+        "
         @item-added.window="
             triggerToast(@js(__('Baris material #:row berhasil ditambahkan!')).replace(':row', ($event.detail.itemIndex || '')), 'success');
             setTimeout(() => {
@@ -158,6 +199,53 @@
                     <span x-text="toastMessage"></span>
                 </div>
             </div>
+
+            <!-- Active Draft Banner -->
+            @if ($activeDraftId && $activeDraftCode !== '')
+                <div class="mb-6 p-4 sm:p-5 rounded-2xl bg-sky-50/90 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-500/30 shadow-xs">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[11px] font-bold">
+                                    {{ __('Mode Draft') }}
+                                </span>
+                                <span class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                                    {{ $activeDraftCode }}
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-600 dark:text-slate-300">
+                                {{ __('Data dan tanda tangan sebelumnya sudah dimuat. Lengkapi kolom yang tersisa lalu kirim MIR saat pengambilan barang.') }}
+                            </p>
+                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold {{ !empty($diminta_signature) ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-300' }}">
+                                    {{ !empty($diminta_signature) ? '✓ TTD Peminta Tersimpan' : 'TTD Peminta Belum Ada' }}
+                                </span>
+                                @if ($requiresIstekSignature || !empty($disetujui_signature))
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold {{ !empty($disetujui_signature) ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' }}">
+                                        {{ !empty($disetujui_signature) ? '✓ TTD ISTEK Tersimpan' : 'TTD ISTEK Belum Ada' }}
+                                    </span>
+                                @endif
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold {{ !empty($diserahkan_signature) ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-300' }}">
+                                    {{ !empty($diserahkan_signature) ? '✓ TTD Receiving Tersimpan' : 'Menunggu TTD Receiving' }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button"
+                                @click="$dispatch('copy-draft-link', { url: @js(route('frontend.mir.create', ['draft' => $activeDraftCode])) })"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                                {{ __('Salin Link') }}
+                            </button>
+                            <button type="button" wire:click="cancelActiveDraft"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer transition-colors">
+                                {{ __('Buat Baru') }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             <!-- STEPPER INDICATOR (Mobile Friendly & Desktop Progress Bar - Click to Navigate) -->
             <div class="mb-10 relative z-10">
@@ -815,7 +903,7 @@
                         </div>
                     @endif
 
-                    <div class="grid grid-cols-1 {{ $requiresIstekSignature ? 'md:grid-cols-3' : 'md:grid-cols-2' }} gap-6 sm:gap-8">
+                    <div class="grid grid-cols-1 {{ ($requiresIstekSignature || !empty($disetujui_signature)) ? 'md:grid-cols-3' : 'md:grid-cols-2' }} gap-6 sm:gap-8">
                         
                         <!-- Panel 1: Tanda Tangan Peminta -->
                         <div class="p-5 rounded-2xl bg-slate-50/70 dark:bg-black/20 border border-slate-200/60 dark:border-white/5 flex flex-col justify-between" data-tour="ttd-peminta">
@@ -837,7 +925,7 @@
                                 </div>
                             </div>
 
-                            <div>
+                            <div wire:key="sig-peminta-{{ $activeDraftId ?? 'new' }}">
                                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                                     {{ __('Tanda Tangan Peminta') }} <span class="text-red-500">*</span>
                                 </label>
@@ -849,8 +937,8 @@
                             </div>
                         </div>
 
-                        <!-- Panel 2: Tanda Tangan ISTEK (Khusus jika ada barang belum GRS) -->
-                        @if ($requiresIstekSignature)
+                        <!-- Panel 2: Tanda Tangan ISTEK (Khusus jika ada barang belum GRS atau sudah ada TTD ISTEK di draft) -->
+                        @if ($requiresIstekSignature || !empty($disetujui_signature))
                             <div class="p-5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border-2 border-amber-300 dark:border-amber-500/40 flex flex-col justify-between shadow-xs" data-tour="ttd-istek">
                                 <div>
                                     <div class="flex items-center justify-between mb-3 pb-3 border-b border-amber-200/80 dark:border-amber-500/20">
@@ -892,7 +980,7 @@
                                     </div>
                                 </div>
 
-                                <div>
+                                <div wire:key="sig-istek-{{ $activeDraftId ?? 'new' }}">
                                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                                         {{ __('Tanda Tangan ISTEK') }} <span class="text-red-500">*</span>
                                     </label>
@@ -954,7 +1042,7 @@
                                 </div>
                             </div>
 
-                            <div>
+                            <div wire:key="sig-receiving-{{ $activeDraftId ?? 'new' }}">
                                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
                                     {{ __('Tanda Tangan Receiving') }} <span class="text-red-500">*</span>
                                 </label>
@@ -994,6 +1082,17 @@
                     </label>
                 </div>
 
+                @error('submit')
+                    <div class="mb-4 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-500/30 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300">
+                        {{ $message }}
+                    </div>
+                @enderror
+                @error('draft')
+                    <div class="mb-4 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-500/30 text-xs sm:text-sm font-semibold text-red-700 dark:text-red-300">
+                        {{ $message }}
+                    </div>
+                @enderror
+
                 <!-- Action Buttons (Unified for PC & Mobile - Never Hidden, Disabled when Incomplete) -->
                 <div class="pt-6 border-t border-slate-200/60 dark:border-white/10 flex flex-col-reverse sm:flex-row items-center justify-between gap-4">
                     <a href="{{ url('/') }}" wire:navigate
@@ -1002,27 +1101,44 @@
                     </a>
 
                     <div class="w-full sm:w-auto flex flex-col items-center sm:items-end gap-2">
-                        <button type="button"
-                            @click="handleFormSubmit()"
-                            wire:loading.attr="disabled"
-                            wire:target="confirmSubmit"
-                            :class="isFormReady() 
-                                ? 'text-white bg-gradient-to-r from-[#F47920] to-[#BE5A27] hover:from-orange-500 hover:to-orange-700 shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:-translate-y-0.5 active:scale-98 cursor-pointer' 
-                                : 'text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/50 hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer shadow-none'"
-                            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 sm:px-12 py-3.5 sm:py-4 text-sm sm:text-base font-black rounded-2xl transition-all duration-300">
-                            
-                            <template x-if="isFormReady()">
-                                <svg wire:loading.remove wire:target="confirmSubmit" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                            </template>
-                            <template x-if="!isFormReady()">
-                                <svg class="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            </template>
+                        <div class="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+                            @if ($hasDraftSupport)
+                                <button type="button"
+                                    wire:click="saveDraft"
+                                    wire:loading.attr="disabled"
+                                    wire:target="saveDraft"
+                                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 sm:py-4 text-xs sm:text-sm font-bold rounded-2xl border border-sky-300 dark:border-sky-500/40 bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-sky-900/50 text-[#0A4F86] dark:text-sky-300 transition-all cursor-pointer">
+                                    <svg wire:loading.remove wire:target="saveDraft" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                                    </svg>
+                                    <svg wire:loading wire:target="saveDraft" class="animate-spin h-4 w-4 text-current" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                    <span wire:loading.remove wire:target="saveDraft">{{ $activeDraftId ? __('Perbarui Draft') : __('Simpan Draft') }}</span>
+                                    <span wire:loading wire:target="saveDraft">{{ __('Menyimpan Draft...') }}</span>
+                                </button>
+                            @endif
 
-                            <svg wire:loading wire:target="confirmSubmit" class="animate-spin h-5 w-5 text-current" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                            <button type="button"
+                                @click="handleFormSubmit()"
+                                wire:loading.attr="disabled"
+                                wire:target="confirmSubmit"
+                                :class="isFormReady() 
+                                    ? 'text-white bg-gradient-to-r from-[#F47920] to-[#BE5A27] hover:from-orange-500 hover:to-orange-700 shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40 hover:-translate-y-0.5 active:scale-98 cursor-pointer' 
+                                    : 'text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/50 hover:bg-amber-100 dark:hover:bg-amber-900/40 cursor-pointer shadow-none'"
+                                class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 sm:px-12 py-3.5 sm:py-4 text-sm sm:text-base font-black rounded-2xl transition-all duration-300">
+                                
+                                <template x-if="isFormReady()">
+                                    <svg wire:loading.remove wire:target="confirmSubmit" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                </template>
+                                <template x-if="!isFormReady()">
+                                    <svg class="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </template>
 
-                            <span wire:loading.remove wire:target="confirmSubmit" x-text="isFormReady() ? '{{ __('Kirim MIR') }}' : '{{ __('Lengkapi & Kirim MIR') }}'"></span>
-                            <span wire:loading wire:target="confirmSubmit">{{ __('Memvalidasi Formulir...') }}</span>
-                        </button>
+                                <svg wire:loading wire:target="confirmSubmit" class="animate-spin h-5 w-5 text-current" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+
+                                <span wire:loading.remove wire:target="confirmSubmit" x-text="isFormReady() ? '{{ __('Kirim MIR') }}' : '{{ __('Lengkapi & Kirim MIR') }}'"></span>
+                                <span wire:loading wire:target="confirmSubmit">{{ __('Memvalidasi Formulir...') }}</span>
+                            </button>
+                        </div>
 
                         <div x-show="!isFormReady() && getFirstMissingField()" 
                              @click="focusFirstMissingField()"
@@ -1062,8 +1178,24 @@
                         </template>
                     </div>
 
-                    <!-- Right: Tombol Kirim Sticky -->
+                    <!-- Right: Tombol Simpan Draft & Kirim Sticky -->
                     <div class="flex items-center gap-2 shrink-0">
+                        @if ($hasDraftSupport)
+                            <button type="button"
+                                wire:click="saveDraft"
+                                wire:loading.attr="disabled"
+                                wire:target="saveDraft"
+                                class="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-full border border-sky-500/35 bg-sky-500/10 hover:bg-sky-500/20 text-[#0A4F86] dark:text-sky-300 active:scale-95 transition-all duration-200 cursor-pointer">
+                                <svg wire:loading.remove wire:target="saveDraft" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                                </svg>
+                                <svg wire:loading wire:target="saveDraft" class="animate-spin h-4 w-4 text-current" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                                <span wire:loading.remove wire:target="saveDraft" class="hidden sm:inline">{{ $activeDraftId ? __('Perbarui Draft') : __('Simpan Draft') }}</span>
+                                <span wire:loading.remove wire:target="saveDraft" class="sm:hidden">{{ __('Draft') }}</span>
+                                <span wire:loading wire:target="saveDraft">{{ __('Menyimpan...') }}</span>
+                            </button>
+                        @endif
+
                         <button type="button"
                             @click="handleFormSubmit()"
                             wire:loading.attr="disabled"
@@ -1156,13 +1288,181 @@
                     <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                 </div>
                 <h3 class="text-xl font-black text-slate-800 dark:text-white mb-2">{{ __('Pengajuan Berhasil!') }}</h3>
+                @if ($lastSubmittedMirNumber !== '')
+                    <div class="inline-block px-3 py-1 rounded-full bg-slate-100 dark:bg-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 mb-3">
+                        {{ $lastSubmittedMirNumber }}
+                    </div>
+                @endif
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mb-6 font-medium">
                     {{ __('Dokumen Material Issue Request (MIR) telah berhasil dibuat dan disimpan ke sistem database gudang Receiving.') }}
                 </p>
                 <button type="button" wire:click="$set('showSuccessMessage', false)"
-                    class="w-full py-3 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-md shadow-emerald-600/30">
+                    class="w-full py-3 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-all shadow-md shadow-emerald-600/30 cursor-pointer">
                     {{ __('Selesai') }}
                 </button>
+            </div>
+        </div>
+    @endif
+
+    <!-- Draft Saved Modal -->
+    @if ($showDraftSavedModal)
+        <div x-data="{}" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div class="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" wire:click="$set('showDraftSavedModal', false)"></div>
+            <div class="relative bg-white dark:bg-slate-900 w-full max-w-md rounded-3xl p-6 sm:p-8 text-center shadow-2xl border border-slate-200 dark:border-white/10">
+                <div class="w-14 h-14 bg-sky-100 dark:bg-sky-500/20 text-[#0A4F86] dark:text-sky-400 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-black text-slate-800 dark:text-white mb-2">{{ __('Draft MIR Tersimpan') }}</h3>
+                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-500/30 text-sm font-extrabold text-[#0A4F86] dark:text-sky-300 mb-3">
+                    <span>{{ $lastSavedDraftCode }}</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-5 leading-relaxed">
+                    {{ __('Data formulir dan tanda tangan yang sudah dibubuhkan (termasuk tanda tangan ISTEK) tersimpan di sistem. Saat pengambilan barang malam hari, buka kembali draft ini melalui tombol Daftar Draft MIR atau tautan langsung di bawah.') }}
+                </p>
+
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button type="button"
+                        @click="$dispatch('copy-draft-link', { url: @js(route('frontend.mir.create', ['draft' => $lastSavedDraftCode])) })"
+                        class="flex-1 py-3 px-4 text-xs sm:text-sm font-bold text-[#0A4F86] dark:text-sky-300 bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/50 border border-sky-200 dark:border-sky-500/30 rounded-xl transition-colors cursor-pointer">
+                        {{ __('Salin Link Draft') }}
+                    </button>
+                    <button type="button" wire:click="$set('showDraftSavedModal', false)"
+                        class="flex-1 py-3 px-4 text-xs sm:text-sm font-bold text-white bg-[#0A4F86] hover:bg-[#083f6c] rounded-xl transition-colors cursor-pointer">
+                        {{ __('Tutup') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Saved Drafts List Modal -->
+    @if ($showDraftListModal)
+        <div x-data="{}" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <div class="absolute inset-0 bg-slate-900/70 backdrop-blur-sm" wire:click="$set('showDraftListModal', false)"></div>
+            <div class="relative bg-white dark:bg-slate-900 w-full max-w-2xl max-h-[85vh] flex flex-col rounded-3xl shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden">
+                <!-- Modal Header -->
+                <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">{{ __('Daftar Draft MIR Tersimpan') }}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ __('Pilih draft untuk melanjutkan pengisian dan tanda tangan saat pengambilan barang.') }}</p>
+                    </div>
+                    <button type="button" wire:click="$set('showDraftListModal', false)"
+                        class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <!-- Search Input -->
+                <div class="px-5 sm:px-6 py-3 border-b border-slate-200/70 dark:border-white/10 bg-slate-50/70 dark:bg-black/20">
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input type="text" wire:model.live.debounce.300ms="draftSearch"
+                            placeholder="{{ __('Cari kode draft, nomor PO, nama peminta, NPK, atau nama ISTEK...') }}"
+                            class="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm font-medium rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+                    </div>
+                </div>
+
+                <!-- Draft List Body -->
+                <div class="p-5 sm:p-6 overflow-y-auto space-y-3 flex-1">
+                    @forelse ($savedDrafts as $draft)
+                        @php
+                            $draftPo = $draft->purchaseOrderIssued?->purchase_order_no ?: ($draft->po_number ?: '-');
+                            $draftItems = is_array($draft->draft_payload['details'] ?? null)
+                                ? collect($draft->draft_payload['details'])->filter(fn ($r) => !empty($r['delivery_order_receipt_detail_id']))->count()
+                                : 0;
+                            $savedTime = ($draft->draft_saved_at ?? $draft->updated_at)?->timezone('Asia/Makassar')->format('d/m/Y H:i');
+                            $isCurrent = $activeDraftId === $draft->id;
+                        @endphp
+                        <div class="p-4 rounded-2xl border transition-all {{ $isCurrent ? 'border-sky-400 bg-sky-50/60 dark:bg-sky-950/30' : 'border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.02]' }}">
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                <div class="space-y-1.5 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+                                            {{ $draft->draft_code ?? ('Draft #'.$draft->id) }}
+                                        </span>
+                                        <span class="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-white/10 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                                            PO {{ $draftPo }}
+                                        </span>
+                                        @if ($draftItems > 0)
+                                            <span class="px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-500/20 text-[11px] font-bold text-[#BE5A27] dark:text-orange-300">
+                                                {{ $draftItems }} Item
+                                            </span>
+                                        @endif
+                                        @if ($isCurrent)
+                                            <span class="px-2 py-0.5 rounded-md bg-sky-600 text-white text-[10px] font-bold">
+                                                {{ __('Sedang Dibuka') }}
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    <div class="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap gap-x-3 gap-y-1">
+                                        <span><strong>Peminta:</strong> {{ $draft->diminta_oleh ?: '-' }} {{ $draft->npk ? '('.$draft->npk.')' : '' }}</span>
+                                        @if ($draft->departemen)
+                                            <span><strong>Dept:</strong> {{ $draft->departemen }}</span>
+                                        @endif
+                                        @if ($draft->disetujui_oleh)
+                                            <span><strong>ISTEK:</strong> {{ $draft->disetujui_oleh }}</span>
+                                        @endif
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                        @if (!empty($draft->disetujui_signature))
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                                ✓ TTD ISTEK Tersimpan
+                                            </span>
+                                        @endif
+                                        @if (!empty($draft->diminta_signature))
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                                ✓ TTD Peminta Tersimpan
+                                            </span>
+                                        @endif
+                                        @if (!empty($draft->diserahkan_signature))
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                                                ✓ TTD Receiving Tersimpan
+                                            </span>
+                                        @endif
+                                        @if ($savedTime)
+                                            <span class="text-[11px] text-slate-400">
+                                                Disimpan {{ $savedTime }} WITA
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-wrap sm:flex-col items-stretch gap-1.5 shrink-0">
+                                    <button type="button" wire:click="loadDraft({{ $draft->id }})"
+                                        class="px-3.5 py-2 rounded-xl bg-[#0A4F86] hover:bg-[#083f6c] text-white text-xs font-bold transition-colors cursor-pointer">
+                                        {{ __('Lanjutkan Draft') }}
+                                    </button>
+                                    <div class="flex items-center gap-1.5">
+                                        @if (!empty($draft->draft_code))
+                                            <button type="button"
+                                                @click="$dispatch('copy-draft-link', { url: @js(route('frontend.mir.create', ['draft' => $draft->draft_code])) })"
+                                                class="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-600 dark:text-slate-300 transition-colors cursor-pointer">
+                                                {{ __('Salin Link') }}
+                                            </button>
+                                        @endif
+                                        <button type="button"
+                                            wire:click="deleteDraft({{ $draft->id }})"
+                                            wire:confirm="{{ __('Hapus draft MIR ini? Tanda tangan yang tersimpan di draft ini juga akan dihapus.') }}"
+                                            class="px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-900/50 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-500/30 text-[11px] font-semibold transition-colors cursor-pointer">
+                                            {{ __('Hapus') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="py-10 text-center">
+                            <p class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-1">{{ __('Belum ada Draft MIR tersimpan') }}</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                {{ __('Gunakan tombol Simpan Draft di formulir untuk menyimpan pengisian sementara beserta tanda tangan ISTEK untuk pengambilan malam hari.') }}
+                            </p>
+                        </div>
+                    @endforelse
+                </div>
             </div>
         </div>
     @endif

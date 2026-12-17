@@ -16,6 +16,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema as DbSchema;
 use UnitEnum;
 
 class ReceivingMaterialIssueResource extends Resource
@@ -93,8 +94,17 @@ class ReceivingMaterialIssueResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
+        $query = parent::getEloquentQuery()
             ->with(['purchaseOrderIssued', 'createdBy', 'materialIssueDetails.deliveryOrderReceiptDetail.locationReceiving']);
+
+        if (DbSchema::hasColumn('material_issues', 'status')) {
+            $query->where(function (Builder $sub): void {
+                $sub->whereNull('status')
+                    ->orWhere('status', '!=', MaterialIssue::STATUS_DRAFT);
+            });
+        }
+
+        return $query;
     }
 
     public static function infolist(Schema $schema): Schema

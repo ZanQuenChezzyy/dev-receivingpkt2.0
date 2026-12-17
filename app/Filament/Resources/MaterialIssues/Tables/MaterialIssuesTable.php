@@ -28,6 +28,7 @@ use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ColumnGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -42,6 +43,13 @@ class MaterialIssuesTable
         return $table
             ->columns([
                 ColumnGroup::make('Informasi Dokumen', [
+                    TextColumn::make('status')
+                        ->label('Status')
+                        ->badge()
+                        ->visible(fn (): bool => Schema::hasColumn('material_issues', 'status'))
+                        ->color(fn (?string $state): string => $state === MaterialIssue::STATUS_DRAFT ? 'warning' : 'success')
+                        ->formatStateUsing(fn (?string $state): string => $state === MaterialIssue::STATUS_DRAFT ? 'Draft' : 'Final'),
+
                     TextColumn::make('jenis_mir')
                         ->label('Jenis')
                         ->badge()
@@ -53,15 +61,26 @@ class MaterialIssuesTable
                         ->formatStateUsing(fn (string $state): string => ucfirst($state)),
 
                     TextColumn::make('mir_number')
-                        ->label('No. MIR')
+                        ->label('No. MIR / Draft')
                         ->icon('heroicon-m-document-duplicate')
                         ->iconColor('primary')
                         ->color('primary')
                         ->weight(FontWeight::Bold)
-                        ->searchable()
+                        ->searchable(query: function (Builder $query, string $search): void {
+                            $query->where('mir_number', 'like', "%{$search}%");
+                            if (Schema::hasColumn('material_issues', 'draft_code')) {
+                                $query->orWhere('draft_code', 'like', "%{$search}%");
+                            }
+                        })
                         ->copyable()
                         ->sortable()
-                        ->formatStateUsing(fn ($state, $record) => $record->jenis_mir === 'manual' ? 'MIR Manual' : $state),
+                        ->getStateUsing(function (MaterialIssue $record): ?string {
+                            if ($record->isDraft()) {
+                                return $record->draft_code ?: ('Draft #'.$record->id);
+                            }
+
+                            return $record->jenis_mir === 'manual' ? 'MIR Manual' : $record->mir_number;
+                        }),
 
                     TextColumn::make('tanggal')
                         ->label('Tanggal')
@@ -138,9 +157,27 @@ class MaterialIssuesTable
                 ]),
             ])
             ->filters([
-                //
+                SelectFilter::make('status')
+                    ->label('Status Dokumen')
+                    ->visible(fn (): bool => Schema::hasColumn('material_issues', 'status'))
+                    ->options([
+                        MaterialIssue::STATUS_SUBMITTED => 'Final (Terkirim)',
+                        MaterialIssue::STATUS_DRAFT => 'Draft (Menunggu Pengambilan)',
+                    ]),
             ])
             ->recordActions([
+                Action::make('lanjutkan_draft')
+                    ->label('Lanjutkan Draft')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->button()
+                    ->outlined()
+                    ->color('warning')
+                    ->url(fn (MaterialIssue $record): ?string => $record->isDraft() && ! empty($record->draft_code)
+                        ? route('frontend.mir.create', ['draft' => $record->draft_code])
+                        : null)
+                    ->openUrlInNewTab()
+                    ->visible(fn (MaterialIssue $record): bool => $record->isDraft() && ! empty($record->draft_code)),
+
                 Action::make('lihat_dokumen')
                     ->label('Lihat Dokumen')
                     ->icon('heroicon-o-document-text')
@@ -157,15 +194,15 @@ class MaterialIssuesTable
                     ->button()
                     ->outlined()
                     ->color('success')
-                    ->url(fn (MaterialIssue $record): ?string => $record->jenis_mir === 'digital' ? route('filament.admin.resources.material-issues.print', $record) : null)
+                    ->url(fn (MaterialIssue $record): ?string => ($record->jenis_mir === 'digital' && ! $record->isDraft()) ? route('filament.admin.resources.material-issues.print', $record) : null)
                     ->openUrlInNewTab()
-                    ->visible(fn ($record) => $record->jenis_mir === 'digital'),
+                    ->visible(fn (MaterialIssue $record): bool => $record->jenis_mir === 'digital' && ! $record->isDraft()),
                 ActionGroup::make([
                     Action::make('handoff_loan_to_sparepart_warehouse')
                         ->label('Serahkan Peminjaman ke Pergudangan')
                         ->icon('heroicon-o-arrows-right-left')
                         ->color('success')
-                        ->visible(fn (): bool => Schema::hasTable('sparepart_warehouses') && Schema::hasTable('sparepart_loan_receipts'))
+                        ->visible(fn (MaterialIssue $record): bool => ! $record->isDraft() && Schema::hasTable('sparepart_warehouses') && Schema::hasTable('sparepart_loan_receipts'))
                         ->fillForm(fn (MaterialIssue $record): array => [
                             'borrower_name' => $record->diminta_oleh,
                             'borrower_npk' => $record->npk,
