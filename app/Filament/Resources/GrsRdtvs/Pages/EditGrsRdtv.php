@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\GrsRdtvs\Pages;
 
+use App\Filament\Concerns\ReportsUploadFailures;
 use App\Filament\Resources\GrsRdtvs\GrsRdtvResource;
 use App\Models\DeliveryOrderReceipt;
 use App\Models\GrsRdtv;
@@ -16,6 +17,8 @@ use Illuminate\Support\Carbon;
 
 class EditGrsRdtv extends EditRecord
 {
+    use ReportsUploadFailures;
+
     protected static string $resource = GrsRdtvResource::class;
 
     /** @var array<int, UploadedFile> */
@@ -58,13 +61,11 @@ class EditGrsRdtv extends EditRecord
                 $this->uploadedFiles = [];
                 $this->uploadedItems = [];
 
-                Notification::make()
-                    ->title('Tanggal Transaksi Sudah Ada')
-                    ->body('Sudah ada data '.$category.' pada tanggal '.Carbon::parse($targetDate)->format('d/m/Y').'. Silakan gunakan data transaksi pada tanggal tersebut.')
-                    ->danger()
-                    ->send();
-
-                $this->halt();
+                $this->failUpload(
+                    'Tanggal Transaksi Sudah Ada',
+                    'Sudah ada data '.$category.' pada tanggal '.Carbon::parse($targetDate)->format('d/m/Y').'. Silakan gunakan data transaksi pada tanggal tersebut.',
+                    'data.transaction_date',
+                );
             }
         }
 
@@ -78,13 +79,11 @@ class EditGrsRdtv extends EditRecord
             $this->uploadedFiles = [];
             $this->uploadedItems = [];
 
-            Notification::make()
-                ->title('Gagal Disimpan')
-                ->body((string) $result['error_body'])
-                ->danger()
-                ->send();
-
-            $this->halt();
+            $this->failUpload(
+                'Gagal Disimpan',
+                (string) $result['error_body'],
+                $category === 'RDTV' ? 'data.items' : 'data.files',
+            );
         }
 
         $this->uploadedFiles = $result['uploaded_files'];

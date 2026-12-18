@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\GrsRdtvs\Pages;
 
+use App\Filament\Concerns\ReportsUploadFailures;
 use App\Filament\Resources\GrsRdtvs\GrsRdtvResource;
 use App\Models\DeliveryOrderReceipt;
 use App\Models\GrsRdtvItem;
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Auth;
 
 class CreateGrsRdtv extends CreateRecord
 {
+    use ReportsUploadFailures;
+
     protected static string $resource = GrsRdtvResource::class;
 
     /** @var array<int, UploadedFile> */
@@ -54,13 +57,11 @@ class CreateGrsRdtv extends CreateRecord
             $this->uploadedFiles = [];
             $this->uploadedItems = [];
 
-            Notification::make()
-                ->title('Gagal Disimpan')
-                ->body((string) $result['error_body'])
-                ->danger()
-                ->send();
-
-            $this->halt();
+            $this->failUpload(
+                'Gagal Disimpan',
+                (string) $result['error_body'],
+                $category === 'RDTV' ? 'data.items' : 'data.files',
+            );
         }
 
         $this->uploadedFiles = $result['uploaded_files'];
