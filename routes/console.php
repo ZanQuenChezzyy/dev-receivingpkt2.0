@@ -18,3 +18,8 @@ Schedule::command('queue:work --stop-when-empty')
 Schedule::command('nonstock:check-aging-alerts')
     ->dailyAt('07:30')
     ->withoutOverlapping();
+
+// Menghapus file fisik lampiran chat internal yang sudah melewati 30 menit
+Schedule::command('chat:prune-attachments')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

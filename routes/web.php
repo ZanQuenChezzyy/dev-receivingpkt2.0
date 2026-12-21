@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\QCTransmittalPrintController;
 use App\Http\Controllers\Admin\SparepartMirPrintController;
 use App\Http\Controllers\Admin\TransmittalPrintController;
 use App\Http\Controllers\Admin\UserImpersonationController;
+use App\Http\Controllers\InternalChatAttachmentController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\QRCodeController;
 use App\Http\Controllers\SparepartStockLabelController;
@@ -25,6 +26,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/lang/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
+
+Route::get('/internal-chat/attachments/{message}', [InternalChatAttachmentController::class, 'show'])
+    ->middleware(['web', 'auth'])
+    ->name('internal-chat.attachments.show');
 
 Route::get('/', Home::class)->name('home');
 

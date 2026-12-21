@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class ChatMessage extends Model
+{
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'conversation_id',
+        'sender_id',
+        'reply_to_id',
+        'body',
+        'attachment_path',
+        'attachment_name',
+        'attachment_mime',
+        'attachment_size',
+        'attachment_expires_at',
+        'attachment_expired_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'conversation_id' => 'integer',
+            'sender_id' => 'integer',
+            'reply_to_id' => 'integer',
+            'attachment_size' => 'integer',
+            'attachment_expires_at' => 'datetime',
+            'attachment_expired_at' => 'datetime',
+        ];
+    }
+
+    public function conversation(): BelongsTo
+    {
+        return $this->belongsTo(ChatConversation::class, 'conversation_id');
+    }
+
+    public function sender(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'sender_id');
+    }
+
+    public function replyTo(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'reply_to_id')->withTrashed();
+    }
+
+    public function hasActiveAttachment(): bool
+    {
+        if ($this->trashed() || blank($this->attachment_path) || $this->attachment_expired_at !== null) {
+            return false;
+        }
+
+        return $this->attachment_expires_at === null || $this->attachment_expires_at->isFuture();
+    }
+
+    public function hasExpiredAttachment(): bool
+    {
+        if (blank($this->attachment_name)) {
+            return false;
+        }
+
+        if ($this->attachment_expired_at !== null) {
+            return true;
+        }
+
+        return $this->attachment_expires_at !== null && $this->attachment_expires_at->isPast();
+    }
+
+    public function isImageAttachment(): bool
+    {
+        return str_starts_with((string) ($this->attachment_mime ?? ''), 'image/');
+    }
+
+    public function formattedAttachmentSize(): string
+    {
+        $bytes = (int) ($this->attachment_size ?? 0);
+        if ($bytes < 1024) {
+            return $bytes.' B';
+        }
+
+        if ($bytes < 1048576) {
+            return number_format($bytes / 1024, 1, ',', '.').' KB';
+        }
+
+        return number_format($bytes / 1048576, 2, ',', '.').' MB';
+    }
+}

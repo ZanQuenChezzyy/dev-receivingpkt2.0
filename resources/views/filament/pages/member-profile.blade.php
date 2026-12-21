@@ -106,6 +106,15 @@
                             <x-heroicon-m-pencil-square class="w-3.5 h-3.5" />
                             Ubah Profil Saya
                         </a>
+                    @elseif (auth()->check())
+                        <button
+                            type="button"
+                            x-on:click="$dispatch('open-internal-chat', { userId: {{ $member->id }} })"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#0054A6] hover:bg-[#004080] text-white shadow-sm transition-colors cursor-pointer"
+                        >
+                            <x-heroicon-m-chat-bubble-left-right class="w-3.5 h-3.5" />
+                            Kirim Pesan
+                        </button>
                     @endif
                 </div>
             </div>

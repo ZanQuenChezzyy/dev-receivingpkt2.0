@@ -15,6 +15,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\FilamentPortalAuthenticate;
 use App\Http\Middleware\SetLocale;
+use App\Livewire\InternalChat\ChatDrawer;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
@@ -149,6 +150,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->renderHook(
                 'panels::body.end',
                 fn (): string => view('filament.components.impersonation-banner')->render()
+                    .(auth()->check() ? Blade::render('@persist(\'internal-chat-drawer\') @livewire($component) @endpersist', ['component' => ChatDrawer::class]) : '')
                     .view('filament.components.framer-motion-effects')->render()
             )
             ->discoverResources(in: app_path('Filament/PlanningNonSp/Resources'), for: 'App\\Filament\\PlanningNonSp\\Resources')
