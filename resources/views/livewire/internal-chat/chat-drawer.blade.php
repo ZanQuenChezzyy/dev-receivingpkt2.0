@@ -79,6 +79,9 @@
             activeSheet: 0,
             maxRows: 200,
             docxBlocks: [],
+            docxHtml: '',
+            docxHasContent: false,
+            docxZoom: 100,
             docxTruncated: false,
             docxMaxBlocks: 300
         },
@@ -426,6 +429,9 @@
                 activeSheet: 0,
                 maxRows: 200,
                 docxBlocks: [],
+                docxHtml: '',
+                docxHasContent: false,
+                docxZoom: 100,
                 docxTruncated: false,
                 docxMaxBlocks: 300
             };
@@ -456,6 +462,8 @@
                     return;
                 }
                 this.preview.docxBlocks = Array.isArray(data?.blocks) ? data.blocks : [];
+                this.preview.docxHtml = String(data?.html || '');
+                this.preview.docxHasContent = Boolean(data?.has_content || this.preview.docxBlocks.length > 0);
                 this.preview.docxTruncated = Boolean(data?.truncated);
                 this.preview.docxMaxBlocks = Number(data?.max_blocks || 300);
             } catch (e) {
@@ -499,6 +507,9 @@
             this.preview.previewUrl = '';
             this.preview.sheets = [];
             this.preview.docxBlocks = [];
+            this.preview.docxHtml = '';
+            this.preview.docxHasContent = false;
+            this.preview.docxZoom = 100;
             this.preview.docxTruncated = false;
             this.preview.error = '';
             this.preview.loading = false;
@@ -1822,56 +1833,80 @@
                             </a>
                         </div>
 
-                        <div x-show="!preview.loading && preview.error === ''" class="pkt-chat-sheet-in space-y-2.5">
+                        <div x-show="!preview.loading && preview.error === ''" class="pkt-chat-sheet-in space-y-2">
+                            {{-- Compact DOCX Viewer Toolbar --}}
                             <div
-                                x-show="preview.docxTruncated"
-                                class="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300"
+                                x-show="preview.docxHasContent && preview.docxHtml !== ''"
+                                class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-300"
                             >
-                                Menampilkan <span x-text="preview.docxMaxBlocks"></span> bagian pertama dokumen. Unduh file untuk melihat seluruh isi.
-                            </div>
-
-                            <div class="max-w-3xl mx-auto rounded-xl bg-white dark:bg-[#151B24] border border-black/10 dark:border-white/10 shadow-sm p-5 sm:p-8 space-y-3 text-slate-800 dark:text-slate-100 max-h-[68vh] overflow-auto">
-                                <div x-show="preview.docxBlocks.length === 0" class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-                                    Dokumen tidak memiliki teks yang dapat ditampilkan. Silakan unduh file untuk membukanya.
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-blue-700 dark:text-blue-300">Tampilan Dokumen (A4)</span>
+                                    <span
+                                        x-show="preview.docxTruncated"
+                                        class="px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/25 text-amber-800 dark:text-amber-300 font-medium"
+                                    >
+                                        Menampilkan <span x-text="preview.docxMaxBlocks"></span> bagian pertama. Unduh file untuk isi lengkap.
+                                    </span>
                                 </div>
 
-                                <template x-for="(block, bIdx) in preview.docxBlocks" :key="'docx-b-' + bIdx">
-                                    <div>
-                                        <template x-if="block.type === 'heading' && block.level === 1">
-                                            <h1 class="text-xl font-bold text-[#10141A] dark:text-white pt-1" x-text="block.text"></h1>
-                                        </template>
-                                        <template x-if="block.type === 'heading' && block.level === 2">
-                                            <h2 class="text-base font-bold text-[#10141A] dark:text-white pt-1" x-text="block.text"></h2>
-                                        </template>
-                                        <template x-if="block.type === 'heading' && block.level >= 3">
-                                            <h3 class="text-sm font-bold text-[#10141A] dark:text-white pt-1" x-text="block.text"></h3>
-                                        </template>
-                                        <template x-if="block.type === 'list_item'">
-                                            <div class="flex items-start gap-2 pl-3 text-sm leading-relaxed">
-                                                <span class="mt-2 w-1.5 h-1.5 rounded-full bg-[#0054A6] dark:bg-sky-400 shrink-0"></span>
-                                                <span class="whitespace-pre-line break-words" x-text="block.text"></span>
-                                            </div>
-                                        </template>
-                                        <template x-if="block.type === 'paragraph'">
-                                            <p class="text-sm leading-relaxed whitespace-pre-line break-words" x-text="block.text"></p>
-                                        </template>
-                                        <template x-if="block.type === 'table'">
-                                            <div class="overflow-x-auto my-2 rounded-lg border border-black/10 dark:border-white/10">
-                                                <table class="min-w-full border-collapse text-xs text-left">
-                                                    <tbody>
-                                                        <template x-for="(row, rIdx) in block.rows" :key="'dt-' + bIdx + '-' + rIdx">
-                                                            <tr :class="rIdx === 0 ? 'bg-slate-100 dark:bg-white/[0.06] font-semibold' : ''">
-                                                                <template x-for="(cell, cIdx) in row" :key="'dc-' + bIdx + '-' + rIdx + '-' + cIdx">
-                                                                    <td class="border-b border-r border-black/[0.08] dark:border-white/[0.08] px-2.5 py-1.5 whitespace-pre-line align-top" x-text="cell"></td>
-                                                                </template>
-                                                            </tr>
-                                                        </template>
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </template>
+                                <div class="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-white/[0.06] p-0.5">
+                                    <button
+                                        type="button"
+                                        x-on:click="preview.docxZoom = Math.max(75, preview.docxZoom - 10)"
+                                        :disabled="preview.docxZoom <= 75"
+                                        title="Perkecil"
+                                        aria-label="Perkecil dokumen"
+                                        class="w-6 h-6 inline-flex items-center justify-center rounded-md font-bold text-slate-600 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer transition-colors"
+                                    >−</button>
+                                    <button
+                                        type="button"
+                                        x-on:click="preview.docxZoom = 100"
+                                        title="Reset zoom 100%"
+                                        class="px-1.5 h-6 rounded-md font-semibold tabular-nums hover:bg-white dark:hover:bg-white/[0.12] cursor-pointer transition-colors"
+                                        x-text="preview.docxZoom + '%'"
+                                    ></button>
+                                    <button
+                                        type="button"
+                                        x-on:click="preview.docxZoom = Math.min(150, preview.docxZoom + 10)"
+                                        :disabled="preview.docxZoom >= 150"
+                                        title="Perbesar"
+                                        aria-label="Perbesar dokumen"
+                                        class="w-6 h-6 inline-flex items-center justify-center rounded-md font-bold text-slate-600 dark:text-slate-200 hover:bg-white dark:hover:bg-white/[0.12] disabled:opacity-40 cursor-pointer transition-colors"
+                                    >+</button>
+                                </div>
+                            </div>
+
+                            {{-- Empty Fallback --}}
+                            <div
+                                x-show="!preview.docxHasContent || preview.docxHtml === ''"
+                                class="max-w-3xl mx-auto rounded-xl bg-white dark:bg-[#151B24] border border-black/10 dark:border-white/10 shadow-sm p-10 text-center space-y-3"
+                            >
+                                <p class="text-xs text-slate-500 dark:text-slate-400">
+                                    Dokumen tidak memiliki teks atau gambar yang dapat ditampilkan. Silakan unduh file untuk membukanya.
+                                </p>
+                                <a
+                                    :href="preview.downloadUrl || '#'"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0054A6] hover:bg-[#004488] text-white transition-colors"
+                                >
+                                    <x-heroicon-o-arrow-down-tray class="w-4 h-4" />
+                                    <span>Unduh File</span>
+                                </a>
+                            </div>
+
+                            {{-- Sandboxed A4 Document Viewer --}}
+                            <div
+                                x-show="preview.docxHasContent && preview.docxHtml !== ''"
+                                class="w-full h-[72vh] overflow-auto rounded-xl bg-slate-200/80 dark:bg-slate-900 border border-black/10 dark:border-white/10"
+                            >
+                                <iframe
+                                    sandbox=""
+                                    :srcdoc="preview.docxHtml"
+                                    title="Pratinjau Dokumen Word"
+                                    :style="preview.docxZoom === 100
+                                        ? 'width: 100%; height: 100%;'
+                                        : 'width: ' + (10000 / preview.docxZoom) + '%; height: ' + (10000 / preview.docxZoom) + '%; transform: scale(' + (preview.docxZoom / 100) + '); transform-origin: top left;'"
+                                    class="block border-0 bg-slate-200"
+                                ></iframe>
                             </div>
                         </div>
                     </div>

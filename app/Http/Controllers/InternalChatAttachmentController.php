@@ -4,24 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Services\DocxPreviewRenderer;
 use App\Services\InternalChatService;
 use DateInterval;
 use DateTimeInterface;
-use DOMDocument;
-use DOMElement;
-use DOMNode;
-use DOMXPath;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use OpenSpout\Reader\CSV\Options as CsvOptions;
 use OpenSpout\Reader\CSV\Reader as CsvReader;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
-use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
-use ZipArchive;
 
 class InternalChatAttachmentController extends Controller
 {
@@ -30,14 +25,6 @@ class InternalChatAttachmentController extends Controller
     private const MAX_PREVIEW_ROWS = 200;
 
     private const MAX_PREVIEW_COLS = 50;
-
-    private const MAX_DOCX_BLOCKS = 300;
-
-    private const MAX_DOCX_TABLE_ROWS = 100;
-
-    private const MAX_DOCX_TABLE_COLS = 25;
-
-    private const DOCX_WML_NAMESPACE = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
     public function show(Request $request, int $message, InternalChatService $chatService): StreamedResponse|Response
     {
@@ -85,7 +72,7 @@ class InternalChatAttachmentController extends Controller
             $tempPath = null;
             try {
                 $tempPath = $chatService->decryptAttachmentToTempFile($chatMessage);
-                [$blocks, $truncated] = $this->readDocxBlocks($tempPath);
+                $rendered = app(DocxPreviewRenderer::class)->render($tempPath);
             } catch (Throwable) {
                 return response()->json([
                     'message' => 'File Word (.docx) tidak dapat dipratinjau. Silakan unduh file untuk membukanya.',
@@ -101,10 +88,12 @@ class InternalChatAttachmentController extends Controller
                 'file_name' => $chatMessage->attachment_name ?: basename($path),
                 'file_size' => $chatMessage->formattedAttachmentSize(),
                 'extension' => 'docx',
-                'max_blocks' => self::MAX_DOCX_BLOCKS,
-                'block_count' => count($blocks),
-                'truncated' => $truncated,
-                'blocks' => $blocks,
+                'max_blocks' => $rendered['max_blocks'],
+                'block_count' => count($rendered['blocks']),
+                'truncated' => $rendered['truncated'],
+                'has_content' => $rendered['has_content'],
+                'html' => $rendered['html'],
+                'blocks' => $rendered['blocks'],
             ], 200, [
                 'Cache-Control' => 'private, no-store, max-age=0',
                 'X-Content-Type-Options' => 'nosniff',
@@ -333,219 +322,6 @@ class InternalChatAttachmentController extends Controller
         }
 
         return '';
-    }
-
-    private function readDocxBlocks(string $fullPath): array
-    {
-        $zip = new ZipArchive;
-        if ($zip->open($fullPath) !== true) {
-            throw new RuntimeException('Cannot open DOCX archive.');
-        }
-
-        try {
-            $xml = $zip->getFromName('word/document.xml');
-            if (! is_string($xml) || $xml === '') {
-                throw new RuntimeException('Missing word/document.xml inside DOCX archive.');
-            }
-        } finally {
-            $zip->close();
-        }
-
-        $document = new DOMDocument;
-        $loaded = $document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
-        if (! $loaded) {
-            throw new RuntimeException('Invalid DOCX XML.');
-        }
-
-        $xpath = new DOMXPath($document);
-        $xpath->registerNamespace('w', self::DOCX_WML_NAMESPACE);
-
-        $bodyNodes = $xpath->query('//w:body');
-        if ($bodyNodes === false || $bodyNodes->length === 0) {
-            return [[], false];
-        }
-
-        $body = $bodyNodes->item(0);
-        if (! $body instanceof DOMNode) {
-            return [[], false];
-        }
-
-        $blocks = [];
-        $truncated = false;
-
-        foreach ($body->childNodes as $child) {
-            if (! $child instanceof DOMElement) {
-                continue;
-            }
-
-            if (count($blocks) >= self::MAX_DOCX_BLOCKS) {
-                $truncated = true;
-                break;
-            }
-
-            $localName = $child->localName;
-            if ($localName === 'p') {
-                $block = $this->parseDocxParagraph($xpath, $child);
-                if ($block !== null) {
-                    $blocks[] = $block;
-                }
-            } elseif ($localName === 'tbl') {
-                $tableBlock = $this->parseDocxTable($xpath, $child);
-                if ($tableBlock !== null) {
-                    $blocks[] = $tableBlock;
-                }
-            }
-        }
-
-        return [$blocks, $truncated];
-    }
-
-    /**
-     * @return array{type: string, level?: int, text: string}|null
-     */
-    private function parseDocxParagraph(DOMXPath $xpath, DOMElement $paragraph): ?array
-    {
-        $text = $this->extractDocxText($xpath, $paragraph);
-        if (trim($text) === '') {
-            return null;
-        }
-
-        $styleNodes = $xpath->query('w:pPr/w:pStyle/@w:val', $paragraph);
-        $styleVal = ($styleNodes !== false && $styleNodes->length > 0)
-            ? strtolower(trim((string) $styleNodes->item(0)?->nodeValue))
-            : '';
-
-        $headingLevel = match ($styleVal) {
-            'title', 'heading1', 'heading 1' => 1,
-            'subtitle', 'heading2', 'heading 2' => 2,
-            'heading3', 'heading 3', 'heading4', 'heading 4' => 3,
-            default => null,
-        };
-
-        if ($headingLevel !== null) {
-            return [
-                'type' => 'heading',
-                'level' => $headingLevel,
-                'text' => $this->cleanUtf8($text),
-            ];
-        }
-
-        $numPrNodes = $xpath->query('w:pPr/w:numPr', $paragraph);
-        if ($numPrNodes !== false && $numPrNodes->length > 0) {
-            return [
-                'type' => 'list_item',
-                'text' => $this->cleanUtf8($text),
-            ];
-        }
-
-        return [
-            'type' => 'paragraph',
-            'text' => $this->cleanUtf8($text),
-        ];
-    }
-
-    /**
-     * @return array{type: 'table', rows: list<list<string>>}|null
-     */
-    private function parseDocxTable(DOMXPath $xpath, DOMElement $table): ?array
-    {
-        $trNodes = $xpath->query('w:tr', $table);
-        if ($trNodes === false || $trNodes->length === 0) {
-            return null;
-        }
-
-        $rows = [];
-        $maxCols = 0;
-        $rowCount = 0;
-
-        foreach ($trNodes as $tr) {
-            if (! $tr instanceof DOMElement) {
-                continue;
-            }
-
-            $rowCount++;
-            if ($rowCount > self::MAX_DOCX_TABLE_ROWS) {
-                break;
-            }
-
-            $tcNodes = $xpath->query('w:tc', $tr);
-            if ($tcNodes === false) {
-                continue;
-            }
-
-            $rowValues = [];
-            $colCount = 0;
-
-            foreach ($tcNodes as $tc) {
-                if (! $tc instanceof DOMElement) {
-                    continue;
-                }
-
-                $colCount++;
-                if ($colCount > self::MAX_DOCX_TABLE_COLS) {
-                    break;
-                }
-
-                $cellParagraphs = $xpath->query('w:p', $tc);
-                $lines = [];
-                if ($cellParagraphs !== false) {
-                    foreach ($cellParagraphs as $p) {
-                        if (! $p instanceof DOMElement) {
-                            continue;
-                        }
-                        $pText = trim($this->extractDocxText($xpath, $p));
-                        if ($pText !== '') {
-                            $lines[] = $this->cleanUtf8($pText);
-                        }
-                    }
-                }
-
-                $rowValues[] = implode("\n", $lines);
-            }
-
-            if (count($rowValues) > $maxCols) {
-                $maxCols = count($rowValues);
-            }
-
-            $rows[] = $rowValues;
-        }
-
-        if ($rows === [] || $maxCols === 0) {
-            return null;
-        }
-
-        $rows = array_map(
-            static fn (array $r): array => array_pad($r, $maxCols, ''),
-            $rows,
-        );
-
-        return [
-            'type' => 'table',
-            'rows' => $rows,
-        ];
-    }
-
-    private function extractDocxText(DOMXPath $xpath, DOMElement $node): string
-    {
-        $tokens = $xpath->query('.//w:t | .//w:tab | .//w:br', $node);
-        if ($tokens === false || $tokens->length === 0) {
-            return '';
-        }
-
-        $out = '';
-        foreach ($tokens as $token) {
-            if (! $token instanceof DOMElement) {
-                continue;
-            }
-
-            $out .= match ($token->localName) {
-                'tab' => ' ',
-                'br' => "\n",
-                default => (string) $token->nodeValue,
-            };
-        }
-
-        return $out;
     }
 
     private function cleanUtf8(string $value): string

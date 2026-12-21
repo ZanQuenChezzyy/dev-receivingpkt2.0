@@ -683,3 +683,190 @@ it('stores client-encrypted message ciphertext verbatim and encrypts attachments
         ->assertJsonPath('kind', 'spreadsheet')
         ->assertJsonPath('sheets.0.rows.1.2', 'RAHASIA-123');
 });
+
+it('renders strict OOXML DOCX with sdt, textbox, merged table, header, embedded image, and escapes XSS', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Strict', 'alice-strict@example.test');
+    $bob = createChatUser('Bob Strict', 'bob-strict@example.test');
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'chat-strict-docx-');
+    $docxPath = $tempPath.'.docx';
+    @rename($tempPath, $docxPath);
+
+    // 1x1 transparent PNG
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+    try {
+        $relsRoot = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument" Target="word/document2.xml"/>
+</Relationships>
+XML;
+
+        $docRels = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rIdImg" Type="http://purl.oclc.org/ooxml/officeDocument/relationships/image" Target="media/logo.png"/>
+  <Relationship Id="rIdHdr" Type="http://purl.oclc.org/ooxml/officeDocument/relationships/header" Target="header1.xml"/>
+</Relationships>
+XML;
+
+        $headerXml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<w:hdr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:p><w:r><w:t>PT Pupuk Kalimantan Timur — Header Resmi</w:t></w:r></w:p>
+</w:hdr>
+XML;
+
+        $strictDocXml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<w:document
+  xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"
+  xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships"
+  xmlns:a="http://purl.oclc.org/ooxml/drawingml/main"
+  xmlns:wp="http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing"
+  xmlns:pic="http://purl.oclc.org/ooxml/drawingml/picture">
+  <w:body>
+    <w:sdt>
+      <w:sdtContent>
+        <w:p>
+          <w:pPr><w:jc w:val="center"/></w:pPr>
+          <w:r>
+            <w:rPr><w:b/><w:color w:val="0054A6"/></w:rPr>
+            <w:t>Judul Dari Content Control</w:t>
+          </w:r>
+        </w:p>
+      </w:sdtContent>
+    </w:sdt>
+    <w:p>
+      <w:r>
+        <w:drawing>
+          <wp:inline><wp:extent cx="952500" cy="476250"/>
+            <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImg"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+          </wp:inline>
+        </w:drawing>
+      </w:r>
+      <w:r>
+        <w:t>&lt;script&gt;alert(1)&lt;/script&gt;</w:t>
+      </w:r>
+    </w:p>
+    <w:p>
+      <w:r>
+        <w:drawing>
+          <w:txbxContent>
+            <w:p><w:r><w:t>Isi Kotak Teks Rahasia</w:t></w:r></w:p>
+          </w:txbxContent>
+        </w:drawing>
+      </w:r>
+    </w:p>
+    <w:tbl>
+      <w:tr>
+        <w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Header Gabungan</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>Grup A</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>Item 1</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>
+        <w:tc><w:p><w:r><w:t>Item 2</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+    <w:sectPr>
+      <w:headerReference w:type="default" r:id="rIdHdr"/>
+    </w:sectPr>
+  </w:body>
+</w:document>
+XML;
+
+        $zip = new ZipArchive;
+        expect($zip->open($docxPath, ZipArchive::CREATE | ZipArchive::OVERWRITE))->toBeTrue();
+        $zip->addFromString('_rels/.rels', $relsRoot);
+        $zip->addFromString('word/_rels/document2.xml.rels', $docRels);
+        $zip->addFromString('word/header1.xml', $headerXml);
+        $zip->addFromString('word/media/logo.png', $pngBytes);
+        $zip->addFromString('word/document2.xml', $strictDocXml);
+        $zip->close();
+
+        $uploaded = new UploadedFile(
+            $docxPath,
+            'dokumen-strict.docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            null,
+            true,
+        );
+
+        $message = $service->sendMessage($conversation, $alice, 'Strict OOXML', $uploaded);
+
+        $response = $this->actingAs($bob)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertOk()
+            ->assertJsonPath('kind', 'docx')
+            ->assertJsonPath('has_content', true);
+
+        $html = (string) $response->json('html');
+        expect($html)->toContain('Header Resmi')
+            ->and($html)->toContain('Judul Dari Content Control')
+            ->and($html)->toContain('color:#0054a6')
+            ->and($html)->toContain('data:image/png;base64,')
+            ->and($html)->toContain('Isi Kotak Teks Rahasia')
+            ->and($html)->toContain('colspan="2"')
+            ->and($html)->toContain('rowspan="2"')
+            ->and($html)->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+            ->and($html)->not->toContain('<script>alert(1)</script>');
+    } finally {
+        @unlink($docxPath);
+    }
+});
+
+it('renders image-only DOCX via embedded media and fallback without claiming empty document', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice ImgDocx', 'alice-imgdocx@example.test');
+    $bob = createChatUser('Bob ImgDocx', 'bob-imgdocx@example.test');
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'chat-imgonly-docx-');
+    $docxPath = $tempPath.'.docx';
+    @rename($tempPath, $docxPath);
+
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+
+    try {
+        $docXml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p/>
+  </w:body>
+</w:document>
+XML;
+
+        $zip = new ZipArchive;
+        expect($zip->open($docxPath, ZipArchive::CREATE | ZipArchive::OVERWRITE))->toBeTrue();
+        $zip->addFromString('word/document.xml', $docXml);
+        $zip->addFromString('word/media/scan.png', $pngBytes);
+        $zip->close();
+
+        $uploaded = new UploadedFile(
+            $docxPath,
+            'scan-do.docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            null,
+            true,
+        );
+
+        $message = $service->sendMessage($conversation, $alice, 'Scan DO', $uploaded);
+
+        $response = $this->actingAs($bob)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertOk()
+            ->assertJsonPath('kind', 'docx')
+            ->assertJsonPath('has_content', true);
+
+        expect((string) $response->json('html'))->toContain('<img src="data:image/png;base64,');
+    } finally {
+        @unlink($docxPath);
+    }
+});
