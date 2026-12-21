@@ -47,6 +47,14 @@ class ChatDrawer extends Component
 
     public string $feedbackError = '';
 
+    public ?string $confirmDeleteType = null;
+
+    public ?int $confirmDeleteId = null;
+
+    public string $confirmDeleteName = '';
+
+    public bool $confirmDeleteHasAttachment = false;
+
     #[On('open-internal-chat')]
     public function openChat(?int $userId = null): void
     {
@@ -94,6 +102,7 @@ class ChatDrawer extends Component
         $this->clearMyTypingState();
         $this->wasOtherTyping = false;
         $this->isOpen = false;
+        $this->cancelDeleteConfirm();
         $this->feedbackError = '';
     }
 
@@ -108,6 +117,7 @@ class ChatDrawer extends Component
         $this->wasOtherTyping = false;
         $this->activeConversationId = null;
         $this->replyToMessageId = null;
+        $this->cancelDeleteConfirm();
         $this->clearAttachment();
         $this->feedbackError = '';
     }
@@ -201,6 +211,7 @@ class ChatDrawer extends Component
         $this->wasOtherTyping = false;
         $this->messagesLimit = 30;
         $this->replyToMessageId = null;
+        $this->cancelDeleteConfirm();
         $this->messageBody = '';
         $this->clearAttachment();
         $this->feedbackError = '';
@@ -429,6 +440,74 @@ class ChatDrawer extends Component
         $this->dispatch('internal-chat-unread-updated');
     }
 
+    public function promptDeleteMessage(int $messageId): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $message = ChatMessage::query()->find($messageId);
+        if (! $message instanceof ChatMessage || (int) $message->sender_id !== (int) $user->id) {
+            return;
+        }
+
+        $this->confirmDeleteType = 'message';
+        $this->confirmDeleteId = (int) $message->id;
+        $this->confirmDeleteName = '';
+        $this->confirmDeleteHasAttachment = filled($message->attachment_name);
+    }
+
+    public function promptDeleteConversation(?int $conversationId = null): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $targetId = $conversationId ?? $this->activeConversationId;
+        if ($targetId === null) {
+            return;
+        }
+
+        $conversation = ChatConversation::query()->with(['userOne', 'userTwo'])->find($targetId);
+        if (! $conversation instanceof ChatConversation || ! $conversation->hasParticipant((int) $user->id)) {
+            return;
+        }
+
+        $other = $conversation->otherParticipant((int) $user->id);
+
+        $this->confirmDeleteType = 'conversation';
+        $this->confirmDeleteId = (int) $conversation->id;
+        $this->confirmDeleteName = (string) ($other?->name ?? 'pengguna ini');
+        $this->confirmDeleteHasAttachment = false;
+    }
+
+    public function cancelDeleteConfirm(): void
+    {
+        $this->confirmDeleteType = null;
+        $this->confirmDeleteId = null;
+        $this->confirmDeleteName = '';
+        $this->confirmDeleteHasAttachment = false;
+    }
+
+    public function confirmPendingDelete(): void
+    {
+        $type = $this->confirmDeleteType;
+        $targetId = $this->confirmDeleteId;
+        $this->cancelDeleteConfirm();
+
+        if ($targetId === null) {
+            return;
+        }
+
+        if ($type === 'message') {
+            $this->deleteMessage($targetId);
+        } elseif ($type === 'conversation') {
+            $this->deleteConversation($targetId);
+        }
+    }
+
     public function deleteConversation(?int $conversationId = null): void
     {
         $user = Auth::user();
@@ -504,6 +583,7 @@ class ChatDrawer extends Component
             $this->replyToMessageId = null;
             $this->lastSeenMessageId = 0;
             $this->wasOtherTyping = false;
+            $this->cancelDeleteConfirm();
             $this->dispatch('internal-chat-unread-updated');
 
             return;
@@ -664,6 +744,13 @@ class ChatDrawer extends Component
             }
         }
 
+        $confirmDeleteMessage = null;
+        if ($this->confirmDeleteType === 'message' && $this->confirmDeleteId !== null && $activeConversation instanceof ChatConversation) {
+            $confirmDeleteMessage = ChatMessage::query()
+                ->where('conversation_id', $activeConversation->id)
+                ->find($this->confirmDeleteId);
+        }
+
         return view('livewire.internal-chat.chat-drawer', [
             'currentUser' => $user,
             'hasTables' => $hasTables,
@@ -682,6 +769,7 @@ class ChatDrawer extends Component
             'hasE2eeTables' => $hasE2eeTables,
             'myChatKey' => $myChatKey,
             'otherChatKey' => $otherChatKey,
+            'confirmDeleteMessage' => $confirmDeleteMessage,
         ]);
     }
 }

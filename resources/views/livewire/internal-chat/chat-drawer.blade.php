@@ -40,16 +40,6 @@
         hasDraftText: false,
         showScrollFab: false,
         dragDepth: 0,
-        deleteConfirm: {
-            open: false,
-            mode: 'message',
-            messageId: null,
-            conversationId: null,
-            targetName: '',
-            snippet: '',
-            hasAttachment: false,
-            busy: false
-        },
         e2ee: {
             supported: true,
             status: 'checking',
@@ -138,109 +128,19 @@
                     this.closingDrawer = false;
                     this.dragDepth = 0;
                     this.showScrollFab = false;
-                    this.deleteConfirm = { open: false, mode: 'message', messageId: null, conversationId: null, targetName: '', snippet: '', hasAttachment: false, busy: false };
                 });
             }, 170);
-        },
-        openDeleteConfirm(messageId, hasAttachment = false, triggerEl = null) {
-            if (!messageId) {
-                return;
-            }
-            const rawText = triggerEl?.closest('[data-msg-id]')?.querySelector('[data-e2ee-msg], [data-msg-body]')?.textContent?.trim() || '';
-            const snippet = rawText.length > 90 ? rawText.slice(0, 90) + '...' : rawText;
-            this.deleteConfirm = {
-                open: true,
-                mode: 'message',
-                messageId: Number(messageId),
-                conversationId: null,
-                targetName: '',
-                snippet: snippet,
-                hasAttachment: Boolean(hasAttachment),
-                busy: false
-            };
-        },
-        openDeleteConversationConfirm(conversationId, targetName = '') {
-            if (!conversationId) {
-                return;
-            }
-            this.deleteConfirm = {
-                open: true,
-                mode: 'conversation',
-                messageId: null,
-                conversationId: Number(conversationId),
-                targetName: String(targetName || ''),
-                snippet: '',
-                hasAttachment: false,
-                busy: false
-            };
-        },
-        closeDeleteConfirm() {
-            if (this.deleteConfirm.busy) {
-                return;
-            }
-            this.deleteConfirm = {
-                open: false,
-                mode: 'message',
-                messageId: null,
-                conversationId: null,
-                targetName: '',
-                snippet: '',
-                hasAttachment: false,
-                busy: false
-            };
-        },
-        confirmDeleteMessage() {
-            if (this.deleteConfirm.busy) {
-                return;
-            }
-            if (this.deleteConfirm.mode === 'conversation') {
-                if (!this.deleteConfirm.conversationId) {
-                    return;
-                }
-                const targetConvId = this.deleteConfirm.conversationId;
-                this.deleteConfirm.busy = true;
-                $wire.deleteConversation(targetConvId).finally(() => {
-                    this.deleteConfirm = {
-                        open: false,
-                        mode: 'message',
-                        messageId: null,
-                        conversationId: null,
-                        targetName: '',
-                        snippet: '',
-                        hasAttachment: false,
-                        busy: false
-                    };
-                    this.draftBody = '';
-                    this.hasDraftText = false;
-                });
-                return;
-            }
-            if (!this.deleteConfirm.messageId) {
-                return;
-            }
-            const targetId = this.deleteConfirm.messageId;
-            this.deleteConfirm.busy = true;
-            $wire.deleteMessage(targetId).finally(() => {
-                this.deleteConfirm = {
-                    open: false,
-                    mode: 'message',
-                    messageId: null,
-                    conversationId: null,
-                    targetName: '',
-                    snippet: '',
-                    hasAttachment: false,
-                    busy: false
-                };
-                this.$nextTick(() => this.decryptAll());
-            });
         },
         autoResizeTextarea() {
             const el = this.$refs.messageInput;
             if (!el) {
                 return;
             }
+            const maxHeight = 160;
             el.style.height = 'auto';
-            el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+            const scrollH = el.scrollHeight;
+            el.style.height = Math.min(scrollH, maxHeight) + 'px';
+            el.style.overflowY = scrollH > maxHeight ? 'auto' : 'hidden';
         },
         async syncE2eeState(userId, myKeyMeta, myKeyUrl) {
             this.e2ee.userId = userId;
@@ -609,7 +509,7 @@
     }"
     x-on:internal-chat-scroll-bottom.window="scrollToBottom(true); $nextTick(() => decryptAll())"
     x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; draftBody = ''; hasDraftText = false; scrollToBottom(true); $nextTick(() => { autoResizeTextarea(); decryptAll(); $refs.messageInput?.focus(); })"
-    x-on:keydown.escape.window="if (deleteConfirm.open) { closeDeleteConfirm(); } else if (preview.open) { closePreview(); } else if ($wire.isOpen) { closeChatAnimated(); }"
+    x-on:keydown.escape.window="if ($wire.confirmDeleteType) { $wire.cancelDeleteConfirm(); } else if (preview.open) { closePreview(); } else if ($wire.isOpen) { closeChatAnimated(); }"
 >
     <div wire:ignore class="hidden">@include('livewire.internal-chat.e2ee-script')</div>
 
@@ -773,7 +673,7 @@
                                 </div>
                             </div>
 
-                            <div class="flex-1 overflow-y-auto divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+                            <div class="flex-1 overflow-y-auto pkt-chat-scroll divide-y divide-black/[0.04] dark:divide-white/[0.05]">
                                 {{-- Percakapan Terbaru --}}
                                 @if ($conversations->isNotEmpty())
                                     <div class="py-1.5">
@@ -1082,12 +982,12 @@
 
                                         <button
                                             type="button"
-                                            data-conv-id="{{ $activeConversation->id }}"
-                                            data-conv-name="{{ $otherUser->name }}"
-                                            x-on:click="openDeleteConversationConfirm(Number($el.dataset.convId), $el.dataset.convName)"
+                                            wire:click="promptDeleteConversation({{ $activeConversation->id }})"
+                                            wire:loading.attr="disabled"
+                                            wire:target="promptDeleteConversation"
                                             title="Hapus seluruh percakapan (dua sisi)"
                                             aria-label="Hapus seluruh percakapan"
-                                            class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 bg-slate-100 dark:bg-white/[0.06] hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
+                                            class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 bg-slate-100 dark:bg-white/[0.06] hover:bg-rose-50 dark:hover:bg-rose-500/15 disabled:opacity-50 transition-colors cursor-pointer"
                                         >
                                             <x-heroicon-o-trash class="w-4 h-4" />
                                         </button>
@@ -1099,7 +999,7 @@
                                 <div
                                     x-ref="messagesContainer"
                                     x-on:scroll.passive="checkScrollPosition()"
-                                    class="flex-1 overflow-y-auto px-3.5 py-4 space-y-2.5 min-h-0"
+                                    class="flex-1 overflow-y-auto pkt-chat-scroll px-3.5 py-4 space-y-2.5 min-h-0"
                                 >
                                     @if ($hasOlderMessages)
                                         <div class="flex justify-center pb-2">
@@ -1164,7 +1064,7 @@
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        x-on:click="openDeleteConfirm({{ $message->id }}, {{ filled($message->attachment_name) ? 'true' : 'false' }}, $el)"
+                                                        wire:click="promptDeleteMessage({{ $message->id }})"
                                                         title="Hapus pesan"
                                                         aria-label="Hapus pesan"
                                                         class="p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 cursor-pointer"
@@ -1627,14 +1527,18 @@
                                         </label>
 
                                         <textarea
+                                            wire:ignore
                                             x-ref="messageInput"
                                             x-model="draftBody"
+                                            x-init="$nextTick(() => autoResizeTextarea())"
                                             rows="1"
                                             placeholder="Tulis pesan terenkripsi..."
                                             x-on:input="hasDraftText = $event.target.value.trim().length > 0; autoResizeTextarea(); handleTypingInput($event.target.value)"
+                                            x-on:keyup="autoResizeTextarea()"
+                                            x-on:paste="$nextTick(() => autoResizeTextarea())"
                                             x-on:blur="$wire.stopTyping()"
                                             x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); submitMessage(); }"
-                                            class="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
+                                            class="pkt-chat-scroll flex-1 resize-none min-h-[40px] max-h-40 overflow-y-hidden leading-5 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
                                         ></textarea>
 
                                         <button
@@ -1972,7 +1876,7 @@
                                     {{-- Table --}}
                                     <div
                                         x-show="preview.sheets[preview.activeSheet].rows.length > 0"
-                                        class="max-h-[64vh] overflow-auto rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151B24]"
+                                        class="max-h-[64vh] overflow-auto pkt-chat-scroll rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151B24]"
                                     >
                                         <table class="min-w-full border-collapse text-xs text-left">
                                             <thead class="sticky top-0 z-10 bg-slate-100 dark:bg-[#1B222D]">
@@ -2014,99 +1918,97 @@
         </div>
     </div>
 
-    {{-- Modal Konfirmasi Hapus Pesan (wire:ignore agar stabil saat polling 2,5 detik) --}}
-    <div wire:ignore>
+    {{-- Modal Konfirmasi Hapus Pesan / Percakapan (Livewire-driven agar selalu berfungsi dengan @persist) --}}
+    @if ($isOpen && $currentUser && $confirmDeleteType !== null)
         <div
-            x-show="deleteConfirm.open"
-            x-cloak
+            wire:key="delete-confirm-modal-{{ $confirmDeleteType }}-{{ $confirmDeleteId }}"
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="pkt-chat-delete-title"
             class="fixed inset-0 z-[80] flex items-center justify-center p-4"
         >
             <div
-                x-show="deleteConfirm.open"
-                x-transition.opacity.duration.150ms
-                class="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"
-                x-on:click="closeDeleteConfirm()"
+                class="pkt-chat-backdrop-in fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"
+                wire:click="cancelDeleteConfirm"
             ></div>
 
-            <div
-                x-show="deleteConfirm.open"
-                x-transition:enter="transition ease-out duration-200"
-                x-transition:enter-start="opacity-0 scale-95 translate-y-2"
-                x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-150"
-                x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                x-transition:leave-end="opacity-0 scale-95 translate-y-1"
-                class="relative z-10 max-w-sm w-full rounded-2xl bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl p-5"
-            >
+            <div class="pkt-chat-preview-in relative z-10 max-w-sm w-full rounded-2xl bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl p-5">
                 <div class="flex items-start gap-3.5">
                     <span class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                         <x-heroicon-o-trash class="w-5 h-5" />
                     </span>
                     <div class="min-w-0 flex-1">
-                        <h3
-                            id="pkt-chat-delete-title"
-                            class="text-sm font-bold text-[#10141A] dark:text-white"
-                            x-text="deleteConfirm.mode === 'conversation' ? 'Hapus seluruh percakapan?' : 'Hapus pesan ini?'"
-                        >
-                            Hapus pesan ini?
+                        <h3 id="pkt-chat-delete-title" class="text-sm font-bold text-[#10141A] dark:text-white">
+                            {{ $confirmDeleteType === 'conversation' ? 'Hapus seluruh percakapan?' : 'Hapus pesan ini?' }}
                         </h3>
-                        <p
-                            x-show="deleteConfirm.mode !== 'conversation'"
-                            class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
-                        >
-                            Pesan yang dihapus tidak dapat dikembalikan.
-                        </p>
-                        <p
-                            x-show="deleteConfirm.mode === 'conversation'"
-                            x-cloak
-                            class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
-                        >
-                            Seluruh pesan dan lampiran dengan <strong class="text-[#10141A] dark:text-white" x-text="deleteConfirm.targetName || 'pengguna ini'"></strong> akan dihapus permanen untuk kedua sisi pengguna. Tindakan ini tidak dapat dibatalkan.
-                        </p>
-                        <p
-                            x-show="deleteConfirm.mode !== 'conversation' && deleteConfirm.hasAttachment"
-                            x-cloak
-                            class="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400"
-                        >
-                            Lampiran pada pesan ini juga akan ikut dihapus.
-                        </p>
+                        @if ($confirmDeleteType === 'conversation')
+                            <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                Seluruh pesan dan lampiran dengan <strong class="text-[#10141A] dark:text-white">{{ $confirmDeleteName !== '' ? $confirmDeleteName : 'pengguna ini' }}</strong> akan dihapus permanen untuk kedua sisi pengguna. Tindakan ini tidak dapat dibatalkan.
+                            </p>
+                        @else
+                            <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                Pesan yang dihapus tidak dapat dikembalikan.
+                            </p>
+                            @if ($confirmDeleteHasAttachment)
+                                <p class="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                                    Lampiran pada pesan ini juga akan ikut dihapus.
+                                </p>
+                            @endif
+                        @endif
                     </div>
                 </div>
 
-                <div
-                    x-show="deleteConfirm.mode !== 'conversation' && deleteConfirm.snippet !== ''"
-                    x-cloak
-                    class="mt-3.5 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border-l-2 border-rose-500/70 text-xs text-slate-700 dark:text-slate-200 break-words"
-                >
-                    <span class="line-clamp-2" x-text="deleteConfirm.snippet"></span>
-                </div>
+                @if ($confirmDeleteType === 'message' && $confirmDeleteMessage && filled($confirmDeleteMessage->body))
+                    <div class="mt-3.5 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border-l-2 border-rose-500/70 text-xs text-slate-700 dark:text-slate-200 break-words">
+                        @if ($confirmDeleteMessage->is_encrypted && $activeConversation)
+                            @php
+                                $deleteSnippetPayload = $buildE2eePayload($confirmDeleteMessage, $activeConversation, '', 90);
+                            @endphp
+                            @if ($deleteSnippetPayload)
+                                <span
+                                    wire:key="del-snip-e2ee-{{ $confirmDeleteMessage->id }}"
+                                    wire:ignore
+                                    data-e2ee-msg="{{ $deleteSnippetPayload }}"
+                                    x-init="decryptEl($el)"
+                                    class="line-clamp-2"
+                                >Pesan terenkripsi end-to-end</span>
+                            @else
+                                <span class="line-clamp-2">Pesan terenkripsi end-to-end</span>
+                            @endif
+                        @else
+                            <span class="line-clamp-2">{{ \Illuminate\Support\Str::limit($confirmDeleteMessage->body, 90) }}</span>
+                        @endif
+                    </div>
+                @endif
 
                 <div class="mt-5 flex items-center justify-end gap-2">
                     <button
                         type="button"
-                        x-on:click="closeDeleteConfirm()"
-                        :disabled="deleteConfirm.busy"
+                        wire:click="cancelDeleteConfirm"
+                        wire:loading.attr="disabled"
+                        wire:target="confirmPendingDelete"
                         class="inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-white/[0.08] hover:bg-slate-200/80 dark:hover:bg-white/[0.12] disabled:opacity-50 transition-colors cursor-pointer"
                     >
                         Batal
                     </button>
                     <button
                         type="button"
-                        x-on:click="confirmDeleteMessage()"
-                        :disabled="deleteConfirm.busy"
+                        wire:click="confirmPendingDelete"
+                        wire:loading.attr="disabled"
+                        wire:target="confirmPendingDelete"
                         class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-60 transition-colors cursor-pointer"
                     >
-                        <svg x-show="deleteConfirm.busy" x-cloak class="animate-spin w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                        <svg wire:loading wire:target="confirmPendingDelete" class="animate-spin w-3.5 h-3.5 text-white" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                         </svg>
-                        <span x-text="deleteConfirm.busy ? 'Menghapus...' : (deleteConfirm.mode === 'conversation' ? 'Hapus Semua' : 'Hapus Pesan')">Hapus Pesan</span>
+                        <span wire:loading.remove wire:target="confirmPendingDelete">
+                            {{ $confirmDeleteType === 'conversation' ? 'Hapus Semua' : 'Hapus Pesan' }}
+                        </span>
+                        <span wire:loading wire:target="confirmPendingDelete">Menghapus...</span>
                     </button>
                 </div>
             </div>
         </div>
-    </div>
+    @endif
 </div>

@@ -995,18 +995,28 @@ it('renders custom delete confirmation modal instead of native wire:confirm aler
     $bob = createChatUser('Bob Delete', 'bob-delete-modal@example.test');
 
     $conversation = $service->findOrCreateDirectConversation($alice, $bob);
-    $service->sendMessage($conversation, $alice, 'Pesan uji modal hapus');
+    $message = $service->sendMessage($conversation, $alice, 'Pesan uji modal hapus');
 
     $this->actingAs($alice);
 
     Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
         ->assertDontSee('wire:confirm', false)
-        ->assertSee('openDeleteConfirm(', false)
-        ->assertSee('confirmDeleteMessage()', false)
+        ->assertSee('promptDeleteMessage('.$message->id.')', false)
+        ->assertSee('pkt-chat-scroll', false)
+        ->assertSee('overflow-y-hidden', false)
+        ->call('promptDeleteMessage', $message->id)
+        ->assertSet('confirmDeleteType', 'message')
+        ->assertSet('confirmDeleteId', $message->id)
         ->assertSee('role="alertdialog"', false)
         ->assertSee('Hapus pesan ini?')
-        ->assertSee('Pesan yang dihapus tidak dapat dikembalikan.');
+        ->assertSee('Pesan yang dihapus tidak dapat dikembalikan.')
+        ->assertSee('Pesan uji modal hapus')
+        ->call('confirmPendingDelete')
+        ->assertSet('confirmDeleteType', null)
+        ->assertSet('confirmDeleteId', null);
+
+    expect($message->fresh()->trashed())->toBeTrue();
 });
 
 it('deletes an entire conversation including replies, soft-deleted messages, and attachments for both participants', function (): void {
@@ -1061,9 +1071,16 @@ it('renders delete conversation button and resets both participants active room 
     Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
         ->assertDontSee('wire:confirm', false)
-        ->assertSee('openDeleteConversationConfirm(', false)
+        ->assertSee('promptDeleteConversation('.$conversation->id.')', false)
+        ->call('promptDeleteConversation', $conversation->id)
+        ->assertSet('confirmDeleteType', 'conversation')
+        ->assertSet('confirmDeleteId', $conversation->id)
         ->assertSee('Hapus seluruh percakapan?', false)
-        ->call('deleteConversation')
+        ->assertSee('Bob ConvDel', false)
+        ->assertSee('Hapus Semua', false)
+        ->call('confirmPendingDelete')
+        ->assertSet('confirmDeleteType', null)
+        ->assertSet('confirmDeleteId', null)
         ->assertSet('activeConversationId', null)
         ->assertSet('replyToMessageId', null)
         ->assertSet('lastSeenMessageId', 0);
