@@ -945,15 +945,10 @@
                                         </div>
                                     @endif
 
-                                    @if ($attachment)
+                                    @if ($pendingAttachment)
                                         @php
-                                            $pendingExt = strtolower(pathinfo((string) $attachment->getClientOriginalName(), PATHINFO_EXTENSION));
-                                            $pendingSizeBytes = (int) ($attachment->getSize() ?? 0);
-                                            $pendingSizeLabel = $pendingSizeBytes < 1024
-                                                ? $pendingSizeBytes.' B'
-                                                : ($pendingSizeBytes < 1048576
-                                                    ? number_format($pendingSizeBytes / 1024, 1, ',', '.').' KB'
-                                                    : number_format($pendingSizeBytes / 1048576, 2, ',', '.').' MB');
+                                            $pendingExt = $pendingAttachment['ext'];
+                                            $pendingSizeLabel = $pendingAttachment['sizeLabel'];
                                             $pendingBadgeClass = match (true) {
                                                 in_array($pendingExt, ['jpg', 'jpeg', 'png', 'webp'], true) => 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
                                                 $pendingExt === 'pdf' => 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
@@ -962,7 +957,7 @@
                                             };
                                         @endphp
                                         <div
-                                            wire:key="composer-attachment-{{ md5($attachment->getFilename()) }}"
+                                            wire:key="composer-attachment-{{ $pendingAttachment['key'] }}"
                                             class="pkt-chat-attachment-ready-pop px-3 py-2 rounded-xl bg-emerald-50/75 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 flex items-center justify-between gap-2.5 text-xs"
                                         >
                                             <div class="flex items-center gap-2.5 min-w-0">
@@ -978,7 +973,7 @@
                                                     @endif
                                                 </span>
                                                 <div class="min-w-0">
-                                                    <div class="font-semibold text-[#10141A] dark:text-white truncate">{{ $attachment->getClientOriginalName() }}</div>
+                                                    <div class="font-semibold text-[#10141A] dark:text-white truncate">{{ $pendingAttachment['name'] }}</div>
                                                     <div class="flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 font-medium">
                                                         <span class="pkt-chat-check-sent inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white text-[8px] font-bold leading-none">✓</span>
                                                         <span>{{ $pendingSizeLabel }} • Siap dikirim</span>
@@ -1063,7 +1058,7 @@
                                             wire:loading.attr="disabled"
                                             wire:target="sendMessage,attachment"
                                             aria-label="Kirim pesan"
-                                            :class="(hasDraftText || Boolean(upload.fileName) || {{ $attachment ? 'true' : 'false' }})
+                                            :class="(hasDraftText || Boolean(upload.fileName) || {{ $pendingAttachment ? 'true' : 'false' }})
                                                 ? 'bg-[#F47920] hover:bg-[#e06512] scale-100 shadow-md'
                                                 : 'bg-[#F47920]/70 hover:bg-[#F47920] scale-95 shadow-xs'"
                                             class="pkt-chat-send-btn group shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl disabled:opacity-60 active:scale-90 text-white transition-all duration-150 cursor-pointer"

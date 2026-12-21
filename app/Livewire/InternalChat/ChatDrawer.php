@@ -17,6 +17,7 @@ use InvalidArgumentException;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 class ChatDrawer extends Component
@@ -57,6 +58,7 @@ class ChatDrawer extends Component
         $chatService = app(InternalChatService::class);
         $chatService->touchOnlinePresence($user);
         $chatService->pruneExpiredAttachmentsIfDue();
+        $this->sanitizePendingAttachment();
 
         $this->feedbackError = '';
 
@@ -243,6 +245,29 @@ class ChatDrawer extends Component
         $this->resetValidation(['attachment']);
     }
 
+    protected function sanitizePendingAttachment(): bool
+    {
+        if ($this->attachment === null) {
+            return false;
+        }
+
+        if ($this->attachment instanceof TemporaryUploadedFile) {
+            try {
+                if (! $this->attachment->exists()) {
+                    $this->attachment = null;
+
+                    return true;
+                }
+            } catch (\Throwable) {
+                $this->attachment = null;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function sendMessage(): void
     {
         $user = Auth::user();
@@ -251,6 +276,13 @@ class ChatDrawer extends Component
         }
 
         $this->feedbackError = '';
+
+        $hadMissingAttachment = $this->sanitizePendingAttachment();
+        if ($hadMissingAttachment && trim($this->messageBody) === '') {
+            $this->feedbackError = 'Lampiran sementara sudah tidak tersedia. Silakan pilih file kembali.';
+
+            return;
+        }
 
         $allowedMimes = implode(',', InternalChatService::ALLOWED_ATTACHMENT_MIMES);
         $this->validate([
@@ -340,6 +372,7 @@ class ChatDrawer extends Component
         $chatService = app(InternalChatService::class);
         $chatService->touchOnlinePresence($user);
         $chatService->pruneExpiredAttachmentsIfDue();
+        $this->sanitizePendingAttachment();
 
         if ($this->activeConversationId === null) {
             $this->dispatch('internal-chat-unread-updated');
@@ -402,6 +435,30 @@ class ChatDrawer extends Component
         $replyToMessage = null;
         $totalUnread = 0;
         $isOtherTyping = false;
+        $pendingAttachment = null;
+
+        $this->sanitizePendingAttachment();
+        if ($this->attachment instanceof UploadedFile) {
+            try {
+                $pendingName = (string) $this->attachment->getClientOriginalName();
+                $pendingSizeBytes = (int) ($this->attachment->getSize() ?? 0);
+                $pendingSizeLabel = $pendingSizeBytes < 1024
+                    ? $pendingSizeBytes.' B'
+                    : ($pendingSizeBytes < 1048576
+                        ? number_format($pendingSizeBytes / 1024, 1, ',', '.').' KB'
+                        : number_format($pendingSizeBytes / 1048576, 2, ',', '.').' MB');
+
+                $pendingAttachment = [
+                    'name' => $pendingName,
+                    'ext' => strtolower(pathinfo($pendingName, PATHINFO_EXTENSION)),
+                    'sizeLabel' => $pendingSizeLabel,
+                    'key' => md5((string) $this->attachment->getFilename()),
+                ];
+            } catch (\Throwable) {
+                $this->attachment = null;
+                $pendingAttachment = null;
+            }
+        }
 
         if ($this->isOpen && $user instanceof User && $hasTables) {
             $chatService = app(InternalChatService::class);
@@ -471,6 +528,7 @@ class ChatDrawer extends Component
             'replyToMessage' => $replyToMessage,
             'totalUnread' => $totalUnread,
             'isOtherTyping' => $isOtherTyping,
+            'pendingAttachment' => $pendingAttachment,
         ]);
     }
 }

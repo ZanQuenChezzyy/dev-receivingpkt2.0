@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
@@ -429,4 +430,68 @@ it('renders full internal chat motion hooks on ChatDrawer and ChatTopbarButton',
         ->assertSee('pkt-chat-active-bar-in', false)
         ->assertSee('Gulir ke pesan terbaru', false)
         ->assertSee('Lepaskan file di sini untuk melampirkan', false);
+});
+
+it('reads metadata before moving Livewire TemporaryUploadedFile so UnableToRetrieveMetadata never occurs', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Tmp', 'alice-tmp@example.test');
+    $bob = createChatUser('Bob Tmp', 'bob-tmp@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    $pdfContent = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n%%EOF\n";
+    $tmpName = 'temp-slip-grs.pdf';
+    $tmpPath = 'livewire-tmp/'.$tmpName;
+    Storage::disk('local')->put($tmpPath, $pdfContent);
+    Storage::disk('local')->put($tmpPath.'.json', json_encode([
+        'name' => 'slip-grs-asli.pdf',
+        'type' => 'application/pdf',
+        'size' => strlen($pdfContent),
+        'hash' => 'testhash123',
+    ]));
+
+    $tempFile = new TemporaryUploadedFile($tmpName, 'local');
+
+    $message = $service->sendMessage($conversation, $alice, 'Kirim PDF via temp file', $tempFile);
+
+    expect($message->attachment_name)->toBe('slip-grs-asli.pdf')
+        ->and($message->attachment_size)->toBe(strlen($pdfContent))
+        ->and($message->attachment_mime)->toBe('application/pdf')
+        ->and(Storage::disk('local')->exists($message->attachment_path))->toBeTrue()
+        ->and(Storage::disk('local')->exists($tmpPath))->toBeFalse();
+});
+
+it('gracefully clears a stale missing TemporaryUploadedFile during polling and rendering', function (): void {
+    $alice = createChatUser('Alice Stale', 'alice-stale@example.test');
+    $bob = createChatUser('Bob Stale', 'bob-stale@example.test');
+
+    $this->actingAs($alice);
+
+    $tmpName = 'hilang-12345.pdf';
+    $tmpPath = 'livewire-tmp/'.$tmpName;
+    Storage::disk('local')->put($tmpPath, '%PDF-1.4');
+    Storage::disk('local')->put($tmpPath.'.json', json_encode([
+        'name' => 'hilang-asli.pdf',
+        'type' => 'application/pdf',
+        'size' => 8,
+        'hash' => 'stalehash',
+    ]));
+
+    $staleTempFile = new TemporaryUploadedFile($tmpName, 'local');
+
+    $drawer = new ChatDrawer;
+    $drawer->isOpen = true;
+    $drawer->attachment = $staleTempFile;
+
+    // Simulasi file sementara sudah dipindahkan atau dihapus saat polling berlangsung
+    Storage::disk('local')->delete($tmpPath);
+
+    $drawer->pollActive();
+    expect($drawer->attachment)->toBeNull();
+
+    // Render ulang dengan file sementara hilang tetap tidak melempar UnableToRetrieveMetadata
+    $drawer->attachment = $staleTempFile;
+    $view = $drawer->render();
+    expect($drawer->attachment)->toBeNull()
+        ->and($view->getData()['pendingAttachment'])->toBeNull();
 });

@@ -104,15 +104,46 @@ class InternalChatService
         if ($attachment instanceof UploadedFile) {
             $extension = strtolower($attachment->getClientOriginalExtension() ?: $attachment->guessExtension() ?: 'bin');
             $storedName = Str::uuid()->toString().'.'.$extension;
+            $attachmentName = Str::limit(basename($attachment->getClientOriginalName()), 240, '');
+
+            try {
+                $attachmentMime = $attachment->getMimeType() ?: $attachment->getClientMimeType();
+            } catch (\Throwable) {
+                $attachmentMime = $attachment->getClientMimeType();
+            }
+
+            try {
+                $attachmentSize = (int) ($attachment->getSize() ?? 0);
+            } catch (\Throwable) {
+                $attachmentSize = 0;
+            }
+
             $attachmentPath = $attachment->storeAs(
                 "internal-chat/{$conversation->id}",
                 $storedName,
                 self::ATTACHMENT_DISK,
             );
 
-            $attachmentName = Str::limit(basename($attachment->getClientOriginalName()), 240, '');
-            $attachmentMime = $attachment->getMimeType() ?: $attachment->getClientMimeType();
-            $attachmentSize = (int) ($attachment->getSize() ?? 0);
+            if ($attachmentPath !== false && $attachmentPath !== '') {
+                $disk = Storage::disk(self::ATTACHMENT_DISK);
+
+                if ($attachmentSize <= 0 && $disk->exists($attachmentPath)) {
+                    try {
+                        $attachmentSize = (int) $disk->size($attachmentPath);
+                    } catch (\Throwable) {
+                        $attachmentSize = 0;
+                    }
+                }
+
+                if (blank($attachmentMime) && $disk->exists($attachmentPath)) {
+                    try {
+                        $attachmentMime = $disk->mimeType($attachmentPath) ?: null;
+                    } catch (\Throwable) {
+                        $attachmentMime = null;
+                    }
+                }
+            }
+
             $attachmentExpiresAt = now()->addMinutes(self::ATTACHMENT_TTL_MINUTES);
         }
 
