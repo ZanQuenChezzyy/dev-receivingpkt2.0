@@ -613,14 +613,16 @@ it('registers E2EE keypairs, increments key version on reset, and never leaks an
     expect($res1['ok'])->toBeTrue()->and($res1['keyVersion'])->toBe(1)
         ->and($res2['ok'])->toBeTrue()->and($res2['keyVersion'])->toBe(2);
 
-    // Pastikan saat Alice membuka chat dengan Bob, backup kunci privat Bob TIDAK pernah dikirim ke view
+    // Saat Alice membuka chat dengan Bob, kunci otomatis (PKTK2:) langsung disiapkan tanpa membocorkan backup kunci privat Bob
     $component = Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
-        ->assertDontSee('BOB_SECRET_WRAPPED_PRIVATE_KEY')
-        ->assertSee('AAAA-BBBB-CCCC-DDDD');
+        ->assertDontSee('BOB_SECRET_WRAPPED_PRIVATE_KEY');
 
+    $bobAutoKey = UserChatKey::query()->where('user_id', $bob->id)->firstOrFail();
     $otherChatKey = $component->viewData('otherChatKey');
-    expect($otherChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
+    expect($bobAutoKey->encrypted_private_key)->toStartWith('PKTK2:')
+        ->and($otherChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
+        ->and($otherChatKey['fingerprint'])->toBe($bobAutoKey->fingerprint)
         ->and($otherChatKey)->not->toHaveKey('encrypted_private_key')
         ->and($otherChatKey)->not->toHaveKey('key_salt')
         ->and($otherChatKey)->not->toHaveKey('key_iv');
@@ -886,4 +888,55 @@ it('renders ChatDrawer with a single root div element so Livewire listeners alwa
     $openHtml = ltrim($openComponent->html());
     expect($openHtml)->toStartWith('<div')
         ->and($openHtml)->not->toStartWith('<script');
+});
+
+it('auto-provisions ECDH P-256 keys for both participants with zero PIN prompts and serves own key safely via /internal-chat/e2ee/my-key', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Auto', 'alice-auto@example.test');
+    $bob = createChatUser('Bob Auto', 'bob-auto@example.test');
+
+    // Bob belum pernah membuka Chat Internal sama sekali
+    expect(UserChatKey::query()->count())->toBe(0);
+
+    $this->actingAs($alice);
+    $component = Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->assertDontSee('Atur PIN Enkripsi')
+        ->assertDontSee('Masukkan PIN Enkripsi')
+        ->assertDontSee('Menunggu pengguna mengatur PIN');
+
+    // Kedua peserta langsung punya kunci otomatis PKTK2:
+    $aliceKey = UserChatKey::query()->where('user_id', $alice->id)->firstOrFail();
+    $bobKey = UserChatKey::query()->where('user_id', $bob->id)->firstOrFail();
+
+    expect($aliceKey->encrypted_private_key)->toStartWith('PKTK2:')
+        ->and($bobKey->encrypted_private_key)->toStartWith('PKTK2:')
+        ->and($aliceKey->id)->toBe($service->ensureAutoManagedUserKey($alice)->id);
+
+    // Tidak ada private_key_jwk / encrypted_private_key di snapshot/view Livewire
+    $myChatKey = $component->viewData('myChatKey');
+    $otherChatKey = $component->viewData('otherChatKey');
+    expect($myChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
+        ->and($myChatKey)->not->toHaveKey('encrypted_private_key')
+        ->and($myChatKey)->not->toHaveKey('private_key_jwk')
+        ->and($otherChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
+        ->and($otherChatKey)->not->toHaveKey('encrypted_private_key');
+
+    // Guest ditolak
+    auth()->logout();
+    $this->getJson(route('internal-chat.e2ee.my-key'))->assertUnauthorized();
+
+    // User login menerima kunci privat miliknya sendiri dengan Cache-Control: private, no-store
+    $response = $this->actingAs($alice)
+        ->getJson(route('internal-chat.e2ee.my-key'))
+        ->assertOk()
+        ->assertJsonPath('key_version', $aliceKey->key_version)
+        ->assertJsonPath('fingerprint', $aliceKey->fingerprint);
+
+    $privJwk = json_decode((string) $response->json('private_key_jwk'), true);
+    expect($privJwk)->toBeArray()
+        ->and($privJwk['kty'] ?? null)->toBe('EC')
+        ->and($privJwk['crv'] ?? null)->toBe('P-256')
+        ->and($privJwk['d'] ?? null)->not->toBeEmpty()
+        ->and((string) $response->headers->get('Cache-Control'))->toContain('no-store');
 });

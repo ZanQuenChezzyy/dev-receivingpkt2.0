@@ -537,7 +537,7 @@ class ChatDrawer extends Component
         if ($this->isOpen && $user instanceof User && $hasTables) {
             $chatService = app(InternalChatService::class);
             if ($hasE2eeTables) {
-                $myChatKey = $chatService->getUserKey((int) $user->id)?->toOwnerPayload();
+                $myChatKey = $chatService->ensureAutoManagedUserKey($user)->toPublicPayload();
             }
 
             $conversations = $chatService->listConversationsForUser($user, $this->search);
@@ -566,7 +566,7 @@ class ChatDrawer extends Component
                     $activeConversation = $candidate;
                     $otherUser = $candidate->otherParticipant((int) $user->id);
                     if ($hasE2eeTables && $otherUser instanceof User) {
-                        $otherChatKey = $otherUser->chatKey?->toPublicPayload();
+                        $otherChatKey = $chatService->ensureAutoManagedUserKey($otherUser)->toPublicPayload();
                     }
                     $isOtherTyping = $otherUser instanceof User
                         ? $chatService->isTyping($candidate, (int) $otherUser->id)

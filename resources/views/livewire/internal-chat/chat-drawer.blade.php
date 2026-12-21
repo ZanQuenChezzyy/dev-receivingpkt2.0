@@ -127,7 +127,7 @@
             el.style.height = 'auto';
             el.style.height = Math.min(el.scrollHeight, 128) + 'px';
         },
-        async syncE2eeState(userId, myKeyPayload) {
+        async syncE2eeState(userId, myKeyMeta, myKeyUrl) {
             this.e2ee.userId = userId;
             if (!window.PktChatE2ee || !window.PktChatE2ee.isSupported()) {
                 this.e2ee.supported = false;
@@ -135,19 +135,19 @@
                 return;
             }
             this.e2ee.supported = true;
-            if (!myKeyPayload || !myKeyPayload.public_key_jwk) {
-                this._privateKey = null;
-                this.e2ee.myKeyVersion = null;
-                this.e2ee.myFingerprint = '';
-                this.e2ee.status = 'setup';
+            if (!myKeyMeta || !myKeyMeta.public_key_jwk || !myKeyUrl) {
+                this.e2ee.status = 'error';
+                this.e2ee.error = 'Kunci enkripsi belum tersedia.';
                 return;
             }
-            this.e2ee.myKeyVersion = Number(myKeyPayload.key_version || 1);
-            this.e2ee.myFingerprint = String(myKeyPayload.fingerprint || '');
+            this.e2ee.myKeyVersion = Number(myKeyMeta.key_version || 1);
+            this.e2ee.myFingerprint = String(myKeyMeta.fingerprint || '');
+
             if (this._privateKey && this.e2ee.status === 'unlocked') {
                 this.$nextTick(() => this.decryptAll());
                 return;
             }
+
             let cached = null;
             try {
                 cached = await window.PktChatE2ee.loadLocalPrivateKey(userId, this.e2ee.myKeyVersion, this.e2ee.myFingerprint);
@@ -157,93 +157,37 @@
             if (cached) {
                 this._privateKey = cached;
                 this.e2ee.status = 'unlocked';
-                this.e2ee.resetMode = false;
                 this.e2ee.error = '';
                 this.$nextTick(() => this.decryptAll());
-            } else {
-                this._privateKey = null;
-                this.e2ee.status = 'unlock';
+                return;
             }
-        },
-        async setupE2eePin(userId) {
+
+            this.e2ee.status = 'checking';
             this.e2ee.error = '';
-            const pin = String(this.e2ee.pin || '').trim();
-            const confirmPin = String(this.e2ee.pinConfirm || '').trim();
-            if (!/^\d{6}$/.test(pin)) {
-                this.e2ee.error = 'PIN enkripsi harus terdiri dari 6 angka.';
-                return;
-            }
-            if (pin !== confirmPin) {
-                this.e2ee.error = 'Konfirmasi PIN tidak sama.';
-                return;
-            }
-            this.e2ee.busy = true;
             try {
-                const bundle = await window.PktChatE2ee.createAndWrapKeypair(pin);
-                const result = await $wire.registerEncryptionKey(
-                    bundle.publicKeyJwk,
-                    bundle.encryptedPrivateKey,
-                    bundle.keySalt,
-                    bundle.keyIv,
-                    bundle.fingerprint
-                );
-                if (!result || !result.ok) {
-                    this.e2ee.error = (result && result.error) ? result.error : 'Gagal menyimpan kunci enkripsi.';
+                const response = await fetch(myKeyUrl, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                const data = await response.json().catch(() => null);
+                if (!response.ok || !data || !data.private_key_jwk) {
+                    this.e2ee.status = 'error';
+                    this.e2ee.error = (data && data.message) ? data.message : 'Gagal menyiapkan kunci enkripsi otomatis.';
                     return;
                 }
-                const savedVersion = Number(result.keyVersion || 1);
-                const savedFp = String(result.fingerprint || bundle.fingerprint);
-                window.PktChatE2ee.clearMemoryCaches();
-                await window.PktChatE2ee.saveLocalPrivateKey(userId, savedVersion, savedFp, bundle.privateKey);
-                this._privateKey = bundle.privateKey;
-                this.e2ee.myKeyVersion = savedVersion;
-                this.e2ee.myFingerprint = savedFp;
-                this.e2ee.pin = '';
-                this.e2ee.pinConfirm = '';
-                this.e2ee.resetMode = false;
-                this.e2ee.status = 'unlocked';
-                this.$nextTick(() => this.decryptAll());
-            } catch (e) {
-                this.e2ee.error = 'Gagal membuat kunci enkripsi di browser. Pastikan menggunakan HTTPS.';
-            } finally {
-                this.e2ee.busy = false;
-            }
-        },
-        async unlockE2eePin(userId, myKeyPayload) {
-            this.e2ee.error = '';
-            const pin = String(this.e2ee.pin || '').trim();
-            if (!/^\d{6}$/.test(pin)) {
-                this.e2ee.error = 'Masukkan 6 angka PIN enkripsi Anda.';
-                return;
-            }
-            this.e2ee.busy = true;
-            try {
-                const priv = await window.PktChatE2ee.unlockAndStoreKey(userId, myKeyPayload, pin);
+                const keyVer = Number(data.key_version || this.e2ee.myKeyVersion || 1);
+                const fp = String(data.fingerprint || this.e2ee.myFingerprint || '');
+                const priv = await window.PktChatE2ee.importAndStorePrivateJwk(userId, keyVer, fp, data.private_key_jwk);
                 this._privateKey = priv;
-                this.e2ee.myKeyVersion = Number(myKeyPayload.key_version || 1);
-                this.e2ee.myFingerprint = String(myKeyPayload.fingerprint || '');
-                this.e2ee.pin = '';
-                this.e2ee.resetMode = false;
+                this.e2ee.myKeyVersion = keyVer;
+                this.e2ee.myFingerprint = fp;
                 this.e2ee.status = 'unlocked';
+                this.e2ee.error = '';
                 this.$nextTick(() => this.decryptAll());
             } catch (e) {
-                this.e2ee.error = 'PIN salah. Silakan coba lagi.';
-            } finally {
-                this.e2ee.busy = false;
+                this.e2ee.status = 'error';
+                this.e2ee.error = 'Koneksi bermasalah saat menyiapkan enkripsi chat. Silakan coba lagi.';
             }
-        },
-        async lockE2ee(userId, myKeyPayload) {
-            if (myKeyPayload) {
-                await window.PktChatE2ee.clearLocalPrivateKey(userId, myKeyPayload.key_version, myKeyPayload.fingerprint);
-            } else {
-                window.PktChatE2ee?.clearMemoryCaches();
-            }
-            this._privateKey = null;
-            this.e2ee.pin = '';
-            this.e2ee.pinConfirm = '';
-            this.e2ee.error = '';
-            this.e2ee.resetMode = false;
-            this.e2ee.status = myKeyPayload ? 'unlock' : 'setup';
         },
         async decryptEl(el) {
             if (!el || !el.dataset || !el.dataset.e2eeMsg) {
@@ -540,11 +484,13 @@
     @if ($isOpen && $currentUser)
         @php
             $myKeyJson = json_encode($myChatKey);
+            $myKeyUrl = route('internal-chat.e2ee.my-key');
         @endphp
         <div
             wire:poll.visible.2500ms="pollActive"
-            x-init="syncE2eeState({{ $e2eeUserId }}, JSON.parse($el.dataset.myKey || 'null'))"
+            x-init="syncE2eeState({{ $e2eeUserId }}, JSON.parse($el.dataset.myKey || 'null'), $el.dataset.myKeyUrl)"
             data-my-key="{{ $myKeyJson }}"
+            data-my-key-url="{{ $myKeyUrl }}"
             class="fixed inset-0 z-[65] flex {{ $isExpanded ? 'items-center justify-center p-2 sm:p-4' : 'justify-end' }}"
             role="dialog"
             aria-modal="true"
@@ -595,19 +541,6 @@
                     <div class="flex items-center gap-1 shrink-0">
                         <button
                             type="button"
-                            x-show="e2ee.status === 'unlocked'"
-                            x-cloak
-                            x-on:click="lockE2ee({{ $e2eeUserId }}, JSON.parse($el.closest('[data-my-key]')?.dataset.myKey || 'null'))"
-                            title="Kunci chat terenkripsi"
-                            aria-label="Kunci chat terenkripsi"
-                            class="inline-flex items-center gap-1 px-2 h-8 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0054A6] dark:hover:text-sky-300 hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
-                        >
-                            <x-heroicon-o-lock-closed class="w-3.5 h-3.5" />
-                            <span class="hidden sm:inline">Kunci</span>
-                        </button>
-
-                        <button
-                            type="button"
                             wire:click="toggleExpand"
                             title="{{ $isExpanded ? 'Kecilkan jendela' : 'Perbesar jendela' }}"
                             aria-label="{{ $isExpanded ? 'Kecilkan jendela chat' : 'Perbesar jendela chat' }}"
@@ -645,19 +578,19 @@
                         </p>
                     </div>
                 @else
-                    {{-- E2EE Gate: Unsupported / Setup PIN / Unlock PIN --}}
+                    {{-- E2EE Auto-Sync Gate: Checking / Unsupported / Transient Retry --}}
                     <div
                         x-show="e2ee.status !== 'unlocked'"
                         x-cloak
                         class="flex-1 flex items-center justify-center p-6 bg-slate-50/70 dark:bg-[#0F141C]"
                     >
-                        {{-- Checking local key --}}
+                        {{-- Checking / Auto-syncing key --}}
                         <div x-show="e2ee.status === 'checking'" class="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
                             <svg class="animate-spin w-6 h-6 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                             </svg>
-                            <span class="text-xs font-medium">Memuat kunci enkripsi...</span>
+                            <span class="text-xs font-medium">Menyiapkan enkripsi otomatis...</span>
                         </div>
 
                         {{-- Unsupported (non-HTTPS) --}}
@@ -667,141 +600,24 @@
                             </div>
                             <h3 class="text-base font-bold text-[#10141A] dark:text-white">Koneksi HTTPS Diperlukan</h3>
                             <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                                Enkripsi end-to-end membutuhkan fitur Web Crypto browser yang hanya aktif di alamat HTTPS. Silakan akses portal melalui HTTPS.
+                                Enkripsi end-to-end otomatis membutuhkan fitur Web Crypto browser yang hanya aktif di alamat HTTPS. Silakan akses portal melalui HTTPS.
                             </p>
                         </div>
 
-                        {{-- Setup / Reset PIN 6 Digit --}}
-                        <div
-                            x-show="e2ee.status === 'setup' || e2ee.resetMode"
-                            class="pkt-chat-preview-in max-w-md w-full rounded-2xl bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] p-6 space-y-4 shadow-lg"
-                        >
-                            <div class="text-center space-y-2">
-                                <div class="w-12 h-12 mx-auto rounded-2xl bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 flex items-center justify-center">
-                                    <x-heroicon-o-shield-check class="w-6 h-6" />
-                                </div>
-                                <h3 class="text-base font-bold text-[#10141A] dark:text-white" x-text="e2ee.resetMode ? 'Buat Ulang PIN Enkripsi' : 'Atur PIN Enkripsi 6 Digit'"></h3>
-                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                                    PIN ini mengenkripsi kunci privat langsung di browser Anda agar pesan terenkripsi end-to-end tetap bisa dibuka lintas perangkat. Server tidak pernah mengetahui PIN atau isi pesan Anda.
-                                </p>
+                        {{-- Transient error retry --}}
+                        <div x-show="e2ee.status === 'error'" class="max-w-md w-full rounded-2xl bg-white dark:bg-[#151B24] border border-rose-200 dark:border-rose-500/30 p-6 text-center space-y-3 shadow-sm">
+                            <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 flex items-center justify-center">
+                                <x-heroicon-o-exclamation-triangle class="w-6 h-6" />
                             </div>
-
-                            <div x-show="e2ee.resetMode" class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
-                                Reset kunci akan membuat pasangan kunci baru. Pesan teks lama yang dienkripsi dengan kunci sebelumnya tidak akan bisa didekripsi lagi.
-                            </div>
-
-                            <div x-show="e2ee.error !== ''" class="pkt-chat-error-shake px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300" x-text="e2ee.error"></div>
-
-                            <form x-on:submit.prevent="setupE2eePin({{ $e2eeUserId }})" class="space-y-3">
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">PIN Enkripsi (6 angka)</label>
-                                    <input
-                                        :type="e2ee.showPin ? 'text' : 'password'"
-                                        x-model="e2ee.pin"
-                                        inputmode="numeric"
-                                        maxlength="6"
-                                        autocomplete="new-password"
-                                        placeholder="••••••"
-                                        class="w-full px-3.5 py-2.5 text-center tracking-[0.4em] text-base font-bold rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white focus:outline-none tabular-nums"
-                                    />
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">Ulangi PIN</label>
-                                    <input
-                                        :type="e2ee.showPin ? 'text' : 'password'"
-                                        x-model="e2ee.pinConfirm"
-                                        inputmode="numeric"
-                                        maxlength="6"
-                                        autocomplete="new-password"
-                                        placeholder="••••••"
-                                        class="w-full px-3.5 py-2.5 text-center tracking-[0.4em] text-base font-bold rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white focus:outline-none tabular-nums"
-                                    />
-                                </div>
-
-                                <label class="inline-flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
-                                    <input type="checkbox" x-model="e2ee.showPin" class="rounded border-slate-300 text-[#0054A6] focus:ring-[#0054A6]" />
-                                    <span>Tampilkan PIN</span>
-                                </label>
-
-                                <div class="flex items-center gap-2 pt-1">
-                                    <button
-                                        type="button"
-                                        x-show="e2ee.resetMode"
-                                        x-on:click="e2ee.resetMode = false; e2ee.error = ''; e2ee.pin = ''; e2ee.pinConfirm = '';"
-                                        class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/[0.12] transition-colors cursor-pointer"
-                                    >
-                                        Batal
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        :disabled="e2ee.busy"
-                                        class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0054A6] hover:bg-[#004488] disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                                    >
-                                        <svg x-show="e2ee.busy" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                                        </svg>
-                                        <span x-text="e2ee.busy ? 'Membuat Kunci...' : (e2ee.resetMode ? 'Simpan Kunci Baru' : 'Aktifkan Enkripsi Chat')"></span>
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-
-                        {{-- Unlock PIN 6 Digit --}}
-                        <div
-                            x-show="e2ee.status === 'unlock' && !e2ee.resetMode"
-                            class="pkt-chat-preview-in max-w-md w-full rounded-2xl bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] p-6 space-y-4 shadow-lg"
-                        >
-                            <div class="text-center space-y-2">
-                                <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">
-                                    <x-heroicon-o-lock-closed class="w-6 h-6" />
-                                </div>
-                                <h3 class="text-base font-bold text-[#10141A] dark:text-white">Masukkan PIN Enkripsi</h3>
-                                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                                    Chat internal ini dilindungi enkripsi end-to-end. Masukkan PIN 6 angka Anda untuk membuka kunci pesan di perangkat ini.
-                                </p>
-                            </div>
-
-                            <div x-show="e2ee.error !== ''" class="pkt-chat-error-shake px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300" x-text="e2ee.error"></div>
-
-                            <form x-on:submit.prevent="unlockE2eePin({{ $e2eeUserId }}, JSON.parse($el.closest('[data-my-key]')?.dataset.myKey || 'null'))" class="space-y-3">
-                                <input
-                                    :type="e2ee.showPin ? 'text' : 'password'"
-                                    x-model="e2ee.pin"
-                                    inputmode="numeric"
-                                    maxlength="6"
-                                    autocomplete="current-password"
-                                    placeholder="••••••"
-                                    class="w-full px-3.5 py-2.5 text-center tracking-[0.4em] text-base font-bold rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white focus:outline-none tabular-nums"
-                                />
-
-                                <label class="inline-flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer">
-                                    <input type="checkbox" x-model="e2ee.showPin" class="rounded border-slate-300 text-[#0054A6] focus:ring-[#0054A6]" />
-                                    <span>Tampilkan PIN</span>
-                                </label>
-
-                                <button
-                                    type="submit"
-                                    :disabled="e2ee.busy"
-                                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0054A6] hover:bg-[#004488] disabled:opacity-60 text-white shadow-sm transition-colors cursor-pointer"
-                                >
-                                    <svg x-show="e2ee.busy" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
-                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                                    </svg>
-                                    <span x-text="e2ee.busy ? 'Membuka Kunci...' : 'Buka Kunci Chat'"></span>
-                                </button>
-                            </form>
-
-                            <div class="text-center pt-1">
-                                <button
-                                    type="button"
-                                    x-on:click="e2ee.resetMode = true; e2ee.error = ''; e2ee.pin = ''; e2ee.pinConfirm = '';"
-                                    class="text-[11px] font-semibold text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 transition-colors cursor-pointer"
-                                >
-                                    Lupa PIN? Reset kunci enkripsi
-                                </button>
-                            </div>
+                            <h3 class="text-base font-bold text-[#10141A] dark:text-white">Gagal Menyiapkan Enkripsi</h3>
+                            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed" x-text="e2ee.error || 'Terjadi gangguan jaringan. Silakan coba lagi.'"></p>
+                            <button
+                                type="button"
+                                x-on:click="syncE2eeState({{ $e2eeUserId }}, JSON.parse($el.closest('[data-my-key]')?.dataset.myKey || 'null'), $el.closest('[data-my-key-url]')?.dataset.myKeyUrl)"
+                                class="inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold bg-[#0054A6] hover:bg-[#004488] text-white transition-colors cursor-pointer"
+                            >
+                                Coba Lagi
+                            </button>
                         </div>
                     </div>
 
@@ -1614,15 +1430,6 @@
                                         </div>
                                     </div>
 
-                                    @if (! $roomE2eeReady)
-                                        <div class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                                            <x-heroicon-o-lock-closed class="w-4 h-4 shrink-0" />
-                                            <span>
-                                                Menunggu <strong>{{ $otherUser->name }}</strong> membuka Chat Internal dan mengatur PIN enkripsi 6 angka sebelum pesan teks terenkripsi dapat dikirim.
-                                            </span>
-                                        </div>
-                                    @endif
-
                                     <form x-on:submit.prevent="submitMessage()" class="flex items-end gap-2">
                                         <label
                                             title="Lampirkan file (maks. 10 MB, terhapus otomatis setelah 30 menit)"
@@ -1650,19 +1457,15 @@
                                             x-ref="messageInput"
                                             x-model="draftBody"
                                             rows="1"
-                                            @disabled(! $roomE2eeReady)
-                                            placeholder="{{ $roomE2eeReady ? 'Tulis pesan terenkripsi...' : 'Menunggu pengguna mengatur PIN enkripsi...' }}"
+                                            placeholder="Tulis pesan terenkripsi..."
                                             x-on:input="hasDraftText = $event.target.value.trim().length > 0; autoResizeTextarea(); handleTypingInput($event.target.value)"
                                             x-on:blur="$wire.stopTyping()"
                                             x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); submitMessage(); }"
-                                            class="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 disabled:opacity-60 disabled:cursor-not-allowed focus:outline-none transition-colors"
+                                            class="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
                                         ></textarea>
 
                                         <button
                                             type="submit"
-                                            @if (! $roomE2eeReady)
-                                                x-bind:disabled="!Boolean(upload.fileName) && {{ $pendingAttachment ? 'false' : 'true' }}"
-                                            @endif
                                             wire:loading.attr="disabled"
                                             wire:target="sendMessage,attachment"
                                             aria-label="Kirim pesan"

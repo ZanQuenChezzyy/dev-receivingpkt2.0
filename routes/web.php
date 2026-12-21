@@ -35,6 +35,10 @@ Route::get('/internal-chat/attachments/{message}/preview', [InternalChatAttachme
     ->middleware(['web', 'auth'])
     ->name('internal-chat.attachments.preview');
 
+Route::get('/internal-chat/e2ee/my-key', [InternalChatAttachmentController::class, 'myKey'])
+    ->middleware(['web', 'auth'])
+    ->name('internal-chat.e2ee.my-key');
+
 Route::get('/', Home::class)->name('home');
 
 Route::get('/pengambilan-barang/mir', PublicMaterialIssueForm::class)->name('frontend.mir.create');

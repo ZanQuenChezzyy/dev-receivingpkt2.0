@@ -33,6 +33,10 @@ class InternalChatService
 
     public const ATTACHMENT_ENVELOPE_MAGIC = 'PKTE1';
 
+    public const AUTO_KEY_PREFIX = 'PKTK2:';
+
+    public const AUTO_KEY_SALT = 'auto-v2';
+
     /**
      * @var list<string>
      */
@@ -649,17 +653,167 @@ class InternalChatService
         return $plaintext;
     }
 
-    protected function deriveAttachmentKey(): string
+    public function ensureAutoManagedUserKey(User $user): UserChatKey
+    {
+        $existing = UserChatKey::query()->where('user_id', $user->id)->first();
+        if ($existing instanceof UserChatKey && str_starts_with((string) $existing->encrypted_private_key, self::AUTO_KEY_PREFIX)) {
+            return $existing;
+        }
+
+        $pair = $this->generateP256KeyPair();
+        $iv = random_bytes(12);
+        $tag = '';
+        $ciphertext = openssl_encrypt(
+            $pair['private_key_jwk'],
+            'aes-256-gcm',
+            $this->deriveAutoUserKey((int) $user->id),
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            '',
+            16,
+        );
+
+        if ($ciphertext === false) {
+            throw new RuntimeException('Gagal mengenkripsi kunci privat pengguna.');
+        }
+
+        $wrapped = self::AUTO_KEY_PREFIX.base64_encode($iv.$tag.$ciphertext);
+        $ivB64 = base64_encode($iv);
+
+        try {
+            return $this->upsertUserKey(
+                user: $user,
+                publicKeyJwk: $pair['public_key_jwk'],
+                encryptedPrivateKey: $wrapped,
+                keySalt: self::AUTO_KEY_SALT,
+                keyIv: $ivB64,
+                fingerprint: $pair['fingerprint'],
+            );
+        } catch (QueryException) {
+            return UserChatKey::query()->where('user_id', $user->id)->firstOrFail();
+        }
+    }
+
+    /**
+     * @return array{key_version: int, fingerprint: string, public_key_jwk: string, private_key_jwk: string}
+     */
+    public function decryptAutoManagedPrivateKeyJwk(User $user): array
+    {
+        $key = $this->ensureAutoManagedUserKey($user);
+        $stored = (string) $key->encrypted_private_key;
+
+        if (! str_starts_with($stored, self::AUTO_KEY_PREFIX)) {
+            throw new RuntimeException('Format kunci privat otomatis tidak valid.');
+        }
+
+        $raw = base64_decode(substr($stored, strlen(self::AUTO_KEY_PREFIX)), true);
+        if (! is_string($raw) || strlen($raw) < 28) {
+            throw new RuntimeException('Data kunci privat otomatis rusak.');
+        }
+
+        $iv = substr($raw, 0, 12);
+        $tag = substr($raw, 12, 16);
+        $ciphertext = substr($raw, 28);
+
+        $privateJwk = openssl_decrypt(
+            $ciphertext,
+            'aes-256-gcm',
+            $this->deriveAutoUserKey((int) $user->id),
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            '',
+        );
+
+        if ($privateJwk === false || $privateJwk === '') {
+            throw new RuntimeException('Gagal membuka kunci privat otomatis.');
+        }
+
+        return [
+            'key_version' => (int) $key->key_version,
+            'fingerprint' => (string) $key->fingerprint,
+            'public_key_jwk' => (string) $key->public_key_jwk,
+            'private_key_jwk' => $privateJwk,
+        ];
+    }
+
+    /**
+     * @return array{public_key_jwk: string, private_key_jwk: string, fingerprint: string}
+     */
+    protected function generateP256KeyPair(): array
+    {
+        $config = [
+            'private_key_type' => OPENSSL_KEYTYPE_EC,
+            'curve_name' => 'prime256v1',
+        ];
+
+        $tmpConfig = null;
+        $resource = @openssl_pkey_new($config);
+
+        if ($resource === false) {
+            $tmpConfig = tempnam(sys_get_temp_dir(), 'pkt-ossl-');
+            if ($tmpConfig !== false) {
+                file_put_contents($tmpConfig, "[req]\ndistinguished_name=dn\n[dn]\n");
+                $config['config'] = $tmpConfig;
+                $resource = @openssl_pkey_new($config);
+            }
+        }
+
+        try {
+            if ($resource === false) {
+                throw new RuntimeException('Gagal membuat pasangan kunci ECDH P-256.');
+            }
+
+            $details = openssl_pkey_get_details($resource);
+            if (! is_array($details) || ! isset($details['ec']['x'], $details['ec']['y'], $details['ec']['d'])) {
+                throw new RuntimeException('Detail kunci ECDH P-256 tidak lengkap.');
+            }
+
+            $b64u = static fn (string $bin): string => rtrim(strtr(base64_encode(str_pad($bin, 32, "\0", STR_PAD_LEFT)), '+/', '-_'), '=');
+            $x = $b64u((string) $details['ec']['x']);
+            $y = $b64u((string) $details['ec']['y']);
+            $d = $b64u((string) $details['ec']['d']);
+
+            $publicJwk = json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => $x, 'y' => $y], JSON_THROW_ON_ERROR);
+            $privateJwk = json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => $x, 'y' => $y, 'd' => $d], JSON_THROW_ON_ERROR);
+
+            $canonical = json_encode(['crv' => 'P-256', 'kty' => 'EC', 'x' => $x, 'y' => $y], JSON_THROW_ON_ERROR);
+            $hex = strtoupper(substr(hash('sha256', $canonical), 0, 16));
+            $fingerprint = implode('-', str_split($hex, 4));
+
+            return [
+                'public_key_jwk' => $publicJwk,
+                'private_key_jwk' => $privateJwk,
+                'fingerprint' => $fingerprint,
+            ];
+        } finally {
+            if (is_string($tmpConfig) && $tmpConfig !== '') {
+                @unlink($tmpConfig);
+            }
+        }
+    }
+
+    protected function resolveMasterKey(): string
     {
         $appKey = (string) config('app.key', '');
         if (str_starts_with($appKey, 'base64:')) {
             $decoded = base64_decode(substr($appKey, 7), true);
-            $masterKey = is_string($decoded) && $decoded !== '' ? $decoded : $appKey;
-        } else {
-            $masterKey = $appKey;
+
+            return is_string($decoded) && $decoded !== '' ? $decoded : $appKey;
         }
 
-        return hash_hkdf('sha256', $masterKey, 32, 'pkt-internal-chat-attachment-v1');
+        return $appKey;
+    }
+
+    protected function deriveAutoUserKey(int $userId): string
+    {
+        return hash_hkdf('sha256', $this->resolveMasterKey(), 32, 'pkt-chat-user-key-v2:'.$userId);
+    }
+
+    protected function deriveAttachmentKey(): string
+    {
+        return hash_hkdf('sha256', $this->resolveMasterKey(), 32, 'pkt-internal-chat-attachment-v1');
     }
 
     protected function typingCacheKey(int $conversationId, int $userId): string

@@ -10,6 +10,7 @@ use DateInterval;
 use DateTimeInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use OpenSpout\Reader\CSV\Options as CsvOptions;
 use OpenSpout\Reader\CSV\Reader as CsvReader;
@@ -124,6 +125,33 @@ class InternalChatAttachmentController extends Controller
             'max_rows' => self::MAX_PREVIEW_ROWS,
             'sheets' => $sheets,
         ], 200, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function myKey(Request $request, InternalChatService $chatService): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        if (! Schema::hasTable('user_chat_keys')) {
+            return response()->json([
+                'message' => 'Tabel kunci enkripsi belum tersedia.',
+            ], 503);
+        }
+
+        try {
+            $payload = $chatService->decryptAutoManagedPrivateKeyJwk($user);
+        } catch (Throwable) {
+            return response()->json([
+                'message' => 'Kunci enkripsi otomatis gagal disiapkan.',
+            ], 500);
+        }
+
+        return response()->json($payload, 200, [
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
         ]);

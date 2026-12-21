@@ -266,6 +266,21 @@
                     return privateKey;
                 },
 
+                async importAndStorePrivateJwk(userId, keyVersion, fingerprint, privateKeyJwk) {
+                    const jwk = typeof privateKeyJwk === 'string' ? JSON.parse(privateKeyJwk) : privateKeyJwk;
+                    const privateKey = await window.crypto.subtle.importKey(
+                        'jwk',
+                        jwk,
+                        { name: 'ECDH', namedCurve: 'P-256' },
+                        false,
+                        ['deriveBits'],
+                    );
+
+                    await this.saveLocalPrivateKey(userId, keyVersion, fingerprint, privateKey);
+
+                    return privateKey;
+                },
+
                 async deriveConversationKey(myPrivateKey, otherPublicKeyJwk, convId, userOneId, userTwoId, userOneVer, userTwoVer) {
                     const cacheKey = [
                         convId,
