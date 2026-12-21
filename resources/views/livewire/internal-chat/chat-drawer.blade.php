@@ -1,5 +1,3 @@
-@include('livewire.internal-chat.e2ee-script')
-
 @php
     $e2eeUserId = $currentUser ? (int) $currentUser->id : 0;
     $buildE2eePayload = static function ($msg, $conv, string $prefix = '', int $limit = 0) use ($e2eeUserId): ?string {
@@ -150,7 +148,12 @@
                 this.$nextTick(() => this.decryptAll());
                 return;
             }
-            const cached = await window.PktChatE2ee.loadLocalPrivateKey(userId, this.e2ee.myKeyVersion, this.e2ee.myFingerprint);
+            let cached = null;
+            try {
+                cached = await window.PktChatE2ee.loadLocalPrivateKey(userId, this.e2ee.myKeyVersion, this.e2ee.myFingerprint);
+            } catch (e) {
+                cached = null;
+            }
             if (cached) {
                 this._privateKey = cached;
                 this.e2ee.status = 'unlocked';
@@ -532,6 +535,8 @@
     x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; draftBody = ''; hasDraftText = false; scrollToBottom(true); $nextTick(() => { autoResizeTextarea(); decryptAll(); $refs.messageInput?.focus(); })"
     x-on:keydown.escape.window="if (preview.open) { closePreview(); } else if ($wire.isOpen) { closeChatAnimated(); }"
 >
+    <div wire:ignore class="hidden">@include('livewire.internal-chat.e2ee-script')</div>
+
     @if ($isOpen && $currentUser)
         @php
             $myKeyJson = json_encode($myChatKey);
@@ -646,6 +651,15 @@
                         x-cloak
                         class="flex-1 flex items-center justify-center p-6 bg-slate-50/70 dark:bg-[#0F141C]"
                     >
+                        {{-- Checking local key --}}
+                        <div x-show="e2ee.status === 'checking'" class="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
+                            <svg class="animate-spin w-6 h-6 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span class="text-xs font-medium">Memuat kunci enkripsi...</span>
+                        </div>
+
                         {{-- Unsupported (non-HTTPS) --}}
                         <div x-show="e2ee.status === 'unsupported'" class="max-w-md w-full rounded-2xl bg-white dark:bg-[#151B24] border border-amber-200 dark:border-amber-500/30 p-6 text-center space-y-3 shadow-sm">
                             <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center">

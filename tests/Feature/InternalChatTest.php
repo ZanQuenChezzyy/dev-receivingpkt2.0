@@ -870,3 +870,20 @@ XML;
         @unlink($docxPath);
     }
 });
+
+it('renders ChatDrawer with a single root div element so Livewire listeners always mount cleanly', function (): void {
+    $alice = createChatUser('Alice Root', 'alice-root@example.test');
+    $bob = createChatUser('Bob Root', 'bob-root@example.test');
+
+    $this->actingAs($alice);
+
+    $closedComponent = Livewire::test(ChatDrawer::class);
+    $closedHtml = ltrim($closedComponent->html());
+    expect($closedHtml)->toStartWith('<div')
+        ->and($closedHtml)->not->toStartWith('<script');
+
+    $openComponent = Livewire::test(ChatDrawer::class)->call('openChat', $bob->id);
+    $openHtml = ltrim($openComponent->html());
+    expect($openHtml)->toStartWith('<div')
+        ->and($openHtml)->not->toStartWith('<script');
+});

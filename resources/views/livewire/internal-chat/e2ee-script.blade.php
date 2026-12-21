@@ -173,37 +173,45 @@
                 },
 
                 async saveLocalPrivateKey(userId, keyVersion, fingerprint, privateKey) {
-                    const db = await openKeyDb();
-                    const slot = storageSlot(userId, keyVersion, fingerprint);
-                    return new Promise((resolve, reject) => {
-                        const tx = db.transaction(STORE_NAME, 'readwrite');
-                        tx.objectStore(STORE_NAME).put(privateKey, slot);
-                        tx.oncomplete = () => {
-                            db.close();
-                            resolve(true);
-                        };
-                        tx.onerror = () => {
-                            db.close();
-                            reject(tx.error || new Error('Gagal menyimpan kunci lokal.'));
-                        };
-                    });
+                    try {
+                        const db = await openKeyDb();
+                        const slot = storageSlot(userId, keyVersion, fingerprint);
+                        return await new Promise((resolve) => {
+                            const tx = db.transaction(STORE_NAME, 'readwrite');
+                            tx.objectStore(STORE_NAME).put(privateKey, slot);
+                            tx.oncomplete = () => {
+                                db.close();
+                                resolve(true);
+                            };
+                            tx.onerror = () => {
+                                db.close();
+                                resolve(false);
+                            };
+                        });
+                    } catch (e) {
+                        return false;
+                    }
                 },
 
                 async loadLocalPrivateKey(userId, keyVersion, fingerprint) {
-                    const db = await openKeyDb();
-                    const slot = storageSlot(userId, keyVersion, fingerprint);
-                    return new Promise((resolve) => {
-                        const tx = db.transaction(STORE_NAME, 'readonly');
-                        const req = tx.objectStore(STORE_NAME).get(slot);
-                        req.onsuccess = () => {
-                            db.close();
-                            resolve(req.result || null);
-                        };
-                        req.onerror = () => {
-                            db.close();
-                            resolve(null);
-                        };
-                    });
+                    try {
+                        const db = await openKeyDb();
+                        const slot = storageSlot(userId, keyVersion, fingerprint);
+                        return await new Promise((resolve) => {
+                            const tx = db.transaction(STORE_NAME, 'readonly');
+                            const req = tx.objectStore(STORE_NAME).get(slot);
+                            req.onsuccess = () => {
+                                db.close();
+                                resolve(req.result || null);
+                            };
+                            req.onerror = () => {
+                                db.close();
+                                resolve(null);
+                            };
+                        });
+                    } catch (e) {
+                        return null;
+                    }
                 },
 
                 async clearLocalPrivateKey(userId, keyVersion, fingerprint) {
