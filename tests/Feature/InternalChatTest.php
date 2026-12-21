@@ -988,3 +988,23 @@ it('renders badge-synchronized animated avatars and header role badge inside Cha
         ->assertSee('pkt-dev-avatar-ring--electric', false)
         ->assertSee('ring-[#0054A6]/45', false);
 });
+
+it('renders custom delete confirmation modal instead of native wire:confirm alert', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Delete', 'alice-delete-modal@example.test');
+    $bob = createChatUser('Bob Delete', 'bob-delete-modal@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $service->sendMessage($conversation, $alice, 'Pesan uji modal hapus');
+
+    $this->actingAs($alice);
+
+    Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->assertDontSee('wire:confirm', false)
+        ->assertSee('openDeleteConfirm(', false)
+        ->assertSee('confirmDeleteMessage()', false)
+        ->assertSee('role="alertdialog"', false)
+        ->assertSee('Hapus pesan ini?')
+        ->assertSee('Pesan yang dihapus tidak dapat dikembalikan.');
+});
