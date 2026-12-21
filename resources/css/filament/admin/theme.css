@@ -9336,6 +9336,15 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     }
 }
 
+@keyframes pkt-chat-backdrop-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
 @keyframes pkt-chat-slide-in {
     from {
         opacity: 0;
@@ -9347,6 +9356,17 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     }
 }
 
+@keyframes pkt-chat-slide-out {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(28px);
+    }
+}
+
 @keyframes pkt-chat-expand-in {
     from {
         opacity: 0;
@@ -9355,6 +9375,215 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     to {
         opacity: 1;
         transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes pkt-chat-expand-out {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+    }
+}
+
+@keyframes pkt-chat-icon-nudge {
+    0% {
+        transform: rotate(0deg) scale(1);
+    }
+    20% {
+        transform: rotate(-10deg) scale(1.08);
+    }
+    45% {
+        transform: rotate(8deg) scale(1.06);
+    }
+    70% {
+        transform: rotate(-4deg) scale(1.02);
+    }
+    100% {
+        transform: rotate(0deg) scale(1);
+    }
+}
+
+@keyframes pkt-chat-badge-halo {
+    0% {
+        transform: scale(1);
+        opacity: 0.6;
+    }
+    70%, 100% {
+        transform: scale(1.85);
+        opacity: 0;
+    }
+}
+
+@keyframes pkt-chat-list-item-in {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes pkt-chat-active-bar-in {
+    from {
+        opacity: 0;
+        transform: scaleY(0);
+    }
+    to {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
+@keyframes pkt-chat-online-breathe {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45);
+    }
+    50% {
+        box-shadow: 0 0 0 4px rgba(16, 185, 129, 0);
+    }
+}
+
+@keyframes pkt-chat-room-enter {
+    from {
+        opacity: 0;
+        transform: translateX(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes pkt-chat-status-swap {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pkt-chat-msg-highlight {
+    0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(0, 84, 166, 0);
+    }
+    20% {
+        transform: scale(1.02);
+        box-shadow: 0 0 0 4px rgba(244, 121, 32, 0.45);
+    }
+    55% {
+        transform: scale(1.01);
+        box-shadow: 0 0 0 3px rgba(0, 84, 166, 0.35);
+    }
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(0, 84, 166, 0);
+    }
+}
+
+@keyframes pkt-chat-date-pill-in {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes pkt-chat-pending-pulse {
+    0%, 100% {
+        opacity: 0.78;
+    }
+    50% {
+        opacity: 0.96;
+    }
+}
+
+@keyframes pkt-chat-plane-fly {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    45% {
+        transform: translate(10px, -10px) scale(0.75);
+        opacity: 0;
+    }
+    46% {
+        transform: translate(-8px, 8px) scale(0.75);
+        opacity: 0;
+    }
+    100% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes pkt-chat-error-shake {
+    0%, 100% {
+        transform: translateX(0);
+    }
+    18% {
+        transform: translateX(-6px);
+    }
+    38% {
+        transform: translateX(5px);
+    }
+    58% {
+        transform: translateX(-4px);
+    }
+    78% {
+        transform: translateX(2px);
+    }
+}
+
+@keyframes pkt-chat-dropzone-in {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes pkt-chat-sheet-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes pkt-chat-skeleton-shimmer {
+    0% {
+        background-position: -200% 0;
+    }
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+@keyframes pkt-chat-float-gentle {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-4px);
     }
 }
 
@@ -9464,12 +9693,109 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     animation: pkt-chat-backdrop-in 180ms ease-out both;
 }
 
+.pkt-chat-backdrop-out {
+    animation: pkt-chat-backdrop-out 170ms ease-in forwards;
+}
+
 .pkt-chat-panel-slide {
     animation: pkt-chat-slide-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.pkt-chat-panel-slide-out {
+    animation: pkt-chat-slide-out 170ms ease-in forwards;
+}
+
 .pkt-chat-panel-expanded {
     animation: pkt-chat-expand-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pkt-chat-panel-expanded-out {
+    animation: pkt-chat-expand-out 170ms ease-in forwards;
+}
+
+.pkt-chat-icon-nudge {
+    animation: pkt-chat-icon-nudge 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    transform-origin: center;
+}
+
+.pkt-chat-badge-halo {
+    animation: pkt-chat-badge-halo 2.2s ease-out infinite;
+}
+
+.pkt-chat-list-item-in {
+    animation: pkt-chat-list-item-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: calc(var(--pkt-i, 0) * 24ms);
+}
+
+.pkt-chat-active-bar-in {
+    animation: pkt-chat-active-bar-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    transform-origin: center;
+}
+
+.pkt-chat-online-breathe {
+    animation: pkt-chat-online-breathe 2.4s ease-in-out infinite;
+}
+
+.pkt-chat-room-enter {
+    animation: pkt-chat-room-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pkt-chat-status-swap {
+    animation: pkt-chat-status-swap 200ms ease-out both;
+}
+
+.pkt-chat-msg-highlight {
+    border-radius: 1rem;
+    animation: pkt-chat-msg-highlight 1.3s ease-out both;
+}
+
+.pkt-chat-date-pill-in {
+    animation: pkt-chat-date-pill-in 220ms ease-out both;
+}
+
+.pkt-chat-pending-pulse {
+    animation: pkt-chat-pending-pulse 1.2s ease-in-out infinite;
+}
+
+.pkt-chat-plane-fly {
+    animation: pkt-chat-plane-fly 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pkt-chat-error-shake {
+    animation: pkt-chat-error-shake 360ms ease-in-out both;
+}
+
+.pkt-chat-dropzone-in {
+    animation: pkt-chat-dropzone-in 180ms ease-out both;
+}
+
+.pkt-chat-sheet-in {
+    animation: pkt-chat-sheet-in 200ms ease-out both;
+}
+
+.pkt-chat-skeleton-shimmer {
+    background: linear-gradient(
+        90deg,
+        rgba(148, 163, 184, 0.14) 25%,
+        rgba(148, 163, 184, 0.28) 50%,
+        rgba(148, 163, 184, 0.14) 75%
+    );
+    background-size: 200% 100%;
+    animation: pkt-chat-skeleton-shimmer 1.3s linear infinite;
+}
+
+.dark .pkt-chat-skeleton-shimmer {
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.04) 25%,
+        rgba(255, 255, 255, 0.11) 50%,
+        rgba(255, 255, 255, 0.04) 75%
+    );
+    background-size: 200% 100%;
+}
+
+.pkt-chat-float-gentle {
+    animation: pkt-chat-float-gentle 3.4s ease-in-out infinite;
 }
 
 .pkt-chat-msg-mine {
@@ -9634,15 +9960,34 @@ html.pkt-page-hidden .pkt-user-pill *::after {
 
 @media (prefers-reduced-motion: reduce) {
     .pkt-chat-backdrop-in,
+    .pkt-chat-backdrop-out,
     .pkt-chat-panel-slide,
+    .pkt-chat-panel-slide-out,
     .pkt-chat-panel-expanded,
+    .pkt-chat-panel-expanded-out,
+    .pkt-chat-icon-nudge,
+    .pkt-chat-badge-halo,
+    .pkt-chat-list-item-in,
+    .pkt-chat-active-bar-in,
+    .pkt-chat-online-breathe,
+    .pkt-chat-room-enter,
+    .pkt-chat-status-swap,
     .pkt-chat-msg-mine,
     .pkt-chat-msg-other,
+    .pkt-chat-msg-highlight,
+    .pkt-chat-date-pill-in,
+    .pkt-chat-pending-pulse,
+    .pkt-chat-plane-fly,
+    .pkt-chat-error-shake,
+    .pkt-chat-dropzone-in,
     .pkt-chat-check-sent,
     .pkt-chat-check-read,
     .pkt-chat-badge-pop,
     .pkt-chat-composer-pill-in,
     .pkt-chat-preview-in,
+    .pkt-chat-sheet-in,
+    .pkt-chat-skeleton-shimmer,
+    .pkt-chat-float-gentle,
     .pkt-chat-upload-pill-in,
     .pkt-chat-attachment-ready-pop,
     .pkt-chat-upload-arrow-bob,
@@ -9650,6 +9995,7 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     .pkt-typing-wave > span,
     .pkt-typing-dots-inline > span {
         animation: none !important;
+        transition-duration: 0.01ms !important;
     }
 }
 

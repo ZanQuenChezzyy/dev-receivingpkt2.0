@@ -401,3 +401,32 @@ it('renders inline preview triggers in ChatDrawer for image, PDF, and XLSX attac
         ->assertSee('Klik untuk pratinjau tabel')
         ->assertSee('data-preview=', false);
 });
+
+it('renders full internal chat motion hooks on ChatDrawer and ChatTopbarButton', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Motion', 'alice-motion@example.test');
+    $bob = createChatUser('Bob Motion', 'bob-motion@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $service->sendMessage($conversation, $alice, 'Tes motion lengkap');
+
+    $this->actingAs($bob);
+
+    Livewire::test(ChatTopbarButton::class)
+        ->assertSet('unreadCount', 1)
+        ->assertSee('pkt-chat-icon-nudge', false)
+        ->assertSee('pkt-chat-badge-halo', false)
+        ->assertSee('pkt-chat-badge-pop', false);
+
+    Livewire::test(ChatDrawer::class)
+        ->call('openChat', $alice->id)
+        ->assertSee('pkt-chat-room-enter', false)
+        ->assertSee('pkt-chat-dropzone-in', false)
+        ->assertSee('pkt-chat-pending-pulse', false)
+        ->assertSee('pkt-chat-plane-fly', false)
+        ->assertSee('pkt-chat-date-pill-in', false)
+        ->assertSee('pkt-chat-list-item-in', false)
+        ->assertSee('pkt-chat-active-bar-in', false)
+        ->assertSee('Gulir ke pesan terbaru', false)
+        ->assertSee('Lepaskan file di sini untuk melampirkan', false);
+});

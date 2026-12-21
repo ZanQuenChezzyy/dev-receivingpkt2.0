@@ -1,6 +1,13 @@
 <div
     x-data="{
         lastTypingPingAt: 0,
+        closingDrawer: false,
+        sending: false,
+        justSentPlane: false,
+        pendingMessage: null,
+        hasDraftText: false,
+        showScrollFab: false,
+        dragDepth: 0,
         upload: {
             active: false,
             progress: 0,
@@ -16,6 +23,9 @@
             downloadUrl: '',
             previewUrl: '',
             loading: false,
+            imgLoaded: false,
+            imgZoomed: false,
+            pdfLoaded: false,
             error: '',
             sheets: [],
             activeSheet: 0,
@@ -32,7 +42,101 @@
                 } else {
                     container.scrollTop = container.scrollHeight;
                 }
+                this.showScrollFab = false;
             });
+        },
+        checkScrollPosition() {
+            const container = this.$refs.messagesContainer;
+            if (!container) {
+                this.showScrollFab = false;
+                return;
+            }
+            const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+            this.showScrollFab = distanceFromBottom > 160;
+        },
+        closeChatAnimated() {
+            if (this.closingDrawer) {
+                return;
+            }
+            this.closingDrawer = true;
+            setTimeout(() => {
+                $wire.closeChat().finally(() => {
+                    this.closingDrawer = false;
+                    this.dragDepth = 0;
+                    this.showScrollFab = false;
+                });
+            }, 170);
+        },
+        autoResizeTextarea() {
+            const el = this.$refs.messageInput;
+            if (!el) {
+                return;
+            }
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+        },
+        submitMessage() {
+            if (this.sending || this.upload.active) {
+                return;
+            }
+            const input = this.$refs.messageInput;
+            const text = String(input?.value || '').trim();
+            const fileName = String(this.upload.fileName || '').trim();
+            if (text === '' && fileName === '') {
+                return;
+            }
+            this.sending = true;
+            this.justSentPlane = false;
+            this.$nextTick(() => {
+                this.justSentPlane = true;
+                setTimeout(() => { this.justSentPlane = false; }, 380);
+            });
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            this.pendingMessage = {
+                body: text,
+                fileName: fileName,
+                time: hh + ':' + mm
+            };
+            this.scrollToBottom(true);
+            $wire.sendMessage().finally(() => {
+                this.sending = false;
+                this.pendingMessage = null;
+                this.hasDraftText = String(this.$refs.messageInput?.value || '').trim().length > 0;
+                this.autoResizeTextarea();
+                this.$nextTick(() => { this.checkScrollPosition(); });
+            });
+        },
+        handleFileDrop(event) {
+            this.dragDepth = 0;
+            const files = event.dataTransfer?.files;
+            const input = this.$refs.attachmentInput;
+            if (!files || files.length === 0 || !input || typeof DataTransfer === 'undefined') {
+                return;
+            }
+            const dt = new DataTransfer();
+            dt.items.add(files[0]);
+            input.files = dt.files;
+            this.upload.fileName = files[0].name || '';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+        jumpToMessage(messageId) {
+            const container = this.$refs.messagesContainer;
+            if (!container) {
+                return;
+            }
+            const target = container.querySelector('[data-msg-id=&quot;' + messageId + '&quot;]');
+            if (!target) {
+                return;
+            }
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.remove('pkt-chat-msg-highlight');
+            void target.offsetWidth;
+            target.classList.add('pkt-chat-msg-highlight');
+            setTimeout(() => {
+                target.classList.remove('pkt-chat-msg-highlight');
+            }, 1350);
         },
         handleTypingInput(val) {
             const trimmed = String(val || '').trim();
@@ -61,6 +165,9 @@
                 downloadUrl: payload.downloadUrl || '',
                 previewUrl: payload.previewUrl || '',
                 loading: payload.type === 'spreadsheet',
+                imgLoaded: false,
+                imgZoomed: false,
+                pdfLoaded: false,
                 error: '',
                 sheets: [],
                 activeSheet: 0,
@@ -106,6 +213,9 @@
             this.preview.sheets = [];
             this.preview.error = '';
             this.preview.loading = false;
+            this.preview.imgLoaded = false;
+            this.preview.imgZoomed = false;
+            this.preview.pdfLoaded = false;
             this.preview.activeSheet = 0;
         },
         colLabel(index) {
@@ -119,8 +229,8 @@
         }
     }"
     x-on:internal-chat-scroll-bottom.window="scrollToBottom(true)"
-    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; scrollToBottom(true); $nextTick(() => { $refs.messageInput?.focus(); })"
-    x-on:keydown.escape.window="if (preview.open) { closePreview(); } else if ($wire.isOpen) { $wire.closeChat(); }"
+    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; hasDraftText = false; scrollToBottom(true); $nextTick(() => { autoResizeTextarea(); $refs.messageInput?.focus(); })"
+    x-on:keydown.escape.window="if (preview.open) { closePreview(); } else if ($wire.isOpen) { closeChatAnimated(); }"
 >
     @if ($isOpen && $currentUser)
         <div
@@ -132,13 +242,15 @@
         >
             {{-- Backdrop --}}
             <div
-                class="pkt-chat-backdrop-in fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
-                wire:click="closeChat"
+                :class="closingDrawer ? 'pkt-chat-backdrop-out' : 'pkt-chat-backdrop-in'"
+                class="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
+                x-on:click="closeChatAnimated()"
             ></div>
 
             {{-- Panel Chat --}}
             <div
-                class="pkt-chat-panel-in {{ $isExpanded ? 'pkt-chat-panel-expanded' : 'pkt-chat-panel-slide' }} relative z-10 flex flex-col bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl overflow-hidden transition-all duration-300 ease-out {{ $isExpanded ? 'w-full max-w-6xl h-[94vh] sm:h-[88vh] rounded-2xl' : 'w-full max-w-full sm:max-w-[780px] h-full sm:h-[100dvh]' }}"
+                :class="closingDrawer ? ({{ $isExpanded ? 'true' : 'false' }} ? 'pkt-chat-panel-expanded-out' : 'pkt-chat-panel-slide-out') : ({{ $isExpanded ? 'true' : 'false' }} ? 'pkt-chat-panel-expanded' : 'pkt-chat-panel-slide')"
+                class="pkt-chat-panel-in relative z-10 flex flex-col bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl overflow-hidden transition-all duration-300 ease-out {{ $isExpanded ? 'w-full max-w-6xl h-[94vh] sm:h-[88vh] rounded-2xl' : 'w-full max-w-full sm:max-w-[780px] h-full sm:h-[100dvh]' }}"
             >
                 {{-- Top Header Bar --}}
                 <div class="shrink-0 px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-slate-50/90 dark:bg-[#10151D] flex items-center justify-between gap-3">
@@ -167,7 +279,7 @@
                             wire:click="toggleExpand"
                             title="{{ $isExpanded ? 'Kecilkan jendela' : 'Perbesar jendela' }}"
                             aria-label="{{ $isExpanded ? 'Kecilkan jendela chat' : 'Perbesar jendela chat' }}"
-                            class="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#10141A] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                            class="hidden sm:inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#10141A] dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08] transition-all duration-150 hover:scale-105 active:scale-90 cursor-pointer"
                         >
                             @if ($isExpanded)
                                 <x-heroicon-o-arrows-pointing-in class="w-4 h-4" />
@@ -178,12 +290,12 @@
 
                         <button
                             type="button"
-                            wire:click="closeChat"
+                            x-on:click="closeChatAnimated()"
                             title="Tutup chat"
                             aria-label="Tutup chat"
-                            class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            class="group inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
                         >
-                            <x-heroicon-m-x-mark class="w-5 h-5" />
+                            <x-heroicon-m-x-mark class="w-5 h-5 group-hover:rotate-90 transition-transform duration-200" />
                         </button>
                     </div>
                 </div>
@@ -206,8 +318,12 @@
                                         type="text"
                                         wire:model.live.debounce.300ms="search"
                                         placeholder="Cari nama, NPK, atau role..."
-                                        class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
+                                        class="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
                                     />
+                                    <svg wire:loading wire:target="search" class="animate-spin w-3.5 h-3.5 text-[#0054A6] dark:text-sky-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                    </svg>
                                 </div>
                             </div>
 
@@ -251,18 +367,22 @@
                                                 type="button"
                                                 wire:key="conv-{{ $conv->id }}"
                                                 wire:click="selectConversation({{ $conv->id }})"
-                                                class="w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
+                                                style="--pkt-i: {{ min($loop->index, 10) }}"
+                                                class="group relative pkt-chat-list-item-in w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
                                             >
+                                                @if ($isSelected)
+                                                    <span class="pkt-chat-active-bar-in absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#0054A6] dark:bg-sky-400"></span>
+                                                @endif
                                                 <div class="relative shrink-0">
                                                     @if ($avatar)
-                                                        <img src="{{ $avatar }}" alt="{{ $participant->name }}" class="w-10 h-10 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1]" />
+                                                        <img src="{{ $avatar }}" alt="{{ $participant->name }}" class="w-10 h-10 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1] group-hover:scale-105 transition-transform duration-200" />
                                                     @else
-                                                        <div class="w-10 h-10 rounded-full bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-sm flex items-center justify-center">
+                                                        <div class="w-10 h-10 rounded-full bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-sm flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
                                                             {{ $initials }}
                                                         </div>
                                                     @endif
                                                     @if ($isOnline)
-                                                        <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
+                                                        <span class="pkt-chat-online-breathe absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
                                                     @endif
                                                 </div>
 
@@ -314,18 +434,19 @@
                                             type="button"
                                             wire:key="user-{{ $member->id }}"
                                             wire:click="startChatWith({{ $member->id }})"
-                                            class="w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors cursor-pointer"
+                                            style="--pkt-i: {{ min($loop->index, 10) }}"
+                                            class="group pkt-chat-list-item-in w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-all duration-150 active:scale-[0.99] cursor-pointer"
                                         >
                                             <div class="relative shrink-0">
                                                 @if ($memberAvatar)
-                                                    <img src="{{ $memberAvatar }}" alt="{{ $member->name }}" class="w-9 h-9 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1]" />
+                                                    <img src="{{ $memberAvatar }}" alt="{{ $member->name }}" class="w-9 h-9 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1] group-hover:scale-105 transition-transform duration-200" />
                                                 @else
-                                                    <div class="w-9 h-9 rounded-full bg-slate-200/80 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300 font-bold text-xs flex items-center justify-center">
+                                                    <div class="w-9 h-9 rounded-full bg-slate-200/80 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300 font-bold text-xs flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
                                                         {{ $memberInitial }}
                                                     </div>
                                                 @endif
                                                 @if ($memberOnline)
-                                                    <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
+                                                    <span class="pkt-chat-online-breathe absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
                                                 @endif
                                             </div>
 
@@ -356,6 +477,29 @@
                                     $otherRole = $otherUser->roles->first()?->name;
                                     $otherOnline = $otherUser->isOnline();
                                 @endphp
+
+                                <div
+                                    wire:key="chat-room-{{ $activeConversation->id }}"
+                                    class="pkt-chat-room-enter relative flex-1 flex flex-col min-w-0 min-h-0"
+                                    x-on:dragenter.prevent="dragDepth++"
+                                    x-on:dragover.prevent
+                                    x-on:dragleave.prevent="dragDepth = Math.max(0, dragDepth - 1)"
+                                    x-on:drop.prevent="handleFileDrop($event)"
+                                >
+                                    {{-- Drag & Drop Upload Overlay --}}
+                                    <div
+                                        x-show="dragDepth > 0"
+                                        x-cloak
+                                        class="pkt-chat-dropzone-in pointer-events-none absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-[#0054A6] dark:border-sky-400 bg-sky-50/90 dark:bg-[#0F1B2D]/90 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-center p-6"
+                                    >
+                                        <span class="w-14 h-14 rounded-2xl bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 flex items-center justify-center">
+                                            <x-heroicon-o-arrow-up-tray class="pkt-chat-upload-arrow-bob w-7 h-7" />
+                                        </span>
+                                        <div>
+                                            <p class="text-sm font-bold text-[#0054A6] dark:text-sky-200">Lepaskan file di sini untuk melampirkan</p>
+                                            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">JPG, PNG, WEBP, PDF, Excel, Word, atau CSV (maks. 10 MB)</p>
+                                        </div>
+                                    </div>
 
                                 {{-- Header Lawan Bicara --}}
                                 <div class="shrink-0 px-3.5 py-2.5 bg-white dark:bg-[#151B24] border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
@@ -391,18 +535,26 @@
                                             </div>
                                             <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
                                                 @if ($isOtherTyping)
-                                                    <span class="pkt-chat-typing-label inline-flex items-center gap-1 text-[#0054A6] dark:text-sky-400 font-semibold">
+                                                    <span
+                                                        wire:key="status-{{ $activeConversation->id }}-typing"
+                                                        class="pkt-chat-status-swap inline-flex items-center gap-1 text-[#0054A6] dark:text-sky-400 font-semibold"
+                                                    >
                                                         Sedang mengetik
                                                         <span class="pkt-typing-dots-inline" aria-hidden="true"><span></span><span></span><span></span></span>
                                                     </span>
                                                 @else
-                                                    <span class="{{ $otherOnline ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : '' }}">
-                                                        {{ $otherOnline ? 'Online' : 'Offline' }}
+                                                    <span
+                                                        wire:key="status-{{ $activeConversation->id }}-{{ $otherOnline ? 'online' : 'offline' }}"
+                                                        class="pkt-chat-status-swap inline-flex items-center gap-1.5 truncate"
+                                                    >
+                                                        <span class="{{ $otherOnline ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : '' }}">
+                                                            {{ $otherOnline ? 'Online' : 'Offline' }}
+                                                        </span>
+                                                        @if ($otherRole)
+                                                            <span>•</span>
+                                                            <span class="truncate">{{ $otherRole }}</span>
+                                                        @endif
                                                     </span>
-                                                    @if ($otherRole)
-                                                        <span>•</span>
-                                                        <span class="truncate">{{ $otherRole }}</span>
-                                                    @endif
                                                 @endif
                                             </div>
                                         </div>
@@ -422,8 +574,10 @@
                                 </div>
 
                                 {{-- Area Pesan --}}
+                                <div class="relative flex-1 flex flex-col min-h-0">
                                 <div
                                     x-ref="messagesContainer"
+                                    x-on:scroll.passive="checkScrollPosition()"
                                     class="flex-1 overflow-y-auto px-3.5 py-4 space-y-2.5 min-h-0"
                                 >
                                     @if ($hasOlderMessages)
@@ -466,7 +620,7 @@
                                         @if ($dateKey && $dateKey !== $lastDateKey)
                                             @php $lastDateKey = $dateKey; @endphp
                                             <div class="flex justify-center my-2">
-                                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/75 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300">
+                                                <span class="pkt-chat-date-pill-in px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200/75 dark:bg-white/[0.08] backdrop-blur-xs text-slate-600 dark:text-slate-300">
                                                     {{ $dateLabel }}
                                                 </span>
                                             </div>
@@ -474,10 +628,11 @@
 
                                         <div
                                             wire:key="chat-msg-{{ $message->id }}"
+                                            data-msg-id="{{ $message->id }}"
                                             class="group flex items-end gap-1.5 {{ $isMine ? 'justify-end pkt-chat-msg-mine' : 'justify-start pkt-chat-msg-other' }}"
                                         >
                                             @if ($isMine && ! $message->trashed())
-                                                <div class="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 mb-1">
+                                                <div class="opacity-0 translate-x-1.5 scale-90 group-hover:opacity-100 group-hover:translate-x-0 group-hover:scale-100 focus-within:opacity-100 focus-within:translate-x-0 focus-within:scale-100 transition-all duration-150 flex items-center gap-0.5 mb-1">
                                                     <button
                                                         type="button"
                                                         wire:click="setReplyTo({{ $message->id }})"
@@ -506,7 +661,16 @@
                                                 @else
                                                     {{-- Quote Reply --}}
                                                     @if ($replyTarget)
-                                                        <div class="mb-1.5 px-2.5 py-1.5 rounded-lg border-l-2 text-[11px] {{ $isMine ? 'bg-white/15 border-white/70 text-white/90' : 'bg-slate-100 dark:bg-white/[0.06] border-[#0054A6] text-slate-600 dark:text-slate-300' }}">
+                                                        <div
+                                                            @if (! $replyTarget->trashed())
+                                                                x-on:click="jumpToMessage({{ $replyTarget->id }})"
+                                                                role="button"
+                                                                tabindex="0"
+                                                                x-on:keydown.enter="jumpToMessage({{ $replyTarget->id }})"
+                                                                title="Loncat ke pesan yang dibalas"
+                                                            @endif
+                                                            class="mb-1.5 px-2.5 py-1.5 rounded-lg border-l-2 text-[11px] transition-colors {{ ! $replyTarget->trashed() ? 'cursor-pointer' : '' }} {{ $isMine ? 'bg-white/15 border-white/70 text-white/90 hover:bg-white/25' : 'bg-slate-100 dark:bg-white/[0.06] border-[#0054A6] text-slate-600 dark:text-slate-300 hover:bg-slate-200/80 dark:hover:bg-white/[0.1]' }}"
+                                                        >
                                                             <div class="font-bold truncate">
                                                                 {{ (int) $replyTarget->sender_id === (int) $currentUser->id ? 'Anda' : ($replyTarget->sender?->name ?? 'Pengguna') }}
                                                             </div>
@@ -653,7 +817,7 @@
                                             </div>
 
                                             @if (! $isMine && ! $message->trashed())
-                                                <div class="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center mb-1">
+                                                <div class="opacity-0 -translate-x-1.5 scale-90 group-hover:opacity-100 group-hover:translate-x-0 group-hover:scale-100 focus-within:opacity-100 focus-within:translate-x-0 focus-within:scale-100 transition-all duration-150 flex items-center mb-1">
                                                     <button
                                                         type="button"
                                                         wire:click="setReplyTo({{ $message->id }})"
@@ -667,7 +831,7 @@
                                         </div>
                                     @empty
                                         <div class="h-full flex flex-col items-center justify-center text-center py-10 px-4">
-                                            <div class="w-12 h-12 rounded-2xl bg-[#0054A6]/10 dark:bg-sky-500/15 text-[#0054A6] dark:text-sky-300 flex items-center justify-center mb-3">
+                                            <div class="pkt-chat-float-gentle w-12 h-12 rounded-2xl bg-[#0054A6]/10 dark:bg-sky-500/15 text-[#0054A6] dark:text-sky-300 flex items-center justify-center mb-3">
                                                 <x-heroicon-o-chat-bubble-oval-left-ellipsis class="w-6 h-6" />
                                             </div>
                                             <p class="text-sm font-semibold text-[#10141A] dark:text-white">
@@ -690,6 +854,56 @@
                                             </div>
                                         </div>
                                     @endif
+
+                                    {{-- Optimistic Pending Message Bubble --}}
+                                    <div
+                                        x-show="pendingMessage !== null"
+                                        x-cloak
+                                        class="flex items-end gap-1.5 justify-end pkt-chat-msg-mine"
+                                    >
+                                        <div class="pkt-chat-pending-pulse max-w-[82%] sm:max-w-[74%] rounded-2xl rounded-br-md px-3.5 py-2 bg-[#0054A6]/90 text-white shadow-2xs">
+                                            <div
+                                                x-show="pendingMessage && pendingMessage.fileName"
+                                                class="mb-1 flex items-center gap-1.5 text-[11px] text-white/90 font-medium"
+                                            >
+                                                <x-heroicon-o-paper-clip class="w-3.5 h-3.5 shrink-0" />
+                                                <span class="truncate" x-text="pendingMessage ? pendingMessage.fileName : ''"></span>
+                                            </div>
+                                            <p
+                                                x-show="pendingMessage && pendingMessage.body"
+                                                class="text-[13px] leading-relaxed whitespace-pre-wrap break-words"
+                                                x-text="pendingMessage ? pendingMessage.body : ''"
+                                            ></p>
+                                            <div class="mt-1 flex items-center justify-end gap-1 text-[10px] text-white/75 tabular-nums">
+                                                <span x-text="pendingMessage ? pendingMessage.time : ''"></span>
+                                                <svg class="animate-spin w-3 h-3 text-white/85" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                                </svg>
+                                                <span>Mengirim...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Floating Scroll-to-Bottom Button --}}
+                                <button
+                                    type="button"
+                                    x-show="showScrollFab"
+                                    x-cloak
+                                    x-transition:enter="transition ease-out duration-200"
+                                    x-transition:enter-start="opacity-0 translate-y-2 scale-75"
+                                    x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                    x-transition:leave="transition ease-in duration-150"
+                                    x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                    x-transition:leave-end="opacity-0 translate-y-2 scale-75"
+                                    x-on:click="scrollToBottom(true)"
+                                    title="Gulir ke pesan terbaru"
+                                    aria-label="Gulir ke pesan terbaru"
+                                    class="absolute bottom-3 right-4 z-20 inline-flex items-center justify-center w-9 h-9 rounded-full bg-white dark:bg-[#1B222D] text-[#0054A6] dark:text-sky-300 border border-black/10 dark:border-white/15 shadow-lg hover:bg-slate-50 dark:hover:bg-[#232B38] hover:scale-110 active:scale-95 transition-all cursor-pointer"
+                                >
+                                    <x-heroicon-m-chevron-down class="w-5 h-5" />
+                                </button>
                                 </div>
 
                                 {{-- Composer Input --}}
@@ -702,17 +916,17 @@
                                     x-on:livewire-upload-error="upload.active = false; upload.progress = 0; upload.fileName = ''"
                                 >
                                     @if ($feedbackError !== '')
-                                        <div class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
+                                        <div class="pkt-chat-error-shake px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
                                             {{ $feedbackError }}
                                         </div>
                                     @endif
 
                                     @error('messageBody')
-                                        <div class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-xs text-rose-700 dark:text-rose-300">{{ $message }}</div>
+                                        <div class="pkt-chat-error-shake px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-xs text-rose-700 dark:text-rose-300">{{ $message }}</div>
                                     @enderror
 
                                     @error('attachment')
-                                        <div class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-xs text-rose-700 dark:text-rose-300">{{ $message }}</div>
+                                        <div class="pkt-chat-error-shake px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-xs text-rose-700 dark:text-rose-300">{{ $message }}</div>
                                     @enderror
 
                                     @if ($replyToMessage)
@@ -810,7 +1024,7 @@
                                         </div>
                                     </div>
 
-                                    <form wire:submit="sendMessage" class="flex items-end gap-2">
+                                    <form x-on:submit.prevent="submitMessage()" class="flex items-end gap-2">
                                         <label
                                             title="Lampirkan file (maks. 10 MB, terhapus otomatis setelah 30 menit)"
                                             :class="upload.active
@@ -825,6 +1039,7 @@
                                             <x-heroicon-o-paper-clip x-show="!upload.active" class="w-5 h-5" />
                                             <input
                                                 type="file"
+                                                x-ref="attachmentInput"
                                                 wire:model="attachment"
                                                 x-on:change="upload.fileName = $event.target.files?.[0]?.name || ''"
                                                 accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.docx,.csv"
@@ -837,9 +1052,9 @@
                                             wire:model="messageBody"
                                             rows="1"
                                             placeholder="Tulis pesan..."
-                                            x-on:input="handleTypingInput($event.target.value)"
+                                            x-on:input="hasDraftText = $event.target.value.trim().length > 0; autoResizeTextarea(); handleTypingInput($event.target.value)"
                                             x-on:blur="$wire.stopTyping()"
-                                            x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); $wire.sendMessage(); }"
+                                            x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); submitMessage(); }"
                                             class="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
                                         ></textarea>
 
@@ -848,13 +1063,25 @@
                                             wire:loading.attr="disabled"
                                             wire:target="sendMessage,attachment"
                                             aria-label="Kirim pesan"
-                                            class="pkt-chat-send-btn group shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#F47920] hover:bg-[#e06512] disabled:opacity-60 active:scale-90 text-white shadow-xs transition-all duration-150 cursor-pointer"
+                                            :class="(hasDraftText || Boolean(upload.fileName) || {{ $attachment ? 'true' : 'false' }})
+                                                ? 'bg-[#F47920] hover:bg-[#e06512] scale-100 shadow-md'
+                                                : 'bg-[#F47920]/70 hover:bg-[#F47920] scale-95 shadow-xs'"
+                                            class="pkt-chat-send-btn group shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl disabled:opacity-60 active:scale-90 text-white transition-all duration-150 cursor-pointer"
                                         >
                                             <svg wire:loading wire:target="sendMessage" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
                                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                                             </svg>
-                                            <x-heroicon-m-paper-airplane wire:loading.remove wire:target="sendMessage" class="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150" />
+                                            <span
+                                                wire:loading.remove
+                                                wire:target="sendMessage"
+                                                x-bind:class="{ 'pkt-chat-plane-fly': justSentPlane }"
+                                                class="inline-flex"
+                                            >
+                                                <x-heroicon-m-paper-airplane
+                                                    class="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150"
+                                                />
+                                            </span>
                                         </button>
                                     </form>
 
@@ -862,10 +1089,11 @@
                                         Enter untuk kirim • Shift+Enter baris baru • Lampiran maks. 10 MB dan terhapus otomatis setelah 30 menit.
                                     </p>
                                 </div>
+                                </div>
                             @else
                                 {{-- Empty State (Belum Memilih Percakapan) --}}
                                 <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-                                    <div class="w-14 h-14 rounded-2xl bg-[#0054A6]/10 dark:bg-sky-500/15 text-[#0054A6] dark:text-sky-300 flex items-center justify-center mb-4">
+                                    <div class="pkt-chat-float-gentle w-14 h-14 rounded-2xl bg-[#0054A6]/10 dark:bg-sky-500/15 text-[#0054A6] dark:text-sky-300 flex items-center justify-center mb-4">
                                         <x-heroicon-o-chat-bubble-left-right class="w-7 h-7" />
                                     </div>
                                     <h3 class="text-base font-bold text-[#10141A] dark:text-white">Pilih Percakapan</h3>
@@ -893,13 +1121,27 @@
     >
         {{-- Backdrop --}}
         <div
-            class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm pkt-chat-backdrop-in"
+            x-show="preview.open"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm"
             x-on:click="closePreview()"
         ></div>
 
         {{-- Kotak Modal --}}
         <div
-            class="pkt-chat-preview-in relative z-10 flex flex-col w-full max-w-5xl max-h-[92vh] rounded-2xl bg-white dark:bg-[#151B24] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden"
+            x-show="preview.open"
+            x-transition:enter="transition ease-out duration-220"
+            x-transition:enter-start="opacity-0 translate-y-3 scale-95"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-160"
+            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+            x-transition:leave-end="opacity-0 translate-y-2 scale-95"
+            class="relative z-10 flex flex-col w-full max-w-5xl max-h-[92vh] rounded-2xl bg-white dark:bg-[#151B24] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden"
             x-on:click.stop
         >
             {{-- Header Modal --}}
@@ -944,22 +1186,42 @@
             <div class="flex-1 min-h-0 overflow-auto bg-slate-100/80 dark:bg-[#0F141C] p-3 sm:p-4">
                 {{-- Preview Foto --}}
                 <template x-if="preview.open && preview.type === 'image'">
-                    <div class="flex items-center justify-center min-h-[240px]">
+                    <div class="relative flex items-center justify-center min-h-[260px] overflow-auto">
+                        <div
+                            x-show="!preview.imgLoaded"
+                            class="pkt-chat-skeleton-shimmer w-full max-w-xl h-72 rounded-xl"
+                        ></div>
                         <img
                             :src="preview.url"
                             :alt="preview.name"
-                            class="max-h-[78vh] max-w-full object-contain rounded-xl shadow-lg"
+                            x-on:load="preview.imgLoaded = true"
+                            x-on:click="preview.imgZoomed = !preview.imgZoomed"
+                            :class="[
+                                preview.imgLoaded ? 'opacity-100' : 'opacity-0 absolute',
+                                preview.imgZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in'
+                            ]"
+                            class="max-h-[78vh] max-w-full object-contain rounded-xl shadow-lg transition-all duration-300 ease-out origin-center"
                         />
                     </div>
                 </template>
 
                 {{-- Preview PDF --}}
                 <template x-if="preview.open && preview.type === 'pdf'">
-                    <iframe
-                        :src="preview.url"
-                        title="Pratinjau PDF"
-                        class="w-full h-[78vh] rounded-xl bg-white border border-black/10 dark:border-white/10"
-                    ></iframe>
+                    <div class="relative w-full h-[78vh]">
+                        <div
+                            x-show="!preview.pdfLoaded"
+                            class="pkt-chat-skeleton-shimmer absolute inset-0 rounded-xl flex items-center justify-center"
+                        >
+                            <span class="text-xs font-medium text-slate-600 dark:text-slate-300">Memuat dokumen PDF...</span>
+                        </div>
+                        <iframe
+                            :src="preview.url"
+                            x-on:load="preview.pdfLoaded = true"
+                            title="Pratinjau PDF"
+                            :class="preview.pdfLoaded ? 'opacity-100' : 'opacity-0'"
+                            class="w-full h-full rounded-xl bg-white border border-black/10 dark:border-white/10 transition-opacity duration-200"
+                        ></iframe>
+                    </div>
                 </template>
 
                 {{-- Preview Spreadsheet (XLSX / CSV) --}}
@@ -1006,7 +1268,7 @@
 
                             {{-- Truncation / Info Banner --}}
                             <template x-if="preview.sheets[preview.activeSheet]">
-                                <div class="space-y-2">
+                                <div :key="'sheet-view-' + preview.activeSheet" class="pkt-chat-sheet-in space-y-2">
                                     <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-300">
                                         <span>
                                             Sheet: <strong x-text="preview.sheets[preview.activeSheet].name"></strong>
