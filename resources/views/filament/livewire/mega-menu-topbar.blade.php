@@ -103,7 +103,7 @@
             @endif
 
             <!-- Desktop Pill Navigation + Structured Mega Menu -->
-            <div class="pkt-mega-nav hidden lg:flex items-center justify-center gap-1 flex-1 min-w-0 px-2">
+            <div class="pkt-mega-nav hidden lg:flex items-center justify-center gap-0.5 xl:gap-1 flex-1 min-w-0 px-1 xl:px-2">
                 @foreach ($megaMenu as $entry)
                     @if ($entry['type'] === 'link')
                         <a
@@ -231,7 +231,7 @@
                     @click="toggleMobileSearch()"
                     aria-label="Cari"
                     title="Pencarian Global"
-                    class="pkt-mobile-search-toggle sm:hidden"
+                    class="pkt-mobile-search-toggle"
                 >
                     <x-heroicon-o-magnifying-glass x-show="!mobileSearchOpen" class="w-4 h-4" />
                     <x-heroicon-m-x-mark x-show="mobileSearchOpen" x-cloak class="w-4 h-4" />

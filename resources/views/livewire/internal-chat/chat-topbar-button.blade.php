@@ -4,7 +4,7 @@
         x-on:click="$dispatch('open-internal-chat')"
         title="Chat Internal"
         aria-label="Buka Chat Internal"
-        class="relative inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 dark:text-slate-300 hover:text-[#0054A6] dark:hover:text-white hover:bg-slate-100/90 dark:hover:bg-white/[0.08] border border-transparent hover:border-slate-200/80 dark:hover:border-white/[0.1] transition-all duration-150 cursor-pointer"
+        class="pkt-topbar-chat-btn relative inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 dark:text-slate-300 hover:text-[#0054A6] dark:hover:text-white hover:bg-slate-100/90 dark:hover:bg-white/[0.08] border border-transparent hover:border-slate-200/80 dark:hover:border-white/[0.1] transition-all duration-150 cursor-pointer"
     >
         <x-heroicon-o-chat-bubble-left-right class="w-5 h-5" />
 

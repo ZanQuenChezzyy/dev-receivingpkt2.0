@@ -10,12 +10,12 @@
 @endphp
 
 @if ($showSwitcher && $activePortal)
-    <div x-data="{ open: false }" @keydown.escape.window="open = false" @click.outside="open = false" class="relative ml-1.5 sm:ml-3 shrink-0 z-50">
+    <div x-data="{ open: false }" @keydown.escape.window="open = false" @click.outside="open = false" class="pkt-portal-switcher-wrap relative ml-1.5 sm:ml-2 2xl:ml-3 shrink-0 z-50">
         <button
             type="button"
             @click="open = !open"
             :aria-expanded="open.toString()"
-            class="relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 rounded-full text-xs font-bold border border-slate-200/90 dark:border-white/15 bg-slate-100/90 dark:bg-white/10 text-slate-800 dark:text-slate-100 hover:border-[#F47920]/50 hover:text-[#F47920] dark:hover:text-[#F47920] transition-all cursor-pointer shadow-xs"
+            class="relative inline-flex items-center justify-center gap-1 sm:gap-1.5 h-9 w-9 sm:h-auto sm:w-auto sm:px-2.5 sm:py-1.5 2xl:px-3 rounded-full text-xs font-bold border border-slate-200/90 dark:border-white/15 bg-slate-100/90 dark:bg-white/10 text-slate-800 dark:text-slate-100 hover:border-[#F47920]/50 hover:text-[#F47920] dark:hover:text-[#F47920] transition-all cursor-pointer shadow-xs"
             title="Pindah Portal: {{ $activePortal['short_label'] }}"
             aria-label="Pindah Portal ({{ $activePortal['short_label'] }})"
         >
@@ -31,8 +31,8 @@
 
             {{-- Tablet & Desktop (>= sm): Full portal pill --}}
             <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-[#F47920] shrink-0"></span>
-            <span class="hidden md:inline text-[11px] font-semibold text-slate-500 dark:text-slate-400">Portal:</span>
-            <span class="hidden sm:inline truncate max-w-[120px] md:max-w-[150px]">{{ $activePortal['short_label'] }}</span>
+            <span class="hidden 2xl:inline text-[11px] font-semibold text-slate-500 dark:text-slate-400">Portal:</span>
+            <span class="hidden sm:inline truncate max-w-[80px] xl:max-w-[100px] 2xl:max-w-[150px]">{{ $activePortal['short_label'] }}</span>
             @if ($otherPendingTotal > 0)
                 <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-[#B42318] text-white leading-none">
                     {{ $otherPendingTotal }}
