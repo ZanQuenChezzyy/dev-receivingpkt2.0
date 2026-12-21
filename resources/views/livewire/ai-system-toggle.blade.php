@@ -1,8 +1,8 @@
 <div class="shrink-0 inline-flex items-center">
     @if(auth()->user()?->hasRole('Developer'))
     <div class="inline-flex items-center shrink-0" wire:key="ai-toggle-container">
-        <!-- Tampilan Mobile, Tablet & Laptop (< 1440px): Icon Button ringkas -->
-        <div class="block 2xl:hidden shrink-0">
+        <!-- Tampilan Mobile, Tablet & Laptop (< 1720px): Icon Button ringkas -->
+        <div class="pkt-alex-compact shrink-0">
             <x-filament::icon-button
                 wire:key="ai-toggle-icon-btn-{{ $isActive ? 'on' : 'off' }}"
                 wire:click="toggle"
@@ -17,8 +17,8 @@
             />
         </div>
 
-        <!-- Tampilan Desktop Lebar (>= 1440px): Button lengkap dengan teks -->
-        <div class="hidden 2xl:block shrink-0">
+        <!-- Tampilan Desktop Lebar (>= 1720px): Button lengkap dengan teks -->
+        <div class="pkt-alex-full shrink-0">
             <x-filament::button
                 wire:key="ai-toggle-full-btn-{{ $isActive ? 'on' : 'off' }}"
                 wire:click="toggle"
