@@ -1079,10 +1079,6 @@
                                             </span>
                                         </button>
                                     </form>
-
-                                    <p class="text-[10px] text-slate-400 dark:text-slate-500">
-                                        Enter untuk kirim • Shift+Enter baris baru • Lampiran maks. 10 MB dan terhapus otomatis setelah 30 menit.
-                                    </p>
                                 </div>
                                 </div>
                             @else
