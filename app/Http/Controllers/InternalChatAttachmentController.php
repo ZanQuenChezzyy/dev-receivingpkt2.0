@@ -5,14 +5,88 @@ namespace App\Http\Controllers;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Services\InternalChatService;
+use DateInterval;
+use DateTimeInterface;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use OpenSpout\Reader\CSV\Options as CsvOptions;
+use OpenSpout\Reader\CSV\Reader as CsvReader;
+use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class InternalChatAttachmentController extends Controller
 {
+    private const MAX_PREVIEW_SHEETS = 10;
+
+    private const MAX_PREVIEW_ROWS = 200;
+
+    private const MAX_PREVIEW_COLS = 50;
+
     public function show(Request $request, int $message, InternalChatService $chatService): StreamedResponse|Response
+    {
+        [$chatMessage, $path] = $this->resolveAuthorizedActiveMessage($request, $message, $chatService);
+
+        $headers = [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        $downloadName = $chatMessage->attachment_name ?: basename($path);
+        $forceDownload = $request->boolean('download');
+
+        if (! $forceDownload && ($chatMessage->isImageAttachment() || $chatMessage->isPdfAttachment())) {
+            if ($chatMessage->isPdfAttachment()) {
+                $headers['Content-Type'] = 'application/pdf';
+            }
+
+            return Storage::disk(InternalChatService::ATTACHMENT_DISK)->response($path, $downloadName, $headers);
+        }
+
+        return Storage::disk(InternalChatService::ATTACHMENT_DISK)->download($path, $downloadName, $headers);
+    }
+
+    public function preview(Request $request, int $message, InternalChatService $chatService): JsonResponse
+    {
+        [$chatMessage, $path] = $this->resolveAuthorizedActiveMessage($request, $message, $chatService);
+
+        if (! $chatMessage->isSpreadsheetPreviewableAttachment()) {
+            return response()->json([
+                'message' => 'Format lampiran ini tidak mendukung pratinjau tabel. Silakan unduh file.',
+            ], 422);
+        }
+
+        $extension = $chatMessage->attachmentExtension();
+        $fullPath = Storage::disk(InternalChatService::ATTACHMENT_DISK)->path($path);
+
+        try {
+            $sheets = $extension === 'csv'
+                ? $this->readCsvSheets($fullPath)
+                : $this->readXlsxSheets($fullPath);
+        } catch (Throwable) {
+            return response()->json([
+                'message' => 'File spreadsheet tidak dapat dipratinjau. Silakan unduh file untuk membukanya.',
+            ], 422);
+        }
+
+        return response()->json([
+            'file_name' => $chatMessage->attachment_name ?: basename($path),
+            'file_size' => $chatMessage->formattedAttachmentSize(),
+            'extension' => $extension,
+            'max_rows' => self::MAX_PREVIEW_ROWS,
+            'sheets' => $sheets,
+        ], 200, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * @return array{0: ChatMessage, 1: string}
+     */
+    private function resolveAuthorizedActiveMessage(Request $request, int $message, InternalChatService $chatService): array
     {
         $user = $request->user();
         if (! $user instanceof User) {
@@ -44,18 +118,174 @@ class InternalChatAttachmentController extends Controller
             abort(410, 'Lampiran sudah kedaluwarsa dan dihapus otomatis setelah 30 menit.');
         }
 
-        $headers = [
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-        ];
+        return [$chatMessage, $path];
+    }
 
-        $downloadName = $chatMessage->attachment_name ?: basename($path);
-        $forceDownload = $request->boolean('download');
+    /**
+     * @return list<array{name: string, rows: list<list<string>>, col_count: int, row_count: int, truncated: bool}>
+     */
+    private function readXlsxSheets(string $fullPath): array
+    {
+        $reader = new XlsxReader;
+        $reader->open($fullPath);
 
-        if ($forceDownload || ! $chatMessage->isImageAttachment()) {
-            return Storage::disk(InternalChatService::ATTACHMENT_DISK)->download($path, $downloadName, $headers);
+        try {
+            return $this->extractSheets($reader->getSheetIterator(), 'Sheet');
+        } finally {
+            $reader->close();
+        }
+    }
+
+    /**
+     * @return list<array{name: string, rows: list<list<string>>, col_count: int, row_count: int, truncated: bool}>
+     */
+    private function readCsvSheets(string $fullPath): array
+    {
+        $options = new CsvOptions;
+        $options->FIELD_DELIMITER = $this->detectCsvDelimiter($fullPath);
+
+        $reader = new CsvReader($options);
+        $reader->open($fullPath);
+
+        try {
+            return $this->extractSheets($reader->getSheetIterator(), 'CSV');
+        } finally {
+            $reader->close();
+        }
+    }
+
+    /**
+     * @param  iterable<object>  $sheetIterator
+     * @return list<array{name: string, rows: list<list<string>>, col_count: int, row_count: int, truncated: bool}>
+     */
+    private function extractSheets(iterable $sheetIterator, string $defaultPrefix): array
+    {
+        $sheets = [];
+        $sheetIndex = 0;
+
+        foreach ($sheetIterator as $sheet) {
+            $sheetIndex++;
+            if ($sheetIndex > self::MAX_PREVIEW_SHEETS) {
+                break;
+            }
+
+            $rows = [];
+            $maxCols = 0;
+            $truncated = false;
+            $rowCounter = 0;
+
+            foreach ($sheet->getRowIterator() as $row) {
+                $rowCounter++;
+                if ($rowCounter > self::MAX_PREVIEW_ROWS) {
+                    $truncated = true;
+                    break;
+                }
+
+                $rawValues = $row->toArray();
+                $sliced = array_slice($rawValues, 0, self::MAX_PREVIEW_COLS);
+                $formatted = array_map(fn (mixed $value): string => $this->formatCellValue($value), $sliced);
+
+                if (count($formatted) > $maxCols) {
+                    $maxCols = count($formatted);
+                }
+
+                $rows[] = $formatted;
+            }
+
+            $colCount = min(self::MAX_PREVIEW_COLS, $maxCols);
+            if ($colCount > 0) {
+                $rows = array_map(
+                    static fn (array $rowValues): array => array_pad($rowValues, $colCount, ''),
+                    $rows,
+                );
+            }
+
+            $rawName = method_exists($sheet, 'getName') ? trim((string) $sheet->getName()) : '';
+            $sheetName = $rawName !== '' ? $rawName : "{$defaultPrefix} {$sheetIndex}";
+
+            $sheets[] = [
+                'name' => $this->cleanUtf8($sheetName),
+                'rows' => $rows,
+                'col_count' => $colCount,
+                'row_count' => count($rows),
+                'truncated' => $truncated,
+            ];
         }
 
-        return Storage::disk(InternalChatService::ATTACHMENT_DISK)->response($path, $downloadName, $headers);
+        return $sheets;
+    }
+
+    private function detectCsvDelimiter(string $fullPath): string
+    {
+        $handle = @fopen($fullPath, 'r');
+        if ($handle === false) {
+            return ',';
+        }
+
+        try {
+            $sample = '';
+            while (($line = fgets($handle)) !== false) {
+                $trimmed = trim($line);
+                if ($trimmed !== '') {
+                    $sample = $trimmed;
+                    break;
+                }
+            }
+        } finally {
+            fclose($handle);
+        }
+
+        if ($sample === '') {
+            return ',';
+        }
+
+        $counts = [
+            ',' => substr_count($sample, ','),
+            ';' => substr_count($sample, ';'),
+            "\t" => substr_count($sample, "\t"),
+        ];
+
+        arsort($counts);
+        $topDelimiter = (string) array_key_first($counts);
+
+        return ($counts[$topDelimiter] ?? 0) > 0 ? $topDelimiter : ',';
+    }
+
+    private function formatCellValue(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        if ($value instanceof DateTimeInterface) {
+            return $value->format('H:i:s') === '00:00:00'
+                ? $value->format('Y-m-d')
+                : $value->format('Y-m-d H:i');
+        }
+
+        if ($value instanceof DateInterval) {
+            return $value->format('%H:%I:%S');
+        }
+
+        if (is_bool($value)) {
+            return $value ? 'TRUE' : 'FALSE';
+        }
+
+        if (is_scalar($value)) {
+            return $this->cleanUtf8((string) $value);
+        }
+
+        return '';
+    }
+
+    private function cleanUtf8(string $value): string
+    {
+        if (mb_check_encoding($value, 'UTF-8')) {
+            return $value;
+        }
+
+        $converted = @mb_convert_encoding($value, 'UTF-8', 'UTF-8, ISO-8859-1, Windows-1252');
+
+        return is_string($converted) ? $converted : '';
     }
 }

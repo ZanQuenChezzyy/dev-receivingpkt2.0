@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -264,4 +266,138 @@ it('shows live typing indicator to counterpart and clears it automatically after
         ->call('pollActive')
         ->assertDontSee('Sedang mengetik')
         ->assertSee('Ini pesan dari Alice.');
+});
+
+it('serves PDF attachments inline for preview and as download when requested', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice', 'alice@example.test');
+    $bob = createChatUser('Bob', 'bob@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $file = UploadedFile::fake()->create('lampiran-po.pdf', 60, 'application/pdf');
+    $message = $service->sendMessage($conversation, $alice, 'Cek PDF ini', $file);
+
+    $inlineResponse = $this->actingAs($bob)
+        ->get(route('internal-chat.attachments.show', ['message' => $message->id]));
+
+    $inlineResponse->assertOk();
+    expect((string) $inlineResponse->headers->get('Content-Type'))->toContain('application/pdf')
+        ->and((string) $inlineResponse->headers->get('Content-Disposition'))->toStartWith('inline');
+
+    $downloadResponse = $this->actingAs($bob)
+        ->get(route('internal-chat.attachments.show', ['message' => $message->id, 'download' => 1]));
+
+    $downloadResponse->assertOk();
+    expect((string) $downloadResponse->headers->get('Content-Disposition'))->toStartWith('attachment');
+
+    // PDF bukan spreadsheet sehingga endpoint preview JSON mengembalikan 422
+    $this->actingAs($bob)
+        ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+        ->assertStatus(422);
+});
+
+it('returns multi-sheet XLSX preview JSON with authorization and 30-minute expiry enforcement', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice', 'alice@example.test');
+    $bob = createChatUser('Bob', 'bob@example.test');
+    $charlie = createChatUser('Charlie', 'charlie@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'chat-xlsx-');
+    $xlsxPath = $tempPath.'.xlsx';
+    @rename($tempPath, $xlsxPath);
+
+    try {
+        $writer = new XlsxWriter;
+        $writer->openToFile($xlsxPath);
+        $sheetOne = $writer->getCurrentSheet();
+        $sheetOne->setName('Ringkasan PO');
+        $writer->addRow(Row::fromValues(['Nomor PO', 'Material', 'Qty']));
+        $writer->addRow(Row::fromValues(['5300067233', 'Bearing 6205', 4]));
+
+        $sheetTwo = $writer->addNewSheetAndMakeItCurrent();
+        $sheetTwo->setName('Catatan');
+        $writer->addRow(Row::fromValues(['Status', 'Keterangan']));
+        $writer->addRow(Row::fromValues(['OK', 'Siap kirim']));
+        $writer->close();
+
+        $uploaded = new UploadedFile(
+            $xlsxPath,
+            'rekap-po.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            null,
+            true,
+        );
+
+        $message = $service->sendMessage($conversation, $alice, 'Rekap PO terbaru', $uploaded);
+
+        $response = $this->actingAs($bob)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]));
+
+        $response->assertOk()
+            ->assertJsonPath('file_name', 'rekap-po.xlsx')
+            ->assertJsonPath('extension', 'xlsx')
+            ->assertJsonPath('sheets.0.name', 'Ringkasan PO')
+            ->assertJsonPath('sheets.0.rows.0.0', 'Nomor PO')
+            ->assertJsonPath('sheets.0.rows.1.1', 'Bearing 6205')
+            ->assertJsonPath('sheets.0.rows.1.2', '4')
+            ->assertJsonPath('sheets.1.name', 'Catatan')
+            ->assertJsonPath('sheets.1.rows.1.1', 'Siap kirim');
+
+        // Non-peserta ditolak 403
+        $this->actingAs($charlie)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertForbidden();
+
+        // Setelah lewat 30 menit -> 410 Gone
+        $this->travel(31)->minutes();
+        $this->actingAs($bob)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertStatus(410);
+    } finally {
+        @unlink($xlsxPath);
+    }
+});
+
+it('detects semicolon delimiter when previewing CSV attachments', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice', 'alice@example.test');
+    $bob = createChatUser('Bob', 'bob@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $csvContent = "Kode;Nama Material;Qty\n6000007;Seal Kit;12\n";
+    $file = UploadedFile::fake()->createWithContent('stok-gudang.csv', $csvContent);
+
+    $message = $service->sendMessage($conversation, $alice, 'Data stok CSV', $file);
+
+    $this->actingAs($bob)
+        ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+        ->assertOk()
+        ->assertJsonPath('extension', 'csv')
+        ->assertJsonPath('sheets.0.rows.0.0', 'Kode')
+        ->assertJsonPath('sheets.0.rows.0.1', 'Nama Material')
+        ->assertJsonPath('sheets.0.rows.1.0', '6000007')
+        ->assertJsonPath('sheets.0.rows.1.2', '12');
+});
+
+it('renders inline preview triggers in ChatDrawer for image, PDF, and XLSX attachments', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice', 'alice@example.test');
+    $bob = createChatUser('Bob', 'bob@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    $service->sendMessage($conversation, $alice, 'Foto', UploadedFile::fake()->image('bukti-fisik.png'));
+    $service->sendMessage($conversation, $alice, 'PDF', UploadedFile::fake()->create('slip.pdf', 50, 'application/pdf'));
+    $service->sendMessage($conversation, $alice, 'Excel', UploadedFile::fake()->create('daftar.xlsx', 50, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
+
+    $this->actingAs($bob);
+
+    Livewire::test(ChatDrawer::class)
+        ->call('openChat', $alice->id)
+        ->assertSee('bukti-fisik.png')
+        ->assertSee('Klik untuk lihat PDF')
+        ->assertSee('Klik untuk pratinjau tabel')
+        ->assertSee('data-preview=', false);
 });

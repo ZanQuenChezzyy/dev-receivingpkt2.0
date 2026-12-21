@@ -1,6 +1,21 @@
 <div
     x-data="{
         lastTypingPingAt: 0,
+        preview: {
+            open: false,
+            type: '',
+            name: '',
+            size: '',
+            ext: '',
+            url: '',
+            downloadUrl: '',
+            previewUrl: '',
+            loading: false,
+            error: '',
+            sheets: [],
+            activeSheet: 0,
+            maxRows: 200
+        },
         scrollToBottom(smooth = true) {
             this.$nextTick(() => {
                 const container = this.$refs.messagesContainer;
@@ -26,11 +41,81 @@
                 this.lastTypingPingAt = now;
                 $wire.notifyTyping();
             }
+        },
+        openPreview(payload) {
+            if (!payload || !payload.type) {
+                return;
+            }
+            this.preview = {
+                open: true,
+                type: payload.type,
+                name: payload.name || '',
+                size: payload.size || '',
+                ext: (payload.ext || '').toUpperCase(),
+                url: payload.url || '',
+                downloadUrl: payload.downloadUrl || '',
+                previewUrl: payload.previewUrl || '',
+                loading: payload.type === 'spreadsheet',
+                error: '',
+                sheets: [],
+                activeSheet: 0,
+                maxRows: 200
+            };
+            if (payload.type === 'spreadsheet' && payload.previewUrl) {
+                this.loadSpreadsheetPreview(payload.previewUrl);
+            }
+        },
+        async loadSpreadsheetPreview(url) {
+            this.preview.loading = true;
+            this.preview.error = '';
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                const data = await response.json().catch(() => null);
+                if (!response.ok) {
+                    this.preview.error = (data && data.message)
+                        ? data.message
+                        : (response.status === 410
+                            ? 'Lampiran sudah kedaluwarsa dan dihapus otomatis setelah 30 menit.'
+                            : 'File tidak dapat dipratinjau. Silakan unduh file untuk membukanya.');
+                    return;
+                }
+                if (!this.preview.open || this.preview.previewUrl !== url) {
+                    return;
+                }
+                this.preview.sheets = Array.isArray(data?.sheets) ? data.sheets : [];
+                this.preview.maxRows = Number(data?.max_rows || 200);
+                this.preview.activeSheet = 0;
+            } catch (e) {
+                this.preview.error = 'Gagal memuat pratinjau file. Silakan coba lagi atau unduh file.';
+            } finally {
+                this.preview.loading = false;
+            }
+        },
+        closePreview() {
+            this.preview.open = false;
+            this.preview.url = '';
+            this.preview.previewUrl = '';
+            this.preview.sheets = [];
+            this.preview.error = '';
+            this.preview.loading = false;
+            this.preview.activeSheet = 0;
+        },
+        colLabel(index) {
+            let label = '';
+            let n = index;
+            while (n >= 0) {
+                label = String.fromCharCode((n % 26) + 65) + label;
+                n = Math.floor(n / 26) - 1;
+            }
+            return label;
         }
     }"
     x-on:internal-chat-scroll-bottom.window="scrollToBottom(true)"
     x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; scrollToBottom(true); $nextTick(() => { $refs.messageInput?.focus(); })"
-    x-on:keydown.escape.window="if ($wire.isOpen) { $wire.closeChat(); }"
+    x-on:keydown.escape.window="if (preview.open) { closePreview(); } else if ($wire.isOpen) { $wire.closeChat(); }"
 >
     @if ($isOpen && $currentUser)
         <div
@@ -253,18 +338,6 @@
                                             {{ $search !== '' ? 'Pengguna tidak ditemukan.' : 'Semua pengguna aktif sudah ada di daftar percakapan.' }}
                                         </div>
                                     @endforelse
-
-                                    {{-- Indikator Lawan Bicara Sedang Mengetik --}}
-                                    @if ($isOtherTyping)
-                                        <div wire:key="typing-indicator-{{ $activeConversation->id }}" class="flex items-end gap-1.5 justify-start pkt-chat-msg-other">
-                                            <div class="px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-white dark:bg-[#1B222D] border border-black/[0.05] dark:border-white/[0.06] shadow-2xs inline-flex items-center gap-2">
-                                                <span class="pkt-typing-wave" aria-label="{{ $otherUser->name }} sedang mengetik">
-                                                    <span></span><span></span><span></span>
-                                                </span>
-                                                <span class="text-[11px] text-slate-400 dark:text-slate-400 font-medium">mengetik...</span>
-                                            </div>
-                                        </div>
-                                    @endif
                                 </div>
                             </div>
                         </aside>
@@ -449,14 +522,78 @@
                                                         @php
                                                             $attachmentUrl = route('internal-chat.attachments.show', ['message' => $message->id]);
                                                             $downloadUrl = route('internal-chat.attachments.show', ['message' => $message->id, 'download' => 1]);
+                                                            $previewUrl = route('internal-chat.attachments.preview', ['message' => $message->id]);
+                                                            $previewKind = $message->attachmentPreviewKind();
+                                                            $attachmentExt = $message->attachmentExtension();
+                                                            $attachmentSize = $message->formattedAttachmentSize();
                                                             $expiresAtLocal = $message->attachment_expires_at?->timezone('Asia/Makassar');
                                                             $remainingMinutes = $expiresAtLocal ? max(1, (int) ceil(now()->diffInSeconds($message->attachment_expires_at, false) / 60)) : null;
+                                                            $previewPayload = json_encode([
+                                                                'type' => $previewKind,
+                                                                'name' => (string) $message->attachment_name,
+                                                                'size' => $attachmentSize,
+                                                                'ext' => $attachmentExt,
+                                                                'url' => $attachmentUrl,
+                                                                'downloadUrl' => $downloadUrl,
+                                                                'previewUrl' => $previewUrl,
+                                                            ]);
                                                         @endphp
                                                         <div class="mb-1.5 space-y-1">
-                                                            @if ($message->isImageAttachment())
-                                                                <a href="{{ $attachmentUrl }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-xl border {{ $isMine ? 'border-white/20' : 'border-black/[0.08] dark:border-white/[0.1]' }}">
-                                                                    <img src="{{ $attachmentUrl }}" alt="{{ $message->attachment_name }}" class="max-h-56 w-auto object-cover" loading="lazy" />
-                                                                </a>
+                                                            @if ($previewKind === 'image')
+                                                                <button
+                                                                    type="button"
+                                                                    data-preview="{{ $previewPayload }}"
+                                                                    x-on:click="openPreview(JSON.parse($el.dataset.preview))"
+                                                                    title="Lihat foto {{ $message->attachment_name }}"
+                                                                    class="group/img relative block overflow-hidden rounded-xl border cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-[#F47920] {{ $isMine ? 'border-white/20' : 'border-black/[0.08] dark:border-white/[0.1]' }}"
+                                                                >
+                                                                    <img src="{{ $attachmentUrl }}" alt="{{ $message->attachment_name }}" class="max-h-56 w-auto object-cover transition-transform duration-200 group-hover/img:scale-[1.02]" loading="lazy" />
+                                                                    <span class="pointer-events-none absolute inset-0 bg-slate-950/0 group-hover/img:bg-slate-950/25 transition-colors flex items-center justify-center">
+                                                                        <span class="opacity-0 group-hover/img:opacity-100 transition-opacity inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-[11px] font-medium backdrop-blur-xs">
+                                                                            <x-heroicon-o-eye class="w-3.5 h-3.5" />
+                                                                            <span>Lihat</span>
+                                                                        </span>
+                                                                    </span>
+                                                                </button>
+                                                            @elseif ($previewKind === 'pdf' || $previewKind === 'spreadsheet')
+                                                                @php
+                                                                    $isPdfCard = $previewKind === 'pdf';
+                                                                    $cardSubtitle = $isPdfCard ? 'Klik untuk lihat PDF' : 'Klik untuk pratinjau tabel';
+                                                                    $badgeClass = $isPdfCard
+                                                                        ? ($isMine ? 'bg-rose-500/30 text-white' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400')
+                                                                        : ($isMine ? 'bg-emerald-500/30 text-white' : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400');
+                                                                @endphp
+                                                                <div class="flex items-stretch gap-1 rounded-xl border transition-colors overflow-hidden {{ $isMine ? 'bg-white/15 border-white/20 text-white' : 'bg-slate-50 dark:bg-white/[0.05] border-black/[0.07] dark:border-white/[0.08] text-[#10141A] dark:text-slate-100' }}">
+                                                                    <button
+                                                                        type="button"
+                                                                        data-preview="{{ $previewPayload }}"
+                                                                        x-on:click="openPreview(JSON.parse($el.dataset.preview))"
+                                                                        class="flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2 text-left cursor-pointer transition-colors {{ $isMine ? 'hover:bg-white/10' : 'hover:bg-slate-100 dark:hover:bg-white/[0.08]' }}"
+                                                                    >
+                                                                        <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 {{ $badgeClass }}">
+                                                                            @if ($isPdfCard)
+                                                                                <x-heroicon-o-document-text class="w-5 h-5" />
+                                                                            @else
+                                                                                <x-heroicon-o-table-cells class="w-5 h-5" />
+                                                                            @endif
+                                                                        </span>
+                                                                        <div class="min-w-0 flex-1">
+                                                                            <div class="text-xs font-semibold truncate">{{ $message->attachment_name }}</div>
+                                                                            <div class="text-[10px] {{ $isMine ? 'text-white/75' : 'text-slate-500 dark:text-slate-400' }}">
+                                                                                {{ $attachmentSize }} • {{ $cardSubtitle }}
+                                                                            </div>
+                                                                        </div>
+                                                                    </button>
+                                                                    <a
+                                                                        href="{{ $downloadUrl }}"
+                                                                        x-on:click.stop
+                                                                        title="Unduh {{ $message->attachment_name }}"
+                                                                        aria-label="Unduh {{ $message->attachment_name }}"
+                                                                        class="shrink-0 px-2.5 flex items-center justify-center border-l transition-colors {{ $isMine ? 'border-white/15 hover:bg-white/15 text-white/90' : 'border-black/[0.07] dark:border-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.1] text-slate-500 dark:text-slate-300' }}"
+                                                                    >
+                                                                        <x-heroicon-o-arrow-down-tray class="w-4 h-4" />
+                                                                    </a>
+                                                                </div>
                                                             @else
                                                                 <a
                                                                     href="{{ $downloadUrl }}"
@@ -465,7 +602,7 @@
                                                                     <x-heroicon-o-document-arrow-down class="w-5 h-5 shrink-0" />
                                                                     <div class="min-w-0 flex-1">
                                                                         <div class="text-xs font-semibold truncate">{{ $message->attachment_name }}</div>
-                                                                        <div class="text-[10px] {{ $isMine ? 'text-white/75' : 'text-slate-500 dark:text-slate-400' }}">{{ $message->formattedAttachmentSize() }}</div>
+                                                                        <div class="text-[10px] {{ $isMine ? 'text-white/75' : 'text-slate-500 dark:text-slate-400' }}">{{ $attachmentSize }} • Klik untuk unduh</div>
                                                                     </div>
                                                                 </a>
                                                             @endif
@@ -660,4 +797,197 @@
             </div>
         </div>
     @endif
+
+    {{-- Modal Pratinjau Lampiran (Foto, PDF, XLSX, CSV) - wire:ignore agar polling tidak me-reload iframe/tabel --}}
+    <div
+        wire:ignore
+        x-show="preview.open"
+        x-cloak
+        role="dialog"
+        aria-modal="true"
+        :aria-label="'Pratinjau ' + preview.name"
+        class="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-6"
+    >
+        {{-- Backdrop --}}
+        <div
+            class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm pkt-chat-backdrop-in"
+            x-on:click="closePreview()"
+        ></div>
+
+        {{-- Kotak Modal --}}
+        <div
+            class="pkt-chat-preview-in relative z-10 flex flex-col w-full max-w-5xl max-h-[92vh] rounded-2xl bg-white dark:bg-[#151B24] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden"
+            x-on:click.stop
+        >
+            {{-- Header Modal --}}
+            <div class="shrink-0 px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-slate-50 dark:bg-[#10151D] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span
+                        class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider"
+                        :class="{
+                            'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300': preview.type === 'image',
+                            'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300': preview.type === 'pdf',
+                            'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300': preview.type === 'spreadsheet'
+                        }"
+                        x-text="preview.type === 'image' ? 'FOTO' : (preview.type === 'pdf' ? 'PDF' : (preview.ext === 'CSV' ? 'CSV' : 'EXCEL'))"
+                    ></span>
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-[#10141A] dark:text-white truncate" x-text="preview.name"></div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400" x-text="preview.size"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a
+                        :href="preview.downloadUrl || '#'"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0054A6] hover:bg-[#004488] text-white transition-colors"
+                    >
+                        <x-heroicon-o-arrow-down-tray class="w-4 h-4" />
+                        <span>Unduh</span>
+                    </a>
+                    <button
+                        type="button"
+                        x-on:click="closePreview()"
+                        title="Tutup pratinjau"
+                        aria-label="Tutup pratinjau"
+                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                    >
+                        <x-heroicon-m-x-mark class="w-5 h-5" />
+                    </button>
+                </div>
+            </div>
+
+            {{-- Body Modal --}}
+            <div class="flex-1 min-h-0 overflow-auto bg-slate-100/80 dark:bg-[#0F141C] p-3 sm:p-4">
+                {{-- Preview Foto --}}
+                <template x-if="preview.open && preview.type === 'image'">
+                    <div class="flex items-center justify-center min-h-[240px]">
+                        <img
+                            :src="preview.url"
+                            :alt="preview.name"
+                            class="max-h-[78vh] max-w-full object-contain rounded-xl shadow-lg"
+                        />
+                    </div>
+                </template>
+
+                {{-- Preview PDF --}}
+                <template x-if="preview.open && preview.type === 'pdf'">
+                    <iframe
+                        :src="preview.url"
+                        title="Pratinjau PDF"
+                        class="w-full h-[78vh] rounded-xl bg-white border border-black/10 dark:border-white/10"
+                    ></iframe>
+                </template>
+
+                {{-- Preview Spreadsheet (XLSX / CSV) --}}
+                <template x-if="preview.open && preview.type === 'spreadsheet'">
+                    <div class="space-y-3">
+                        {{-- Loading --}}
+                        <div x-show="preview.loading" class="flex flex-col items-center justify-center py-16 gap-3 text-slate-600 dark:text-slate-300">
+                            <svg class="animate-spin w-6 h-6 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span class="text-xs font-medium">Memuat pratinjau tabel...</span>
+                        </div>
+
+                        {{-- Error --}}
+                        <div x-show="!preview.loading && preview.error !== ''" class="flex flex-col items-center justify-center py-12 px-4 text-center gap-3 rounded-xl bg-white dark:bg-[#151B24] border border-rose-200 dark:border-rose-500/30">
+                            <x-heroicon-o-exclamation-triangle class="w-8 h-8 text-rose-500" />
+                            <p class="text-sm text-slate-700 dark:text-slate-200 max-w-md" x-text="preview.error"></p>
+                            <a
+                                :href="preview.downloadUrl || '#'"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0054A6] hover:bg-[#004488] text-white transition-colors"
+                            >
+                                <x-heroicon-o-arrow-down-tray class="w-4 h-4" />
+                                <span>Unduh File</span>
+                            </a>
+                        </div>
+
+                        {{-- Content --}}
+                        <div x-show="!preview.loading && preview.error === ''" class="space-y-2.5">
+                            {{-- Multi-sheet Tabs --}}
+                            <div x-show="preview.sheets.length > 1" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                <template x-for="(sheet, sIdx) in preview.sheets" :key="sIdx">
+                                    <button
+                                        type="button"
+                                        x-on:click="preview.activeSheet = sIdx"
+                                        class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border"
+                                        :class="preview.activeSheet === sIdx
+                                            ? 'bg-[#0054A6] text-white border-[#0054A6]'
+                                            : 'bg-white dark:bg-[#151B24] text-slate-600 dark:text-slate-300 border-black/10 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/[0.06]'"
+                                        x-text="sheet.name"
+                                    ></button>
+                                </template>
+                            </div>
+
+                            {{-- Truncation / Info Banner --}}
+                            <template x-if="preview.sheets[preview.activeSheet]">
+                                <div class="space-y-2">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] text-[11px] text-slate-600 dark:text-slate-300">
+                                        <span>
+                                            Sheet: <strong x-text="preview.sheets[preview.activeSheet].name"></strong>
+                                            • <span x-text="preview.sheets[preview.activeSheet].row_count"></span> baris ditampilkan
+                                            • <span x-text="preview.sheets[preview.activeSheet].col_count"></span> kolom
+                                        </span>
+                                        <span
+                                            x-show="preview.sheets[preview.activeSheet].truncated"
+                                            class="text-amber-700 dark:text-amber-300 font-medium"
+                                        >
+                                            Menampilkan <span x-text="preview.maxRows"></span> baris pertama. Unduh file untuk melihat seluruh data.
+                                        </span>
+                                    </div>
+
+                                    {{-- Empty sheet --}}
+                                    <div
+                                        x-show="preview.sheets[preview.activeSheet].rows.length === 0"
+                                        class="py-12 text-center text-xs text-slate-500 dark:text-slate-400 rounded-xl bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08]"
+                                    >
+                                        Sheet ini kosong.
+                                    </div>
+
+                                    {{-- Table --}}
+                                    <div
+                                        x-show="preview.sheets[preview.activeSheet].rows.length > 0"
+                                        class="max-h-[64vh] overflow-auto rounded-xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#151B24]"
+                                    >
+                                        <table class="min-w-full border-collapse text-xs text-left">
+                                            <thead class="sticky top-0 z-10 bg-slate-100 dark:bg-[#1B222D]">
+                                                <tr>
+                                                    <th class="sticky left-0 z-20 bg-slate-200 dark:bg-[#232B38] border-b border-r border-black/10 dark:border-white/10 px-2 py-1.5 text-center text-[10px] font-bold text-slate-500 dark:text-slate-400 w-10">#</th>
+                                                    <template x-for="cIdx in preview.sheets[preview.activeSheet].col_count" :key="'h-' + cIdx">
+                                                        <th
+                                                            class="border-b border-r border-black/10 dark:border-white/10 px-2.5 py-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 text-center whitespace-nowrap"
+                                                            x-text="colLabel(cIdx - 1)"
+                                                        ></th>
+                                                    </template>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template x-for="(row, rIdx) in preview.sheets[preview.activeSheet].rows" :key="'r-' + rIdx">
+                                                    <tr :class="rIdx === 0 ? 'bg-slate-50/90 dark:bg-white/[0.04] font-semibold' : 'hover:bg-sky-50/50 dark:hover:bg-white/[0.03]'">
+                                                        <td
+                                                            class="sticky left-0 bg-slate-100 dark:bg-[#1B222D] border-b border-r border-black/[0.08] dark:border-white/[0.08] px-2 py-1.5 text-center text-[10px] text-slate-400 tabular-nums"
+                                                            x-text="rIdx + 1"
+                                                        ></td>
+                                                        <template x-for="(cell, cIdx) in row" :key="'c-' + rIdx + '-' + cIdx">
+                                                            <td
+                                                                class="border-b border-r border-black/[0.07] dark:border-white/[0.07] px-2.5 py-1.5 text-slate-800 dark:text-slate-100 whitespace-nowrap max-w-[280px] truncate"
+                                                                :title="cell"
+                                                                x-text="cell"
+                                                            ></td>
+                                                        </template>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
 </div>

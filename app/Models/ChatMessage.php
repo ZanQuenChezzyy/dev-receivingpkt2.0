@@ -73,9 +73,45 @@ class ChatMessage extends Model
         return $this->attachment_expires_at !== null && $this->attachment_expires_at->isPast();
     }
 
+    public function attachmentExtension(): string
+    {
+        $source = (string) ($this->attachment_name ?: $this->attachment_path ?: '');
+
+        return strtolower(pathinfo($source, PATHINFO_EXTENSION));
+    }
+
     public function isImageAttachment(): bool
     {
-        return str_starts_with((string) ($this->attachment_mime ?? ''), 'image/');
+        return str_starts_with((string) ($this->attachment_mime ?? ''), 'image/')
+            || in_array($this->attachmentExtension(), ['jpg', 'jpeg', 'png', 'webp'], true);
+    }
+
+    public function isPdfAttachment(): bool
+    {
+        return strtolower((string) ($this->attachment_mime ?? '')) === 'application/pdf'
+            || $this->attachmentExtension() === 'pdf';
+    }
+
+    public function isSpreadsheetPreviewableAttachment(): bool
+    {
+        return in_array($this->attachmentExtension(), ['xlsx', 'csv'], true);
+    }
+
+    public function attachmentPreviewKind(): ?string
+    {
+        if ($this->isImageAttachment()) {
+            return 'image';
+        }
+
+        if ($this->isPdfAttachment()) {
+            return 'pdf';
+        }
+
+        if ($this->isSpreadsheetPreviewableAttachment()) {
+            return 'spreadsheet';
+        }
+
+        return null;
     }
 
     public function formattedAttachmentSize(): string
