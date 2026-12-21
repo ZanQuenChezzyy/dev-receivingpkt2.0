@@ -1532,7 +1532,7 @@
                                             x-model="draftBody"
                                             x-init="$nextTick(() => autoResizeTextarea())"
                                             rows="1"
-                                            placeholder="Tulis pesan terenkripsi..."
+                                            placeholder="Tulis pesan..."
                                             x-on:input="hasDraftText = $event.target.value.trim().length > 0; autoResizeTextarea(); handleTypingInput($event.target.value)"
                                             x-on:keyup="autoResizeTextarea()"
                                             x-on:paste="$nextTick(() => autoResizeTextarea())"
