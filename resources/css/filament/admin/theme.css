@@ -9359,22 +9359,38 @@ html.pkt-page-hidden .pkt-user-pill *::after {
 }
 
 @keyframes pkt-chat-msg-in-mine {
-    from {
+    0% {
         opacity: 0;
-        transform: translateY(10px) translateX(8px) scale(0.96);
+        transform: translateY(16px) translateX(12px) scale(0.72);
     }
-    to {
+    55% {
+        opacity: 1;
+        transform: translateY(-4px) translateX(-2px) scale(1.06);
+    }
+    78% {
+        opacity: 1;
+        transform: translateY(2px) translateX(0) scale(0.98);
+    }
+    100% {
         opacity: 1;
         transform: translateY(0) translateX(0) scale(1);
     }
 }
 
 @keyframes pkt-chat-msg-in-other {
-    from {
+    0% {
         opacity: 0;
-        transform: translateY(10px) translateX(-8px) scale(0.96);
+        transform: translateY(16px) translateX(-12px) scale(0.72);
     }
-    to {
+    55% {
+        opacity: 1;
+        transform: translateY(-4px) translateX(2px) scale(1.06);
+    }
+    78% {
+        opacity: 1;
+        transform: translateY(2px) translateX(0) scale(0.98);
+    }
+    100% {
         opacity: 1;
         transform: translateY(0) translateX(0) scale(1);
     }
@@ -9457,12 +9473,12 @@ html.pkt-page-hidden .pkt-user-pill *::after {
 }
 
 .pkt-chat-msg-mine {
-    animation: pkt-chat-msg-in-mine 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pkt-chat-msg-in-mine 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
     transform-origin: bottom right;
 }
 
 .pkt-chat-msg-other {
-    animation: pkt-chat-msg-in-other 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pkt-chat-msg-in-other 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
     transform-origin: bottom left;
 }
 
