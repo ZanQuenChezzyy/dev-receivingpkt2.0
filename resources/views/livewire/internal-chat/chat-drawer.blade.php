@@ -1,6 +1,11 @@
 <div
     x-data="{
         lastTypingPingAt: 0,
+        upload: {
+            active: false,
+            progress: 0,
+            fileName: ''
+        },
         preview: {
             open: false,
             type: '',
@@ -114,7 +119,7 @@
         }
     }"
     x-on:internal-chat-scroll-bottom.window="scrollToBottom(true)"
-    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; scrollToBottom(true); $nextTick(() => { $refs.messageInput?.focus(); })"
+    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; scrollToBottom(true); $nextTick(() => { $refs.messageInput?.focus(); })"
     x-on:keydown.escape.window="if (preview.open) { closePreview(); } else if ($wire.isOpen) { $wire.closeChat(); }"
 >
     @if ($isOpen && $currentUser)
@@ -688,7 +693,14 @@
                                 </div>
 
                                 {{-- Composer Input --}}
-                                <div class="shrink-0 bg-white dark:bg-[#151B24] border-t border-black/[0.06] dark:border-white/[0.08] p-3 space-y-2">
+                                <div
+                                    class="shrink-0 bg-white dark:bg-[#151B24] border-t border-black/[0.06] dark:border-white/[0.08] p-3 space-y-2"
+                                    x-on:livewire-upload-start="upload.active = true; upload.progress = 10"
+                                    x-on:livewire-upload-progress="upload.progress = Math.max(10, Math.min(100, Number($event.detail.progress || 0)))"
+                                    x-on:livewire-upload-finish="upload.progress = 100; setTimeout(() => { upload.active = false; upload.progress = 0; }, 220)"
+                                    x-on:livewire-upload-cancel="upload.active = false; upload.progress = 0; upload.fileName = ''"
+                                    x-on:livewire-upload-error="upload.active = false; upload.progress = 0; upload.fileName = ''"
+                                >
                                     @if ($feedbackError !== '')
                                         <div class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
                                             {{ $feedbackError }}
@@ -720,30 +732,101 @@
                                     @endif
 
                                     @if ($attachment)
-                                        <div class="pkt-chat-composer-pill-in px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 flex items-center justify-between gap-2 text-xs">
-                                            <div class="flex items-center gap-2 min-w-0">
-                                                <x-heroicon-o-paper-clip class="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
-                                                <span class="font-semibold text-[#10141A] dark:text-white truncate">{{ $attachment->getClientOriginalName() }}</span>
+                                        @php
+                                            $pendingExt = strtolower(pathinfo((string) $attachment->getClientOriginalName(), PATHINFO_EXTENSION));
+                                            $pendingSizeBytes = (int) ($attachment->getSize() ?? 0);
+                                            $pendingSizeLabel = $pendingSizeBytes < 1024
+                                                ? $pendingSizeBytes.' B'
+                                                : ($pendingSizeBytes < 1048576
+                                                    ? number_format($pendingSizeBytes / 1024, 1, ',', '.').' KB'
+                                                    : number_format($pendingSizeBytes / 1048576, 2, ',', '.').' MB');
+                                            $pendingBadgeClass = match (true) {
+                                                in_array($pendingExt, ['jpg', 'jpeg', 'png', 'webp'], true) => 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
+                                                $pendingExt === 'pdf' => 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
+                                                in_array($pendingExt, ['xlsx', 'xls', 'csv'], true) => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
+                                                default => 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300',
+                                            };
+                                        @endphp
+                                        <div
+                                            wire:key="composer-attachment-{{ md5($attachment->getFilename()) }}"
+                                            class="pkt-chat-attachment-ready-pop px-3 py-2 rounded-xl bg-emerald-50/75 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 flex items-center justify-between gap-2.5 text-xs"
+                                        >
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 {{ $pendingBadgeClass }}">
+                                                    @if (in_array($pendingExt, ['jpg', 'jpeg', 'png', 'webp'], true))
+                                                        <x-heroicon-o-photo class="w-4 h-4" />
+                                                    @elseif ($pendingExt === 'pdf')
+                                                        <x-heroicon-o-document-text class="w-4 h-4" />
+                                                    @elseif (in_array($pendingExt, ['xlsx', 'xls', 'csv'], true))
+                                                        <x-heroicon-o-table-cells class="w-4 h-4" />
+                                                    @else
+                                                        <x-heroicon-o-paper-clip class="w-4 h-4" />
+                                                    @endif
+                                                </span>
+                                                <div class="min-w-0">
+                                                    <div class="font-semibold text-[#10141A] dark:text-white truncate">{{ $attachment->getClientOriginalName() }}</div>
+                                                    <div class="flex items-center gap-1.5 text-[10px] text-emerald-700 dark:text-emerald-300 font-medium">
+                                                        <span class="pkt-chat-check-sent inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white text-[8px] font-bold leading-none">✓</span>
+                                                        <span>{{ $pendingSizeLabel }} • Siap dikirim</span>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <button type="button" wire:click="clearAttachment" class="p-1 rounded-md text-slate-400 hover:text-rose-600 cursor-pointer">
+                                            <button
+                                                type="button"
+                                                wire:click="clearAttachment"
+                                                x-on:click="upload.fileName = ''"
+                                                title="Hapus lampiran"
+                                                aria-label="Hapus lampiran"
+                                                class="p-1 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                            >
                                                 <x-heroicon-m-x-mark class="w-4 h-4" />
                                             </button>
                                         </div>
                                     @endif
 
-                                    <div wire:loading wire:target="attachment" class="text-[11px] text-[#0054A6] dark:text-sky-300 font-medium">
-                                        Mengunggah lampiran...
+                                    <div
+                                        x-show="upload.active"
+                                        x-cloak
+                                        class="pkt-chat-upload-pill-in px-3 py-2.5 rounded-xl bg-sky-50/90 dark:bg-sky-500/10 border border-sky-200 dark:border-sky-500/25 space-y-2"
+                                    >
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <span class="relative flex items-center justify-center w-8 h-8 rounded-full bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 shrink-0">
+                                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#0054A6]/25 dark:bg-sky-400/25"></span>
+                                                <x-heroicon-o-arrow-up-tray class="pkt-chat-upload-arrow-bob relative w-4 h-4" />
+                                            </span>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex items-center justify-between gap-2 text-xs">
+                                                    <span class="font-semibold text-[#10141A] dark:text-white truncate" x-text="upload.fileName || 'Lampiran'"></span>
+                                                    <span class="shrink-0 font-bold text-[#0054A6] dark:text-sky-300 tabular-nums" x-text="upload.progress + '%'"></span>
+                                                </div>
+                                                <div class="text-[10px] text-slate-500 dark:text-slate-400">Mengunggah lampiran...</div>
+                                            </div>
+                                        </div>
+                                        <div class="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-white/[0.1] overflow-hidden">
+                                            <div
+                                                class="pkt-chat-upload-bar-shimmer h-full rounded-full bg-gradient-to-r from-[#0054A6] via-sky-500 to-[#F47920] transition-all duration-200 ease-out"
+                                                :style="'width: ' + upload.progress + '%'"
+                                            ></div>
+                                        </div>
                                     </div>
 
                                     <form wire:submit="sendMessage" class="flex items-end gap-2">
                                         <label
                                             title="Lampirkan file (maks. 10 MB, terhapus otomatis setelah 30 menit)"
-                                            class="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] text-slate-600 dark:text-slate-300 cursor-pointer transition-colors"
+                                            :class="upload.active
+                                                ? 'bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 ring-2 ring-[#0054A6]/40 dark:ring-sky-400/40 pointer-events-none'
+                                                : 'bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] text-slate-600 dark:text-slate-300 cursor-pointer'"
+                                            class="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-150"
                                         >
-                                            <x-heroicon-o-paper-clip class="w-5 h-5" />
+                                            <svg x-show="upload.active" x-cloak class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                            </svg>
+                                            <x-heroicon-o-paper-clip x-show="!upload.active" class="w-5 h-5" />
                                             <input
                                                 type="file"
                                                 wire:model="attachment"
+                                                x-on:change="upload.fileName = $event.target.files?.[0]?.name || ''"
                                                 accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.xls,.docx,.csv"
                                                 class="hidden"
                                             />
