@@ -97,6 +97,11 @@ class ChatMessage extends Model
         return in_array($this->attachmentExtension(), ['xlsx', 'csv'], true);
     }
 
+    public function isDocxPreviewableAttachment(): bool
+    {
+        return $this->attachmentExtension() === 'docx';
+    }
+
     public function attachmentPreviewKind(): ?string
     {
         if ($this->isImageAttachment()) {
@@ -109,6 +114,10 @@ class ChatMessage extends Model
 
         if ($this->isSpreadsheetPreviewableAttachment()) {
             return 'spreadsheet';
+        }
+
+        if ($this->isDocxPreviewableAttachment()) {
+            return 'docx';
         }
 
         return null;

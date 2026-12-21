@@ -495,3 +495,98 @@ it('gracefully clears a stale missing TemporaryUploadedFile during polling and r
     expect($drawer->attachment)->toBeNull()
         ->and($view->getData()['pendingAttachment'])->toBeNull();
 });
+
+it('returns read-only DOCX preview JSON with authorization and 30-minute expiry enforcement', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Docx', 'alice-docx@example.test');
+    $bob = createChatUser('Bob Docx', 'bob-docx@example.test');
+    $charlie = createChatUser('Charlie Docx', 'charlie-docx@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'chat-docx-');
+    $docxPath = $tempPath.'.docx';
+    @rename($tempPath, $docxPath);
+
+    try {
+        $documentXml = <<<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+      <w:r><w:t>Berita Acara Penerimaan</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t>Material telah diterima dengan kondisi baik.</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>
+      <w:r><w:t>Item sesuai dokumen PO</w:t></w:r>
+    </w:p>
+    <w:tbl>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>PO</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>Qty</w:t></w:r></w:p></w:tc>
+      </w:tr>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>5300067233</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>4 EA</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+  </w:body>
+</w:document>
+XML;
+
+        $zip = new ZipArchive;
+        expect($zip->open($docxPath, ZipArchive::CREATE | ZipArchive::OVERWRITE))->toBeTrue();
+        $zip->addFromString('word/document.xml', $documentXml);
+        $zip->close();
+
+        $uploaded = new UploadedFile(
+            $docxPath,
+            'berita-acara.docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            null,
+            true,
+        );
+
+        $message = $service->sendMessage($conversation, $alice, 'Dokumen Word terbaru', $uploaded);
+
+        $this->actingAs($bob)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertOk()
+            ->assertJsonPath('kind', 'docx')
+            ->assertJsonPath('file_name', 'berita-acara.docx')
+            ->assertJsonPath('extension', 'docx')
+            ->assertJsonPath('blocks.0.type', 'heading')
+            ->assertJsonPath('blocks.0.level', 1)
+            ->assertJsonPath('blocks.0.text', 'Berita Acara Penerimaan')
+            ->assertJsonPath('blocks.1.type', 'paragraph')
+            ->assertJsonPath('blocks.1.text', 'Material telah diterima dengan kondisi baik.')
+            ->assertJsonPath('blocks.2.type', 'list_item')
+            ->assertJsonPath('blocks.2.text', 'Item sesuai dokumen PO')
+            ->assertJsonPath('blocks.3.type', 'table')
+            ->assertJsonPath('blocks.3.rows.1.0', '5300067233')
+            ->assertJsonPath('blocks.3.rows.1.1', '4 EA');
+
+        $this->actingAs($charlie)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertForbidden();
+
+        // Trigger preview muncul di ChatDrawer
+        $this->actingAs($bob);
+        Livewire::test(ChatDrawer::class)
+            ->call('openChat', $alice->id)
+            ->assertSee('berita-acara.docx')
+            ->assertSee('Klik untuk lihat dokumen')
+            ->assertSee('data-preview=', false);
+
+        $this->travel(31)->minutes();
+        $this->actingAs($bob)
+            ->getJson(route('internal-chat.attachments.preview', ['message' => $message->id]))
+            ->assertStatus(410);
+    } finally {
+        @unlink($docxPath);
+    }
+});

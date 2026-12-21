@@ -29,7 +29,10 @@
             error: '',
             sheets: [],
             activeSheet: 0,
-            maxRows: 200
+            maxRows: 200,
+            docxBlocks: [],
+            docxTruncated: false,
+            docxMaxBlocks: 300
         },
         scrollToBottom(smooth = true) {
             this.$nextTick(() => {
@@ -164,17 +167,51 @@
                 url: payload.url || '',
                 downloadUrl: payload.downloadUrl || '',
                 previewUrl: payload.previewUrl || '',
-                loading: payload.type === 'spreadsheet',
+                loading: payload.type === 'spreadsheet' || payload.type === 'docx',
                 imgLoaded: false,
                 imgZoomed: false,
                 pdfLoaded: false,
                 error: '',
                 sheets: [],
                 activeSheet: 0,
-                maxRows: 200
+                maxRows: 200,
+                docxBlocks: [],
+                docxTruncated: false,
+                docxMaxBlocks: 300
             };
             if (payload.type === 'spreadsheet' && payload.previewUrl) {
                 this.loadSpreadsheetPreview(payload.previewUrl);
+            } else if (payload.type === 'docx' && payload.previewUrl) {
+                this.loadDocxPreview(payload.previewUrl);
+            }
+        },
+        async loadDocxPreview(url) {
+            this.preview.loading = true;
+            this.preview.error = '';
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin'
+                });
+                const data = await response.json().catch(() => null);
+                if (!response.ok) {
+                    this.preview.error = (data && data.message)
+                        ? data.message
+                        : (response.status === 410
+                            ? 'Lampiran sudah kedaluwarsa dan dihapus otomatis setelah 30 menit.'
+                            : 'File Word (.docx) tidak dapat dipratinjau. Silakan unduh file untuk membukanya.');
+                    return;
+                }
+                if (!this.preview.open || this.preview.previewUrl !== url) {
+                    return;
+                }
+                this.preview.docxBlocks = Array.isArray(data?.blocks) ? data.blocks : [];
+                this.preview.docxTruncated = Boolean(data?.truncated);
+                this.preview.docxMaxBlocks = Number(data?.max_blocks || 300);
+            } catch (e) {
+                this.preview.error = 'Gagal memuat pratinjau dokumen Word. Silakan coba lagi atau unduh file.';
+            } finally {
+                this.preview.loading = false;
             }
         },
         async loadSpreadsheetPreview(url) {
@@ -211,6 +248,8 @@
             this.preview.url = '';
             this.preview.previewUrl = '';
             this.preview.sheets = [];
+            this.preview.docxBlocks = [];
+            this.preview.docxTruncated = false;
             this.preview.error = '';
             this.preview.loading = false;
             this.preview.imgLoaded = false;
@@ -724,13 +763,20 @@
                                                                         </span>
                                                                     </span>
                                                                 </button>
-                                                            @elseif ($previewKind === 'pdf' || $previewKind === 'spreadsheet')
+                                                            @elseif (in_array($previewKind, ['pdf', 'spreadsheet', 'docx'], true))
                                                                 @php
                                                                     $isPdfCard = $previewKind === 'pdf';
-                                                                    $cardSubtitle = $isPdfCard ? 'Klik untuk lihat PDF' : 'Klik untuk pratinjau tabel';
-                                                                    $badgeClass = $isPdfCard
-                                                                        ? ($isMine ? 'bg-rose-500/30 text-white' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400')
-                                                                        : ($isMine ? 'bg-emerald-500/30 text-white' : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400');
+                                                                    $isDocxCard = $previewKind === 'docx';
+                                                                    $cardSubtitle = match ($previewKind) {
+                                                                        'pdf' => 'Klik untuk lihat PDF',
+                                                                        'docx' => 'Klik untuk lihat dokumen',
+                                                                        default => 'Klik untuk pratinjau tabel',
+                                                                    };
+                                                                    $badgeClass = match ($previewKind) {
+                                                                        'pdf' => $isMine ? 'bg-rose-500/30 text-white' : 'bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400',
+                                                                        'docx' => $isMine ? 'bg-blue-400/30 text-white' : 'bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400',
+                                                                        default => $isMine ? 'bg-emerald-500/30 text-white' : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+                                                                    };
                                                                 @endphp
                                                                 <div class="flex items-stretch gap-1 rounded-xl border transition-colors overflow-hidden {{ $isMine ? 'bg-white/15 border-white/20 text-white' : 'bg-slate-50 dark:bg-white/[0.05] border-black/[0.07] dark:border-white/[0.08] text-[#10141A] dark:text-slate-100' }}">
                                                                     <button
@@ -740,7 +786,7 @@
                                                                         class="flex-1 min-w-0 flex items-center gap-2.5 px-3 py-2 text-left cursor-pointer transition-colors {{ $isMine ? 'hover:bg-white/10' : 'hover:bg-slate-100 dark:hover:bg-white/[0.08]' }}"
                                                                     >
                                                                         <span class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 {{ $badgeClass }}">
-                                                                            @if ($isPdfCard)
+                                                                            @if ($isPdfCard || $isDocxCard)
                                                                                 <x-heroicon-o-document-text class="w-5 h-5" />
                                                                             @else
                                                                                 <x-heroicon-o-table-cells class="w-5 h-5" />
@@ -1143,9 +1189,10 @@
                         :class="{
                             'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300': preview.type === 'image',
                             'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300': preview.type === 'pdf',
+                            'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300': preview.type === 'docx',
                             'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300': preview.type === 'spreadsheet'
                         }"
-                        x-text="preview.type === 'image' ? 'FOTO' : (preview.type === 'pdf' ? 'PDF' : (preview.ext === 'CSV' ? 'CSV' : 'EXCEL'))"
+                        x-text="preview.type === 'image' ? 'FOTO' : (preview.type === 'pdf' ? 'PDF' : (preview.type === 'docx' ? 'WORD' : (preview.ext === 'CSV' ? 'CSV' : 'EXCEL')))"
                     ></span>
                     <div class="min-w-0">
                         <div class="text-sm font-bold text-[#10141A] dark:text-white truncate" x-text="preview.name"></div>
@@ -1212,6 +1259,84 @@
                             :class="preview.pdfLoaded ? 'opacity-100' : 'opacity-0'"
                             class="w-full h-full rounded-xl bg-white border border-black/10 dark:border-white/10 transition-opacity duration-200"
                         ></iframe>
+                    </div>
+                </template>
+
+                {{-- Preview Word (.docx) --}}
+                <template x-if="preview.open && preview.type === 'docx'">
+                    <div class="space-y-3">
+                        <div x-show="preview.loading" class="flex flex-col items-center justify-center py-16 gap-3 text-slate-600 dark:text-slate-300">
+                            <svg class="animate-spin w-6 h-6 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span class="text-xs font-medium">Memuat pratinjau dokumen Word...</span>
+                        </div>
+
+                        <div x-show="!preview.loading && preview.error !== ''" class="flex flex-col items-center justify-center py-12 px-4 text-center gap-3 rounded-xl bg-white dark:bg-[#151B24] border border-rose-200 dark:border-rose-500/30">
+                            <x-heroicon-o-exclamation-triangle class="w-8 h-8 text-rose-500" />
+                            <p class="text-sm text-slate-700 dark:text-slate-200 max-w-md" x-text="preview.error"></p>
+                            <a
+                                :href="preview.downloadUrl || '#'"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#0054A6] hover:bg-[#004488] text-white transition-colors"
+                            >
+                                <x-heroicon-o-arrow-down-tray class="w-4 h-4" />
+                                <span>Unduh File</span>
+                            </a>
+                        </div>
+
+                        <div x-show="!preview.loading && preview.error === ''" class="pkt-chat-sheet-in space-y-2.5">
+                            <div
+                                x-show="preview.docxTruncated"
+                                class="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 text-[11px] text-amber-800 dark:text-amber-300"
+                            >
+                                Menampilkan <span x-text="preview.docxMaxBlocks"></span> bagian pertama dokumen. Unduh file untuk melihat seluruh isi.
+                            </div>
+
+                            <div class="max-w-3xl mx-auto rounded-xl bg-white dark:bg-[#151B24] border border-black/10 dark:border-white/10 shadow-sm p-5 sm:p-8 space-y-3 text-slate-800 dark:text-slate-100 max-h-[68vh] overflow-auto">
+                                <div x-show="preview.docxBlocks.length === 0" class="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                                    Dokumen tidak memiliki teks yang dapat ditampilkan. Silakan unduh file untuk membukanya.
+                                </div>
+
+                                <template x-for="(block, bIdx) in preview.docxBlocks" :key="'docx-b-' + bIdx">
+                                    <div>
+                                        <template x-if="block.type === 'heading' && block.level === 1">
+                                            <h1 class="text-xl font-bold text-[#10141A] dark:text-white pt-1" x-text="block.text"></h1>
+                                        </template>
+                                        <template x-if="block.type === 'heading' && block.level === 2">
+                                            <h2 class="text-base font-bold text-[#10141A] dark:text-white pt-1" x-text="block.text"></h2>
+                                        </template>
+                                        <template x-if="block.type === 'heading' && block.level >= 3">
+                                            <h3 class="text-sm font-bold text-[#10141A] dark:text-white pt-1" x-text="block.text"></h3>
+                                        </template>
+                                        <template x-if="block.type === 'list_item'">
+                                            <div class="flex items-start gap-2 pl-3 text-sm leading-relaxed">
+                                                <span class="mt-2 w-1.5 h-1.5 rounded-full bg-[#0054A6] dark:bg-sky-400 shrink-0"></span>
+                                                <span class="whitespace-pre-line break-words" x-text="block.text"></span>
+                                            </div>
+                                        </template>
+                                        <template x-if="block.type === 'paragraph'">
+                                            <p class="text-sm leading-relaxed whitespace-pre-line break-words" x-text="block.text"></p>
+                                        </template>
+                                        <template x-if="block.type === 'table'">
+                                            <div class="overflow-x-auto my-2 rounded-lg border border-black/10 dark:border-white/10">
+                                                <table class="min-w-full border-collapse text-xs text-left">
+                                                    <tbody>
+                                                        <template x-for="(row, rIdx) in block.rows" :key="'dt-' + bIdx + '-' + rIdx">
+                                                            <tr :class="rIdx === 0 ? 'bg-slate-100 dark:bg-white/[0.06] font-semibold' : ''">
+                                                                <template x-for="(cell, cIdx) in row" :key="'dc-' + bIdx + '-' + rIdx + '-' + cIdx">
+                                                                    <td class="border-b border-r border-black/[0.08] dark:border-white/[0.08] px-2.5 py-1.5 whitespace-pre-line align-top" x-text="cell"></td>
+                                                                </template>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
                     </div>
                 </template>
 
