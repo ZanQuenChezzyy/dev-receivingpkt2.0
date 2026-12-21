@@ -429,6 +429,53 @@ class ChatDrawer extends Component
         $this->dispatch('internal-chat-unread-updated');
     }
 
+    public function deleteConversation(?int $conversationId = null): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $targetId = $conversationId ?? $this->activeConversationId;
+        if ($targetId === null) {
+            return;
+        }
+
+        $conversation = ChatConversation::query()->find($targetId);
+        if (! $conversation instanceof ChatConversation) {
+            if ($this->activeConversationId === $targetId) {
+                $this->activeConversationId = null;
+                $this->replyToMessageId = null;
+                $this->lastSeenMessageId = 0;
+                $this->wasOtherTyping = false;
+                $this->messageBody = '';
+                $this->clearAttachment();
+            }
+
+            return;
+        }
+
+        try {
+            app(InternalChatService::class)->deleteConversation($conversation, $user);
+        } catch (AuthorizationException $e) {
+            $this->feedbackError = $e->getMessage();
+
+            return;
+        }
+
+        if ($this->activeConversationId === (int) $conversation->id) {
+            $this->activeConversationId = null;
+            $this->replyToMessageId = null;
+            $this->lastSeenMessageId = 0;
+            $this->wasOtherTyping = false;
+            $this->messageBody = '';
+            $this->clearAttachment();
+            $this->feedbackError = '';
+        }
+
+        $this->dispatch('internal-chat-unread-updated');
+    }
+
     public function pollActive(): void
     {
         if (! $this->isOpen) {
@@ -454,6 +501,10 @@ class ChatDrawer extends Component
         $conversation = ChatConversation::query()->find($this->activeConversationId);
         if (! $conversation instanceof ChatConversation || ! $conversation->hasParticipant((int) $user->id)) {
             $this->activeConversationId = null;
+            $this->replyToMessageId = null;
+            $this->lastSeenMessageId = 0;
+            $this->wasOtherTyping = false;
+            $this->dispatch('internal-chat-unread-updated');
 
             return;
         }

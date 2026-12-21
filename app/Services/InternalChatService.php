@@ -334,6 +334,60 @@ class InternalChatService
         $message->delete();
     }
 
+    /**
+     * Menghapus seluruh percakapan beserta seluruh pesan (termasuk soft-deleted & balasan)
+     * dan lampiran fisik dari kedua sisi pengguna.
+     */
+    public function deleteConversation(ChatConversation $conversation, User $actor): int
+    {
+        if (! $conversation->hasParticipant((int) $actor->id)) {
+            throw new AuthorizationException('Anda bukan peserta dalam percakapan ini.');
+        }
+
+        $conversationId = (int) $conversation->id;
+        $userOneId = (int) $conversation->user_one_id;
+        $userTwoId = (int) $conversation->user_two_id;
+
+        /** @var list<string> $attachmentPaths */
+        $attachmentPaths = ChatMessage::withTrashed()
+            ->where('conversation_id', $conversationId)
+            ->whereNotNull('attachment_path')
+            ->pluck('attachment_path')
+            ->filter(fn (mixed $path): bool => is_string($path) && trim($path) !== '')
+            ->values()
+            ->all();
+
+        $deletedMessages = DB::transaction(function () use ($conversation, $conversationId): int {
+            ChatMessage::withTrashed()
+                ->where('conversation_id', $conversationId)
+                ->whereNotNull('reply_to_id')
+                ->update(['reply_to_id' => null]);
+
+            $count = (int) ChatMessage::withTrashed()
+                ->where('conversation_id', $conversationId)
+                ->forceDelete();
+
+            $conversation->forceFill([
+                'last_message_id' => null,
+                'last_message_at' => null,
+            ])->save();
+
+            $conversation->delete();
+
+            return $count;
+        });
+
+        $disk = Storage::disk(self::ATTACHMENT_DISK);
+        foreach ($attachmentPaths as $path) {
+            $disk->delete($path);
+        }
+
+        Cache::forget($this->typingCacheKey($conversationId, $userOneId));
+        Cache::forget($this->typingCacheKey($conversationId, $userTwoId));
+
+        return $deletedMessages;
+    }
+
     public function getTotalUnreadCount(User $user): int
     {
         if (! Schema::hasTable('chat_conversations') || ! Schema::hasTable('chat_messages')) {

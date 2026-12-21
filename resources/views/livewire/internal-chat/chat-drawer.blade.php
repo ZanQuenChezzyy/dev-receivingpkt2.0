@@ -42,7 +42,10 @@
         dragDepth: 0,
         deleteConfirm: {
             open: false,
+            mode: 'message',
             messageId: null,
+            conversationId: null,
+            targetName: '',
             snippet: '',
             hasAttachment: false,
             busy: false
@@ -123,7 +126,7 @@
                     this.closingDrawer = false;
                     this.dragDepth = 0;
                     this.showScrollFab = false;
-                    this.deleteConfirm = { open: false, messageId: null, snippet: '', hasAttachment: false, busy: false };
+                    this.deleteConfirm = { open: false, mode: 'message', messageId: null, conversationId: null, targetName: '', snippet: '', hasAttachment: false, busy: false };
                 });
             }, 170);
         },
@@ -135,9 +138,27 @@
             const snippet = rawText.length > 90 ? rawText.slice(0, 90) + '...' : rawText;
             this.deleteConfirm = {
                 open: true,
+                mode: 'message',
                 messageId: Number(messageId),
+                conversationId: null,
+                targetName: '',
                 snippet: snippet,
                 hasAttachment: Boolean(hasAttachment),
+                busy: false
+            };
+        },
+        openDeleteConversationConfirm(conversationId, targetName = '') {
+            if (!conversationId) {
+                return;
+            }
+            this.deleteConfirm = {
+                open: true,
+                mode: 'conversation',
+                messageId: null,
+                conversationId: Number(conversationId),
+                targetName: String(targetName || ''),
+                snippet: '',
+                hasAttachment: false,
                 busy: false
             };
         },
@@ -147,14 +168,42 @@
             }
             this.deleteConfirm = {
                 open: false,
+                mode: 'message',
                 messageId: null,
+                conversationId: null,
+                targetName: '',
                 snippet: '',
                 hasAttachment: false,
                 busy: false
             };
         },
         confirmDeleteMessage() {
-            if (!this.deleteConfirm.messageId || this.deleteConfirm.busy) {
+            if (this.deleteConfirm.busy) {
+                return;
+            }
+            if (this.deleteConfirm.mode === 'conversation') {
+                if (!this.deleteConfirm.conversationId) {
+                    return;
+                }
+                const targetConvId = this.deleteConfirm.conversationId;
+                this.deleteConfirm.busy = true;
+                $wire.deleteConversation(targetConvId).finally(() => {
+                    this.deleteConfirm = {
+                        open: false,
+                        mode: 'message',
+                        messageId: null,
+                        conversationId: null,
+                        targetName: '',
+                        snippet: '',
+                        hasAttachment: false,
+                        busy: false
+                    };
+                    this.draftBody = '';
+                    this.hasDraftText = false;
+                });
+                return;
+            }
+            if (!this.deleteConfirm.messageId) {
                 return;
             }
             const targetId = this.deleteConfirm.messageId;
@@ -162,7 +211,10 @@
             $wire.deleteMessage(targetId).finally(() => {
                 this.deleteConfirm = {
                     open: false,
+                    mode: 'message',
                     messageId: null,
+                    conversationId: null,
+                    targetName: '',
                     snippet: '',
                     hasAttachment: false,
                     busy: false
@@ -996,6 +1048,18 @@
                                                 <span>Profil</span>
                                             </a>
                                         @endif
+
+                                        <button
+                                            type="button"
+                                            data-conv-id="{{ $activeConversation->id }}"
+                                            data-conv-name="{{ $otherUser->name }}"
+                                            x-on:click="openDeleteConversationConfirm(Number($el.dataset.convId), $el.dataset.convName)"
+                                            title="Hapus seluruh percakapan (dua sisi)"
+                                            aria-label="Hapus seluruh percakapan"
+                                            class="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 bg-slate-100 dark:bg-white/[0.06] hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors cursor-pointer"
+                                        >
+                                            <x-heroicon-o-trash class="w-4 h-4" />
+                                        </button>
                                     </div>
                                 </div>
 
@@ -1948,14 +2012,28 @@
                         <x-heroicon-o-trash class="w-5 h-5" />
                     </span>
                     <div class="min-w-0 flex-1">
-                        <h3 id="pkt-chat-delete-title" class="text-sm font-bold text-[#10141A] dark:text-white">
+                        <h3
+                            id="pkt-chat-delete-title"
+                            class="text-sm font-bold text-[#10141A] dark:text-white"
+                            x-text="deleteConfirm.mode === 'conversation' ? 'Hapus seluruh percakapan?' : 'Hapus pesan ini?'"
+                        >
                             Hapus pesan ini?
                         </h3>
-                        <p class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        <p
+                            x-show="deleteConfirm.mode !== 'conversation'"
+                            class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
+                        >
                             Pesan yang dihapus tidak dapat dikembalikan.
                         </p>
                         <p
-                            x-show="deleteConfirm.hasAttachment"
+                            x-show="deleteConfirm.mode === 'conversation'"
+                            x-cloak
+                            class="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
+                        >
+                            Seluruh pesan dan lampiran dengan <strong class="text-[#10141A] dark:text-white" x-text="deleteConfirm.targetName || 'pengguna ini'"></strong> akan dihapus permanen untuk kedua sisi pengguna. Tindakan ini tidak dapat dibatalkan.
+                        </p>
+                        <p
+                            x-show="deleteConfirm.mode !== 'conversation' && deleteConfirm.hasAttachment"
                             x-cloak
                             class="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400"
                         >
@@ -1965,7 +2043,7 @@
                 </div>
 
                 <div
-                    x-show="deleteConfirm.snippet !== ''"
+                    x-show="deleteConfirm.mode !== 'conversation' && deleteConfirm.snippet !== ''"
                     x-cloak
                     class="mt-3.5 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border-l-2 border-rose-500/70 text-xs text-slate-700 dark:text-slate-200 break-words"
                 >
@@ -1991,7 +2069,7 @@
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                         </svg>
-                        <span x-text="deleteConfirm.busy ? 'Menghapus...' : 'Hapus Pesan'">Hapus Pesan</span>
+                        <span x-text="deleteConfirm.busy ? 'Menghapus...' : (deleteConfirm.mode === 'conversation' ? 'Hapus Semua' : 'Hapus Pesan')">Hapus Pesan</span>
                     </button>
                 </div>
             </div>

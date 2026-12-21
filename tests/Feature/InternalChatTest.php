@@ -1008,3 +1008,72 @@ it('renders custom delete confirmation modal instead of native wire:confirm aler
         ->assertSee('Hapus pesan ini?')
         ->assertSee('Pesan yang dihapus tidak dapat dikembalikan.');
 });
+
+it('deletes an entire conversation including replies, soft-deleted messages, and attachments for both participants', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Clear', 'alice-clear@example.test');
+    $bob = createChatUser('Bob Clear', 'bob-clear@example.test');
+    $charlie = createChatUser('Charlie Clear', 'charlie-clear@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $file = UploadedFile::fake()->create('lampiran-percakapan.pdf', 30, 'application/pdf');
+    $firstMsg = $service->sendMessage($conversation, $alice, 'Pesan pertama dengan lampiran', $file);
+    $attachmentPath = (string) $firstMsg->attachment_path;
+    $replyMsg = $service->sendMessage($conversation, $bob, 'Balasan untuk pesan pertama', null, $firstMsg->id);
+    $deletedMsg = $service->sendMessage($conversation, $alice, 'Pesan soft delete');
+    $service->deleteMessage($deletedMsg, $alice);
+    $service->setTyping($conversation, $bob);
+
+    Storage::disk('local')->assertExists($attachmentPath);
+
+    // Non-peserta ditolak
+    expect(fn () => $service->deleteConversation($conversation, $charlie))
+        ->toThrow(AuthorizationException::class);
+
+    $deletedCount = $service->deleteConversation($conversation, $alice);
+
+    expect($deletedCount)->toBe(3)
+        ->and(ChatMessage::withTrashed()->where('conversation_id', $conversation->id)->count())->toBe(0)
+        ->and(ChatConversation::query()->find($conversation->id))->toBeNull()
+        ->and($service->listConversationsForUser($alice))->toBeEmpty()
+        ->and($service->listConversationsForUser($bob))->toBeEmpty()
+        ->and($service->getTotalUnreadCount($alice))->toBe(0)
+        ->and($service->getTotalUnreadCount($bob))->toBe(0)
+        ->and($service->isTyping($conversation, $bob->id))->toBeFalse();
+
+    Storage::disk('local')->assertMissing($attachmentPath);
+});
+
+it('renders delete conversation button and resets both participants active room when deleted', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice ConvDel', 'alice-convdel@example.test');
+    $bob = createChatUser('Bob ConvDel', 'bob-convdel@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $service->sendMessage($conversation, $alice, 'Halo Bob');
+
+    $this->actingAs($bob);
+    $bobDrawer = Livewire::test(ChatDrawer::class)
+        ->call('openChat', $alice->id)
+        ->assertSet('activeConversationId', $conversation->id);
+
+    $this->actingAs($alice);
+    Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->assertDontSee('wire:confirm', false)
+        ->assertSee('openDeleteConversationConfirm(', false)
+        ->assertSee('Hapus seluruh percakapan?', false)
+        ->call('deleteConversation')
+        ->assertSet('activeConversationId', null)
+        ->assertSet('replyToMessageId', null)
+        ->assertSet('lastSeenMessageId', 0);
+
+    expect(ChatConversation::query()->count())->toBe(0)
+        ->and(ChatMessage::withTrashed()->count())->toBe(0);
+
+    $this->actingAs($bob);
+    $bobDrawer->call('pollActive')
+        ->assertSet('activeConversationId', null)
+        ->assertSet('replyToMessageId', null)
+        ->assertSet('lastSeenMessageId', 0);
+});
