@@ -20,6 +20,8 @@ class InternalChatService
 {
     public const ATTACHMENT_TTL_MINUTES = 30;
 
+    public const TYPING_TTL_SECONDS = 6;
+
     public const ATTACHMENT_DISK = 'local';
 
     public const ATTACHMENT_MAX_KB = 10240;
@@ -150,6 +152,7 @@ class InternalChatService
             return $message;
         });
 
+        $this->clearTyping($conversation, $sender);
         $this->touchOnlinePresence($sender);
 
         return $message->load(['sender', 'replyTo.sender']);
@@ -387,5 +390,30 @@ class InternalChatService
     public function touchOnlinePresence(User $user): void
     {
         Cache::put('user-is-online-'.$user->id, true, now()->addMinutes(5));
+    }
+
+    public function setTyping(ChatConversation $conversation, User $user): void
+    {
+        if (! $conversation->hasParticipant((int) $user->id)) {
+            return;
+        }
+
+        Cache::put($this->typingCacheKey((int) $conversation->id, (int) $user->id), true, now()->addSeconds(self::TYPING_TTL_SECONDS));
+        $this->touchOnlinePresence($user);
+    }
+
+    public function clearTyping(ChatConversation $conversation, User $user): void
+    {
+        Cache::forget($this->typingCacheKey((int) $conversation->id, (int) $user->id));
+    }
+
+    public function isTyping(ChatConversation $conversation, int $userId): bool
+    {
+        return (bool) Cache::get($this->typingCacheKey((int) $conversation->id, $userId), false);
+    }
+
+    protected function typingCacheKey(int $conversationId, int $userId): string
+    {
+        return "internal-chat:typing:{$conversationId}:{$userId}";
     }
 }

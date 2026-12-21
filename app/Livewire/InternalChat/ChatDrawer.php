@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -40,6 +41,8 @@ class ChatDrawer extends Component
     public int $messagesLimit = 30;
 
     public int $lastSeenMessageId = 0;
+
+    public bool $wasOtherTyping = false;
 
     public string $feedbackError = '';
 
@@ -86,6 +89,8 @@ class ChatDrawer extends Component
     #[On('close-internal-chat')]
     public function closeChat(): void
     {
+        $this->clearMyTypingState();
+        $this->wasOtherTyping = false;
         $this->isOpen = false;
         $this->feedbackError = '';
     }
@@ -97,10 +102,53 @@ class ChatDrawer extends Component
 
     public function backToList(): void
     {
+        $this->clearMyTypingState();
+        $this->wasOtherTyping = false;
         $this->activeConversationId = null;
         $this->replyToMessageId = null;
         $this->clearAttachment();
         $this->feedbackError = '';
+    }
+
+    #[Renderless]
+    public function notifyTyping(): void
+    {
+        if (! $this->isOpen || $this->activeConversationId === null) {
+            return;
+        }
+
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $conversation = ChatConversation::query()->find($this->activeConversationId);
+        if ($conversation instanceof ChatConversation) {
+            app(InternalChatService::class)->setTyping($conversation, $user);
+        }
+    }
+
+    #[Renderless]
+    public function stopTyping(): void
+    {
+        $this->clearMyTypingState();
+    }
+
+    protected function clearMyTypingState(): void
+    {
+        if ($this->activeConversationId === null) {
+            return;
+        }
+
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $conversation = ChatConversation::query()->find($this->activeConversationId);
+        if ($conversation instanceof ChatConversation) {
+            app(InternalChatService::class)->clearTyping($conversation, $user);
+        }
     }
 
     public function startChatWith(int $userId): void
@@ -143,7 +191,12 @@ class ChatDrawer extends Component
             return;
         }
 
+        if ($this->activeConversationId !== null && $this->activeConversationId !== (int) $conversation->id) {
+            $this->clearMyTypingState();
+        }
+
         $this->activeConversationId = (int) $conversation->id;
+        $this->wasOtherTyping = false;
         $this->messagesLimit = 30;
         $this->replyToMessageId = null;
         $this->messageBody = '';
@@ -308,6 +361,17 @@ class ChatDrawer extends Component
             $this->dispatch('internal-chat-unread-updated');
             $this->dispatch('internal-chat-scroll-bottom');
         }
+
+        $otherUserId = (int) $conversation->user_one_id === (int) $user->id
+            ? (int) $conversation->user_two_id
+            : (int) $conversation->user_one_id;
+        $isNowTyping = $chatService->isTyping($conversation, $otherUserId);
+
+        if ($isNowTyping && ! $this->wasOtherTyping) {
+            $this->dispatch('internal-chat-scroll-bottom');
+        }
+
+        $this->wasOtherTyping = $isNowTyping;
     }
 
     protected function resolveMemberProfileUrl(User $user): ?string
@@ -337,6 +401,7 @@ class ChatDrawer extends Component
         $otherLastReadMessageId = 0;
         $replyToMessage = null;
         $totalUnread = 0;
+        $isOtherTyping = false;
 
         if ($this->isOpen && $user instanceof User && $hasTables) {
             $chatService = app(InternalChatService::class);
@@ -359,6 +424,9 @@ class ChatDrawer extends Component
                 if ($candidate instanceof ChatConversation && $candidate->hasParticipant((int) $user->id)) {
                     $activeConversation = $candidate;
                     $otherUser = $candidate->otherParticipant((int) $user->id);
+                    $isOtherTyping = $otherUser instanceof User
+                        ? $chatService->isTyping($candidate, (int) $otherUser->id)
+                        : false;
                     $otherUserProfileUrl = $otherUser instanceof User ? $this->resolveMemberProfileUrl($otherUser) : null;
                     $otherLastReadMessageId = (int) ($candidate->otherLastReadMessageIdFor((int) $user->id) ?? 0);
 
@@ -402,6 +470,7 @@ class ChatDrawer extends Component
             'otherLastReadMessageId' => $otherLastReadMessageId,
             'replyToMessage' => $replyToMessage,
             'totalUnread' => $totalUnread,
+            'isOtherTyping' => $isOtherTyping,
         ]);
     }
 }

@@ -227,3 +227,41 @@ it('opens 1-on-1 chat drawer, sends a message, and reflects unread count on topb
     Livewire::test(ChatTopbarButton::class)
         ->assertSet('unreadCount', 0);
 });
+
+it('shows live typing indicator to counterpart and clears it automatically after sending a message', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Typing', 'alice@example.test');
+    $bob = createChatUser('Bob Watcher', 'bob@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    // Alice mulai mengetik melalui komponen Livewire ChatDrawer
+    $this->actingAs($alice);
+    $aliceDrawer = Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->call('notifyTyping');
+
+    expect($service->isTyping($conversation, $alice->id))->toBeTrue();
+
+    // Bob melihat indikator "Sedang mengetik" dan bubble "mengetik..."
+    $this->actingAs($bob);
+    $bobDrawer = Livewire::test(ChatDrawer::class)
+        ->call('openChat', $alice->id)
+        ->assertSee('Sedang mengetik')
+        ->assertSee('mengetik...');
+
+    // Setelah Alice mengirim pesan, indikator mengetik otomatis hilang
+    $this->actingAs($alice);
+    $aliceDrawer
+        ->set('messageBody', 'Ini pesan dari Alice.')
+        ->call('sendMessage')
+        ->assertHasNoErrors();
+
+    expect($service->isTyping($conversation, $alice->id))->toBeFalse();
+
+    $this->actingAs($bob);
+    $bobDrawer
+        ->call('pollActive')
+        ->assertDontSee('Sedang mengetik')
+        ->assertSee('Ini pesan dari Alice.');
+});

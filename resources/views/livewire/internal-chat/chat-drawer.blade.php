@@ -1,21 +1,40 @@
 <div
     x-data="{
-        scrollToBottom() {
+        lastTypingPingAt: 0,
+        scrollToBottom(smooth = true) {
             this.$nextTick(() => {
                 const container = this.$refs.messagesContainer;
-                if (container) {
+                if (!container) {
+                    return;
+                }
+                if (smooth && typeof container.scrollTo === 'function') {
+                    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+                } else {
                     container.scrollTop = container.scrollHeight;
                 }
             });
+        },
+        handleTypingInput(val) {
+            const trimmed = String(val || '').trim();
+            if (trimmed === '') {
+                this.lastTypingPingAt = 0;
+                $wire.stopTyping();
+                return;
+            }
+            const now = Date.now();
+            if (now - this.lastTypingPingAt >= 2500) {
+                this.lastTypingPingAt = now;
+                $wire.notifyTyping();
+            }
         }
     }"
-    x-on:internal-chat-scroll-bottom.window="scrollToBottom()"
-    x-on:internal-chat-message-sent.window="scrollToBottom(); $nextTick(() => { $refs.messageInput?.focus(); })"
+    x-on:internal-chat-scroll-bottom.window="scrollToBottom(true)"
+    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; scrollToBottom(true); $nextTick(() => { $refs.messageInput?.focus(); })"
     x-on:keydown.escape.window="if ($wire.isOpen) { $wire.closeChat(); }"
 >
     @if ($isOpen && $currentUser)
         <div
-            wire:poll.visible.3s="pollActive"
+            wire:poll.visible.2500ms="pollActive"
             class="fixed inset-0 z-[65] flex {{ $isExpanded ? 'items-center justify-center p-2 sm:p-4' : 'justify-end' }}"
             role="dialog"
             aria-modal="true"
@@ -23,13 +42,13 @@
         >
             {{-- Backdrop --}}
             <div
-                class="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] transition-opacity"
+                class="pkt-chat-backdrop-in fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
                 wire:click="closeChat"
             ></div>
 
             {{-- Panel Chat --}}
             <div
-                class="relative z-10 flex flex-col bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl overflow-hidden {{ $isExpanded ? 'w-full max-w-6xl h-[94vh] sm:h-[88vh] rounded-2xl' : 'w-full max-w-full sm:max-w-[780px] h-full sm:h-[100dvh]' }}"
+                class="pkt-chat-panel-in {{ $isExpanded ? 'pkt-chat-panel-expanded' : 'pkt-chat-panel-slide' }} relative z-10 flex flex-col bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl overflow-hidden transition-all duration-300 ease-out {{ $isExpanded ? 'w-full max-w-6xl h-[94vh] sm:h-[88vh] rounded-2xl' : 'w-full max-w-full sm:max-w-[780px] h-full sm:h-[100dvh]' }}"
             >
                 {{-- Top Header Bar --}}
                 <div class="shrink-0 px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-slate-50/90 dark:bg-[#10151D] flex items-center justify-between gap-3">
@@ -142,7 +161,7 @@
                                                 type="button"
                                                 wire:key="conv-{{ $conv->id }}"
                                                 wire:click="selectConversation({{ $conv->id }})"
-                                                class="w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
+                                                class="w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
                                             >
                                                 <div class="relative shrink-0">
                                                     @if ($avatar)
@@ -174,7 +193,10 @@
                                                             {{ $previewText }}
                                                         </p>
                                                         @if ($convUnread > 0)
-                                                            <span class="min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-[#F47920] text-white text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                                                            <span
+                                                                wire:key="conv-unread-{{ $conv->id }}-{{ $convUnread }}"
+                                                                class="pkt-chat-badge-pop min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-[#F47920] text-white text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums"
+                                                            >
                                                                 {{ $convUnread > 99 ? '99+' : $convUnread }}
                                                             </span>
                                                         @endif
@@ -231,6 +253,18 @@
                                             {{ $search !== '' ? 'Pengguna tidak ditemukan.' : 'Semua pengguna aktif sudah ada di daftar percakapan.' }}
                                         </div>
                                     @endforelse
+
+                                    {{-- Indikator Lawan Bicara Sedang Mengetik --}}
+                                    @if ($isOtherTyping)
+                                        <div wire:key="typing-indicator-{{ $activeConversation->id }}" class="flex items-end gap-1.5 justify-start pkt-chat-msg-other">
+                                            <div class="px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-white dark:bg-[#1B222D] border border-black/[0.05] dark:border-white/[0.06] shadow-2xs inline-flex items-center gap-2">
+                                                <span class="pkt-typing-wave" aria-label="{{ $otherUser->name }} sedang mengetik">
+                                                    <span></span><span></span><span></span>
+                                                </span>
+                                                <span class="text-[11px] text-slate-400 dark:text-slate-400 font-medium">mengetik...</span>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
                             </div>
                         </aside>
@@ -266,7 +300,10 @@
                                                 </div>
                                             @endif
                                             @if ($otherOnline)
-                                                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]"></span>
+                                                <span class="absolute bottom-0 right-0 flex h-2.5 w-2.5">
+                                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]"></span>
+                                                </span>
                                             @endif
                                         </div>
 
@@ -275,12 +312,19 @@
                                                 {{ $otherUser->name }}
                                             </div>
                                             <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                                <span class="{{ $otherOnline ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : '' }}">
-                                                    {{ $otherOnline ? 'Online' : 'Offline' }}
-                                                </span>
-                                                @if ($otherRole)
-                                                    <span>•</span>
-                                                    <span class="truncate">{{ $otherRole }}</span>
+                                                @if ($isOtherTyping)
+                                                    <span class="pkt-chat-typing-label inline-flex items-center gap-1 text-[#0054A6] dark:text-sky-400 font-semibold">
+                                                        Sedang mengetik
+                                                        <span class="pkt-typing-dots-inline" aria-hidden="true"><span></span><span></span><span></span></span>
+                                                    </span>
+                                                @else
+                                                    <span class="{{ $otherOnline ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : '' }}">
+                                                        {{ $otherOnline ? 'Online' : 'Offline' }}
+                                                    </span>
+                                                    @if ($otherRole)
+                                                        <span>•</span>
+                                                        <span class="truncate">{{ $otherRole }}</span>
+                                                    @endif
                                                 @endif
                                             </div>
                                         </div>
@@ -352,7 +396,7 @@
 
                                         <div
                                             wire:key="chat-msg-{{ $message->id }}"
-                                            class="group flex items-end gap-1.5 {{ $isMine ? 'justify-end' : 'justify-start' }}"
+                                            class="group flex items-end gap-1.5 {{ $isMine ? 'justify-end pkt-chat-msg-mine' : 'justify-start pkt-chat-msg-other' }}"
                                         >
                                             @if ($isMine && ! $message->trashed())
                                                 <div class="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 mb-1">
@@ -450,9 +494,17 @@
                                                     <span>{{ $localCreatedAt?->format('H:i') }}</span>
                                                     @if ($isMine && ! $message->trashed())
                                                         @if ($isReadByOther)
-                                                            <span title="Dibaca" class="text-sky-200 font-bold tracking-tighter">✓✓</span>
+                                                            <span
+                                                                wire:key="receipt-{{ $message->id }}-read"
+                                                                title="Dibaca"
+                                                                class="pkt-chat-check-read inline-block text-sky-200 font-bold tracking-tighter"
+                                                            >✓✓</span>
                                                         @else
-                                                            <span title="Terkirim" class="font-bold">✓</span>
+                                                            <span
+                                                                wire:key="receipt-{{ $message->id }}-sent"
+                                                                title="Terkirim"
+                                                                class="pkt-chat-check-sent inline-block font-bold"
+                                                            >✓</span>
                                                         @endif
                                                     @endif
                                                 </div>
@@ -484,6 +536,18 @@
                                             </p>
                                         </div>
                                     @endforelse
+
+                                    {{-- Indikator Lawan Bicara Sedang Mengetik --}}
+                                    @if ($isOtherTyping)
+                                        <div wire:key="typing-indicator-{{ $activeConversation->id }}" class="flex items-end gap-1.5 justify-start pkt-chat-msg-other">
+                                            <div class="px-3.5 py-2.5 rounded-2xl rounded-bl-md bg-white dark:bg-[#1B222D] border border-black/[0.05] dark:border-white/[0.06] shadow-2xs inline-flex items-center gap-2">
+                                                <span class="pkt-typing-wave" aria-label="{{ $otherUser->name }} sedang mengetik">
+                                                    <span></span><span></span><span></span>
+                                                </span>
+                                                <span class="text-[11px] text-slate-400 dark:text-slate-400 font-medium">mengetik...</span>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
 
                                 {{-- Composer Input --}}
@@ -503,7 +567,7 @@
                                     @enderror
 
                                     @if ($replyToMessage)
-                                        <div class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] border-l-2 border-[#0054A6] flex items-center justify-between gap-2 text-xs">
+                                        <div class="pkt-chat-composer-pill-in px-3 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.06] border-l-2 border-[#0054A6] flex items-center justify-between gap-2 text-xs">
                                             <div class="min-w-0">
                                                 <div class="font-bold text-[#0054A6] dark:text-sky-300 truncate">
                                                     Membalas {{ (int) $replyToMessage->sender_id === (int) $currentUser->id ? 'Anda sendiri' : ($replyToMessage->sender?->name ?? 'Pengguna') }}
@@ -519,7 +583,7 @@
                                     @endif
 
                                     @if ($attachment)
-                                        <div class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 flex items-center justify-between gap-2 text-xs">
+                                        <div class="pkt-chat-composer-pill-in px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/25 flex items-center justify-between gap-2 text-xs">
                                             <div class="flex items-center gap-2 min-w-0">
                                                 <x-heroicon-o-paper-clip class="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
                                                 <span class="font-semibold text-[#10141A] dark:text-white truncate">{{ $attachment->getClientOriginalName() }}</span>
@@ -553,6 +617,8 @@
                                             wire:model="messageBody"
                                             rows="1"
                                             placeholder="Tulis pesan..."
+                                            x-on:input="handleTypingInput($event.target.value)"
+                                            x-on:blur="$wire.stopTyping()"
                                             x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); $wire.sendMessage(); }"
                                             class="flex-1 resize-none max-h-32 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
                                         ></textarea>
@@ -562,13 +628,13 @@
                                             wire:loading.attr="disabled"
                                             wire:target="sendMessage,attachment"
                                             aria-label="Kirim pesan"
-                                            class="shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#F47920] hover:bg-[#e06512] disabled:opacity-60 text-white shadow-xs transition-colors cursor-pointer"
+                                            class="pkt-chat-send-btn group shrink-0 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#F47920] hover:bg-[#e06512] disabled:opacity-60 active:scale-90 text-white shadow-xs transition-all duration-150 cursor-pointer"
                                         >
                                             <svg wire:loading wire:target="sendMessage" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
                                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
                                             </svg>
-                                            <x-heroicon-m-paper-airplane wire:loading.remove wire:target="sendMessage" class="w-4 h-4" />
+                                            <x-heroicon-m-paper-airplane wire:loading.remove wire:target="sendMessage" class="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150" />
                                         </button>
                                     </form>
 
