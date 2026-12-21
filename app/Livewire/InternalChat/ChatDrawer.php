@@ -268,8 +268,13 @@ class ChatDrawer extends Component
         return false;
     }
 
-    public function sendMessage(): void
-    {
+    public function sendMessage(
+        ?string $encryptedBody = null,
+        ?string $encryptionIv = null,
+        ?int $encryptionVersion = null,
+        ?int $senderKeyVersion = null,
+        ?int $recipientKeyVersion = null,
+    ): void {
         $user = Auth::user();
         if (! $user instanceof User || $this->activeConversationId === null) {
             return;
@@ -278,8 +283,17 @@ class ChatDrawer extends Component
         $this->feedbackError = '';
 
         $hadMissingAttachment = $this->sanitizePendingAttachment();
-        if ($hadMissingAttachment && trim($this->messageBody) === '') {
+        $isClientEncrypted = $encryptedBody !== null && trim($encryptedBody) !== '';
+        $bodyToSend = $isClientEncrypted ? trim($encryptedBody) : $this->messageBody;
+
+        if ($hadMissingAttachment && trim((string) $bodyToSend) === '') {
             $this->feedbackError = 'Lampiran sementara sudah tidak tersedia. Silakan pilih file kembali.';
+
+            return;
+        }
+
+        if ($isClientEncrypted && blank($encryptionIv)) {
+            $this->feedbackError = 'Parameter enkripsi pesan tidak lengkap. Muat ulang halaman lalu coba kembali.';
 
             return;
         }
@@ -294,7 +308,7 @@ class ChatDrawer extends Component
             'attachment.mimes' => 'Format lampiran harus berupa JPG, PNG, WEBP, PDF, Excel, Word, atau CSV.',
         ]);
 
-        if (trim($this->messageBody) === '' && $this->attachment === null) {
+        if (trim((string) $bodyToSend) === '' && $this->attachment === null) {
             $this->feedbackError = 'Tulis pesan atau pilih lampiran terlebih dahulu.';
 
             return;
@@ -307,13 +321,21 @@ class ChatDrawer extends Component
             return;
         }
 
+        $encryptionPayload = $isClientEncrypted ? [
+            'iv' => (string) $encryptionIv,
+            'version' => (int) ($encryptionVersion ?? InternalChatService::ENCRYPTION_VERSION),
+            'sender_key_version' => $senderKeyVersion,
+            'recipient_key_version' => $recipientKeyVersion,
+        ] : null;
+
         try {
             $message = app(InternalChatService::class)->sendMessage(
                 conversation: $conversation,
                 sender: $user,
-                body: $this->messageBody,
+                body: $bodyToSend,
                 attachment: $this->attachment instanceof UploadedFile ? $this->attachment : null,
                 replyToId: $this->replyToMessageId,
+                encryption: $encryptionPayload,
             );
         } catch (AuthorizationException|InvalidArgumentException $e) {
             $this->feedbackError = $e->getMessage();
@@ -329,6 +351,55 @@ class ChatDrawer extends Component
         $this->dispatch('internal-chat-unread-updated');
         $this->dispatch('internal-chat-scroll-bottom');
         $this->dispatch('internal-chat-message-sent');
+    }
+
+    /**
+     * @return array{ok: bool, keyVersion?: int, fingerprint?: string, error?: string}
+     */
+    public function registerEncryptionKey(
+        string $publicKeyJwk,
+        string $encryptedPrivateKey,
+        string $keySalt,
+        string $keyIv,
+        string $fingerprint,
+    ): array {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return ['ok' => false, 'error' => 'Sesi pengguna tidak valid.'];
+        }
+
+        if (! Schema::hasTable('user_chat_keys')) {
+            return ['ok' => false, 'error' => 'Tabel kunci enkripsi belum tersedia. Silakan jalankan migrasi database.'];
+        }
+
+        $decodedJwk = json_decode($publicKeyJwk, true);
+        if (! is_array($decodedJwk)
+            || ($decodedJwk['kty'] ?? null) !== 'EC'
+            || ($decodedJwk['crv'] ?? null) !== 'P-256'
+            || blank($decodedJwk['x'] ?? null)
+            || blank($decodedJwk['y'] ?? null)
+        ) {
+            return ['ok' => false, 'error' => 'Format kunci publik enkripsi tidak valid.'];
+        }
+
+        if (blank($encryptedPrivateKey) || blank($keySalt) || blank($keyIv) || blank($fingerprint)) {
+            return ['ok' => false, 'error' => 'Data kunci enkripsi tidak lengkap.'];
+        }
+
+        $saved = app(InternalChatService::class)->upsertUserKey(
+            user: $user,
+            publicKeyJwk: $publicKeyJwk,
+            encryptedPrivateKey: $encryptedPrivateKey,
+            keySalt: $keySalt,
+            keyIv: $keyIv,
+            fingerprint: $fingerprint,
+        );
+
+        return [
+            'ok' => true,
+            'keyVersion' => (int) $saved->key_version,
+            'fingerprint' => (string) $saved->fingerprint,
+        ];
     }
 
     public function deleteMessage(int $messageId): void
@@ -420,6 +491,7 @@ class ChatDrawer extends Component
     {
         $user = Auth::user();
         $hasTables = Schema::hasTable('chat_conversations') && Schema::hasTable('chat_messages');
+        $hasE2eeTables = Schema::hasTable('user_chat_keys');
 
         /** @var Collection<int, ChatConversation> $conversations */
         $conversations = collect();
@@ -436,6 +508,8 @@ class ChatDrawer extends Component
         $totalUnread = 0;
         $isOtherTyping = false;
         $pendingAttachment = null;
+        $myChatKey = null;
+        $otherChatKey = null;
 
         $this->sanitizePendingAttachment();
         if ($this->attachment instanceof UploadedFile) {
@@ -462,6 +536,10 @@ class ChatDrawer extends Component
 
         if ($this->isOpen && $user instanceof User && $hasTables) {
             $chatService = app(InternalChatService::class);
+            if ($hasE2eeTables) {
+                $myChatKey = $chatService->getUserKey((int) $user->id)?->toOwnerPayload();
+            }
+
             $conversations = $chatService->listConversationsForUser($user, $this->search);
             $totalUnread = $chatService->getTotalUnreadCount($user);
 
@@ -474,13 +552,22 @@ class ChatDrawer extends Component
             $availableUsers = $chatService->listAvailableUsers($user, $this->search, $existingOtherUserIds);
 
             if ($this->activeConversationId !== null) {
+                $candidateWith = ['userOne.roles', 'userTwo.roles'];
+                if ($hasE2eeTables) {
+                    $candidateWith[] = 'userOne.chatKey';
+                    $candidateWith[] = 'userTwo.chatKey';
+                }
+
                 $candidate = ChatConversation::query()
-                    ->with(['userOne.roles', 'userTwo.roles'])
+                    ->with($candidateWith)
                     ->find($this->activeConversationId);
 
                 if ($candidate instanceof ChatConversation && $candidate->hasParticipant((int) $user->id)) {
                     $activeConversation = $candidate;
                     $otherUser = $candidate->otherParticipant((int) $user->id);
+                    if ($hasE2eeTables && $otherUser instanceof User) {
+                        $otherChatKey = $otherUser->chatKey?->toPublicPayload();
+                    }
                     $isOtherTyping = $otherUser instanceof User
                         ? $chatService->isTyping($candidate, (int) $otherUser->id)
                         : false;
@@ -529,6 +616,9 @@ class ChatDrawer extends Component
             'totalUnread' => $totalUnread,
             'isOtherTyping' => $isOtherTyping,
             'pendingAttachment' => $pendingAttachment,
+            'hasE2eeTables' => $hasE2eeTables,
+            'myChatKey' => $myChatKey,
+            'otherChatKey' => $otherChatKey,
         ]);
     }
 }

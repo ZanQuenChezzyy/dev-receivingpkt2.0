@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Models\UserChatKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use RuntimeException;
 
 class InternalChatService
 {
@@ -25,6 +28,10 @@ class InternalChatService
     public const ATTACHMENT_DISK = 'local';
 
     public const ATTACHMENT_MAX_KB = 10240;
+
+    public const ENCRYPTION_VERSION = 1;
+
+    public const ATTACHMENT_ENVELOPE_MAGIC = 'PKTE1';
 
     /**
      * @var list<string>
@@ -67,12 +74,59 @@ class InternalChatService
         }
     }
 
+    public function getUserKey(int $userId): ?UserChatKey
+    {
+        if (! Schema::hasTable('user_chat_keys')) {
+            return null;
+        }
+
+        return UserChatKey::query()->where('user_id', $userId)->first();
+    }
+
+    public function upsertUserKey(
+        User $user,
+        string $publicKeyJwk,
+        string $encryptedPrivateKey,
+        string $keySalt,
+        string $keyIv,
+        string $fingerprint,
+    ): UserChatKey {
+        $existing = UserChatKey::query()->where('user_id', $user->id)->first();
+
+        if ($existing instanceof UserChatKey) {
+            $existing->forceFill([
+                'public_key_jwk' => $publicKeyJwk,
+                'encrypted_private_key' => $encryptedPrivateKey,
+                'key_salt' => $keySalt,
+                'key_iv' => $keyIv,
+                'key_version' => ((int) $existing->key_version) + 1,
+                'fingerprint' => $fingerprint,
+            ])->save();
+
+            return $existing->fresh();
+        }
+
+        return UserChatKey::query()->create([
+            'user_id' => $user->id,
+            'public_key_jwk' => $publicKeyJwk,
+            'encrypted_private_key' => $encryptedPrivateKey,
+            'key_salt' => $keySalt,
+            'key_iv' => $keyIv,
+            'key_version' => 1,
+            'fingerprint' => $fingerprint,
+        ]);
+    }
+
+    /**
+     * @param  array{iv: string, version?: int, sender_key_version?: int|null, recipient_key_version?: int|null}|null  $encryption
+     */
     public function sendMessage(
         ChatConversation $conversation,
         User $sender,
         ?string $body = null,
         ?UploadedFile $attachment = null,
         ?int $replyToId = null,
+        ?array $encryption = null,
     ): ChatMessage {
         if (! $conversation->hasParticipant((int) $sender->id)) {
             throw new AuthorizationException('Anda bukan peserta dalam percakapan ini.');
@@ -99,6 +153,7 @@ class InternalChatService
         $attachmentName = null;
         $attachmentMime = null;
         $attachmentSize = null;
+        $attachmentEncrypted = false;
         $attachmentExpiresAt = null;
 
         if ($attachment instanceof UploadedFile) {
@@ -118,11 +173,32 @@ class InternalChatService
                 $attachmentSize = 0;
             }
 
-            $attachmentPath = $attachment->storeAs(
-                "internal-chat/{$conversation->id}",
-                $storedName,
-                self::ATTACHMENT_DISK,
-            );
+            $attachmentPath = "internal-chat/{$conversation->id}/{$storedName}";
+            $rawBytes = $this->readUploadedFileBytes($attachment);
+
+            if ($rawBytes !== null) {
+                if ($attachmentSize <= 0) {
+                    $attachmentSize = strlen($rawBytes);
+                }
+
+                $envelope = $this->encryptAttachmentBytes($rawBytes);
+                Storage::disk(self::ATTACHMENT_DISK)->put($attachmentPath, $envelope);
+                $attachmentEncrypted = true;
+
+                try {
+                    if ($attachment instanceof TemporaryUploadedFile && $attachment->exists()) {
+                        $attachment->delete();
+                    }
+                } catch (\Throwable) {
+                    // Abaikan jika file sementara sudah dibersihkan.
+                }
+            } else {
+                $attachmentPath = $attachment->storeAs(
+                    "internal-chat/{$conversation->id}",
+                    $storedName,
+                    self::ATTACHMENT_DISK,
+                );
+            }
 
             if ($attachmentPath !== false && $attachmentPath !== '') {
                 $disk = Storage::disk(self::ATTACHMENT_DISK);
@@ -147,18 +223,23 @@ class InternalChatService
             $attachmentExpiresAt = now()->addMinutes(self::ATTACHMENT_TTL_MINUTES);
         }
 
+        $isEncrypted = $cleanBody !== '' && is_array($encryption) && filled($encryption['iv'] ?? null);
+
         $message = DB::transaction(function () use (
             $conversation,
             $sender,
             $validReplyToId,
             $cleanBody,
+            $isEncrypted,
+            $encryption,
             $attachmentPath,
             $attachmentName,
             $attachmentMime,
             $attachmentSize,
+            $attachmentEncrypted,
             $attachmentExpiresAt,
         ): ChatMessage {
-            $message = ChatMessage::query()->create([
+            $payload = [
                 'conversation_id' => $conversation->id,
                 'sender_id' => $sender->id,
                 'reply_to_id' => $validReplyToId,
@@ -168,7 +249,21 @@ class InternalChatService
                 'attachment_mime' => $attachmentMime,
                 'attachment_size' => $attachmentSize,
                 'attachment_expires_at' => $attachmentExpiresAt,
-            ]);
+            ];
+
+            if (Schema::hasColumn('chat_messages', 'is_encrypted')) {
+                $payload['is_encrypted'] = $isEncrypted;
+                $payload['encryption_iv'] = $isEncrypted ? (string) $encryption['iv'] : null;
+                $payload['encryption_version'] = $isEncrypted ? (int) ($encryption['version'] ?? self::ENCRYPTION_VERSION) : null;
+                $payload['sender_key_version'] = $isEncrypted ? (isset($encryption['sender_key_version']) ? (int) $encryption['sender_key_version'] : null) : null;
+                $payload['recipient_key_version'] = $isEncrypted ? (isset($encryption['recipient_key_version']) ? (int) $encryption['recipient_key_version'] : null) : null;
+            }
+
+            if (Schema::hasColumn('chat_messages', 'attachment_encrypted')) {
+                $payload['attachment_encrypted'] = $attachmentEncrypted;
+            }
+
+            $message = ChatMessage::query()->create($payload);
 
             $readColumn = (int) $conversation->user_one_id === (int) $sender->id
                 ? 'user_one_last_read_message_id'
@@ -273,14 +368,20 @@ class InternalChatService
         $userId = (int) $user->id;
         $trimmedSearch = trim(strtolower($search));
 
+        $withRelations = [
+            'userOne.roles',
+            'userTwo.roles',
+            'lastMessage.sender',
+        ];
+        if (Schema::hasTable('user_chat_keys')) {
+            $withRelations[] = 'userOne.chatKey';
+            $withRelations[] = 'userTwo.chatKey';
+        }
+
         $conversations = ChatConversation::query()
             ->forUser($userId)
             ->whereNotNull('last_message_id')
-            ->with([
-                'userOne.roles',
-                'userTwo.roles',
-                'lastMessage.sender',
-            ])
+            ->with($withRelations)
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
             ->get();
@@ -441,6 +542,124 @@ class InternalChatService
     public function isTyping(ChatConversation $conversation, int $userId): bool
     {
         return (bool) Cache::get($this->typingCacheKey((int) $conversation->id, $userId), false);
+    }
+
+    public function decryptAttachmentContents(ChatMessage $message): string
+    {
+        $path = (string) ($message->attachment_path ?? '');
+        $disk = Storage::disk(self::ATTACHMENT_DISK);
+
+        if ($path === '' || ! $disk->exists($path)) {
+            throw new RuntimeException('File lampiran tidak ditemukan.');
+        }
+
+        $stored = (string) $disk->get($path);
+
+        if (! $message->attachment_encrypted) {
+            return $stored;
+        }
+
+        return $this->decryptAttachmentBytes($stored);
+    }
+
+    public function decryptAttachmentToTempFile(ChatMessage $message): string
+    {
+        $contents = $this->decryptAttachmentContents($message);
+        $baseTemp = tempnam(sys_get_temp_dir(), 'pkt-chat-dec-');
+        if ($baseTemp === false) {
+            throw new RuntimeException('Gagal membuat file sementara untuk pratinjau lampiran.');
+        }
+
+        $extension = $message->attachmentExtension();
+        $tempPath = $extension !== '' ? $baseTemp.'.'.$extension : $baseTemp;
+        if ($tempPath !== $baseTemp) {
+            @rename($baseTemp, $tempPath);
+        }
+
+        file_put_contents($tempPath, $contents);
+
+        return $tempPath;
+    }
+
+    protected function readUploadedFileBytes(UploadedFile $attachment): ?string
+    {
+        try {
+            $bytes = $attachment->get();
+
+            return is_string($bytes) ? $bytes : null;
+        } catch (\Throwable) {
+            $realPath = $attachment->getRealPath();
+            if (is_string($realPath) && $realPath !== '' && is_file($realPath)) {
+                $bytes = @file_get_contents($realPath);
+
+                return is_string($bytes) ? $bytes : null;
+            }
+
+            return null;
+        }
+    }
+
+    protected function encryptAttachmentBytes(string $plaintext): string
+    {
+        $iv = random_bytes(12);
+        $tag = '';
+        $ciphertext = openssl_encrypt(
+            $plaintext,
+            'aes-256-gcm',
+            $this->deriveAttachmentKey(),
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            '',
+            16,
+        );
+
+        if ($ciphertext === false) {
+            throw new RuntimeException('Gagal mengenkripsi file lampiran.');
+        }
+
+        return self::ATTACHMENT_ENVELOPE_MAGIC.$iv.$tag.$ciphertext;
+    }
+
+    protected function decryptAttachmentBytes(string $envelope): string
+    {
+        $magicLen = strlen(self::ATTACHMENT_ENVELOPE_MAGIC);
+        if (strlen($envelope) < $magicLen + 28 || substr($envelope, 0, $magicLen) !== self::ATTACHMENT_ENVELOPE_MAGIC) {
+            throw new RuntimeException('Format enkripsi lampiran tidak valid.');
+        }
+
+        $iv = substr($envelope, $magicLen, 12);
+        $tag = substr($envelope, $magicLen + 12, 16);
+        $ciphertext = substr($envelope, $magicLen + 28);
+
+        $plaintext = openssl_decrypt(
+            $ciphertext,
+            'aes-256-gcm',
+            $this->deriveAttachmentKey(),
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            '',
+        );
+
+        if ($plaintext === false) {
+            throw new RuntimeException('Gagal mendekripsi file lampiran.');
+        }
+
+        return $plaintext;
+    }
+
+    protected function deriveAttachmentKey(): string
+    {
+        $appKey = (string) config('app.key', '');
+        if (str_starts_with($appKey, 'base64:')) {
+            $decoded = base64_decode(substr($appKey, 7), true);
+            $masterKey = is_string($decoded) && $decoded !== '' ? $decoded : $appKey;
+        } else {
+            $masterKey = $appKey;
+        }
+
+        return hash_hkdf('sha256', $masterKey, 32, 'pkt-internal-chat-attachment-v1');
     }
 
     protected function typingCacheKey(int $conversationId, int $userId): string

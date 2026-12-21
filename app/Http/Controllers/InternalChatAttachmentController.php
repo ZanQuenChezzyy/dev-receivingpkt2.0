@@ -43,23 +43,30 @@ class InternalChatAttachmentController extends Controller
     {
         [$chatMessage, $path] = $this->resolveAuthorizedActiveMessage($request, $message, $chatService);
 
-        $headers = [
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'X-Content-Type-Options' => 'nosniff',
-        ];
-
         $downloadName = $chatMessage->attachment_name ?: basename($path);
+        $safeFilename = str_replace(['"', "\r", "\n"], '', $downloadName);
         $forceDownload = $request->boolean('download');
+        $isInline = ! $forceDownload && ($chatMessage->isImageAttachment() || $chatMessage->isPdfAttachment());
 
-        if (! $forceDownload && ($chatMessage->isImageAttachment() || $chatMessage->isPdfAttachment())) {
-            if ($chatMessage->isPdfAttachment()) {
-                $headers['Content-Type'] = 'application/pdf';
-            }
+        $contentType = $chatMessage->isPdfAttachment()
+            ? 'application/pdf'
+            : ((string) ($chatMessage->attachment_mime ?: 'application/octet-stream'));
 
-            return Storage::disk(InternalChatService::ATTACHMENT_DISK)->response($path, $downloadName, $headers);
+        try {
+            $contents = $chatService->decryptAttachmentContents($chatMessage);
+        } catch (Throwable) {
+            abort(500, 'Lampiran terenkripsi tidak dapat dibuka.');
         }
 
-        return Storage::disk(InternalChatService::ATTACHMENT_DISK)->download($path, $downloadName, $headers);
+        $disposition = ($isInline ? 'inline' : 'attachment').'; filename="'.$safeFilename.'"';
+
+        return response($contents, 200, [
+            'Content-Type' => $contentType,
+            'Content-Disposition' => $disposition,
+            'Content-Length' => (string) strlen($contents),
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function preview(Request $request, int $message, InternalChatService $chatService): JsonResponse
@@ -73,15 +80,20 @@ class InternalChatAttachmentController extends Controller
         }
 
         $extension = $chatMessage->attachmentExtension();
-        $fullPath = Storage::disk(InternalChatService::ATTACHMENT_DISK)->path($path);
 
         if ($chatMessage->isDocxPreviewableAttachment()) {
+            $tempPath = null;
             try {
-                [$blocks, $truncated] = $this->readDocxBlocks($fullPath);
+                $tempPath = $chatService->decryptAttachmentToTempFile($chatMessage);
+                [$blocks, $truncated] = $this->readDocxBlocks($tempPath);
             } catch (Throwable) {
                 return response()->json([
                     'message' => 'File Word (.docx) tidak dapat dipratinjau. Silakan unduh file untuk membukanya.',
                 ], 422);
+            } finally {
+                if (is_string($tempPath) && $tempPath !== '') {
+                    @unlink($tempPath);
+                }
             }
 
             return response()->json([
@@ -99,14 +111,20 @@ class InternalChatAttachmentController extends Controller
             ]);
         }
 
+        $tempPath = null;
         try {
+            $tempPath = $chatService->decryptAttachmentToTempFile($chatMessage);
             $sheets = $extension === 'csv'
-                ? $this->readCsvSheets($fullPath)
-                : $this->readXlsxSheets($fullPath);
+                ? $this->readCsvSheets($tempPath)
+                : $this->readXlsxSheets($tempPath);
         } catch (Throwable) {
             return response()->json([
                 'message' => 'File spreadsheet tidak dapat dipratinjau. Silakan unduh file untuk membukanya.',
             ], 422);
+        } finally {
+            if (is_string($tempPath) && $tempPath !== '') {
+                @unlink($tempPath);
+            }
         }
 
         return response()->json([

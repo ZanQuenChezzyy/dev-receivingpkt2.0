@@ -5,6 +5,7 @@ use App\Livewire\InternalChat\ChatTopbarButton;
 use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
+use App\Models\UserChatKey;
 use App\Services\InternalChatService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Schema\Blueprint;
@@ -41,9 +42,11 @@ beforeEach(function (): void {
     }
 
     (include database_path('migrations/2026_12_21_200928_create_internal_chat_tables.php'))->up();
+    (include database_path('migrations/2026_12_21_212547_create_internal_chat_e2ee_tables_and_columns.php'))->up();
 
     ChatMessage::withTrashed()->forceDelete();
     ChatConversation::query()->delete();
+    UserChatKey::query()->delete();
     User::query()->delete();
 });
 
@@ -589,4 +592,94 @@ XML;
     } finally {
         @unlink($docxPath);
     }
+});
+
+it('registers E2EE keypairs, increments key version on reset, and never leaks another user private key backup', function (): void {
+    $alice = createChatUser('Alice E2EE', 'alice-e2ee@example.test');
+    $bob = createChatUser('Bob E2EE', 'bob-e2ee@example.test');
+
+    $aliceJwk = json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => 'alice-x-val', 'y' => 'alice-y-val']);
+    $bobJwk = json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => 'bob-x-val', 'y' => 'bob-y-val']);
+
+    $this->actingAs($bob);
+    $bobDrawer = new ChatDrawer;
+    $resBob = $bobDrawer->registerEncryptionKey($bobJwk, 'BOB_SECRET_WRAPPED_PRIVATE_KEY', 'bob-salt', 'bob-iv', 'AAAA-BBBB-CCCC-DDDD');
+    expect($resBob['ok'])->toBeTrue()->and($resBob['keyVersion'])->toBe(1);
+
+    $this->actingAs($alice);
+    $aliceDrawer = new ChatDrawer;
+    $res1 = $aliceDrawer->registerEncryptionKey($aliceJwk, 'ALICE_WRAPPED_V1', 'alice-salt-1', 'alice-iv-1', '1111-2222-3333-4444');
+    $res2 = $aliceDrawer->registerEncryptionKey($aliceJwk, 'ALICE_WRAPPED_V2', 'alice-salt-2', 'alice-iv-2', '5555-6666-7777-8888');
+    expect($res1['ok'])->toBeTrue()->and($res1['keyVersion'])->toBe(1)
+        ->and($res2['ok'])->toBeTrue()->and($res2['keyVersion'])->toBe(2);
+
+    // Pastikan saat Alice membuka chat dengan Bob, backup kunci privat Bob TIDAK pernah dikirim ke view
+    $component = Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->assertDontSee('BOB_SECRET_WRAPPED_PRIVATE_KEY')
+        ->assertSee('AAAA-BBBB-CCCC-DDDD');
+
+    $otherChatKey = $component->viewData('otherChatKey');
+    expect($otherChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
+        ->and($otherChatKey)->not->toHaveKey('encrypted_private_key')
+        ->and($otherChatKey)->not->toHaveKey('key_salt')
+        ->and($otherChatKey)->not->toHaveKey('key_iv');
+});
+
+it('stores client-encrypted message ciphertext verbatim and encrypts attachments at rest with PKTE1 AES-256-GCM', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Cipher', 'alice-cipher@example.test');
+    $bob = createChatUser('Bob Cipher', 'bob-cipher@example.test');
+
+    $aliceJwk = json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => 'ax', 'y' => 'ay']);
+    $bobJwk = json_encode(['kty' => 'EC', 'crv' => 'P-256', 'x' => 'bx', 'y' => 'by']);
+    $service->upsertUserKey($alice, $aliceJwk, 'alice-enc', 'asalt', 'aiv', '1111-1111-1111-1111');
+    $service->upsertUserKey($bob, $bobJwk, 'bob-enc', 'bsalt', 'biv', '2222-2222-2222-2222');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    // Kirim pesan terenkripsi melalui Livewire ChatDrawer
+    $this->actingAs($alice);
+    $fakeCipher = base64_encode('ciphertext-rahasia-xyz');
+    $fakeIv = base64_encode(random_bytes(12));
+    Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->call('sendMessage', $fakeCipher, $fakeIv, 1, 1, 1)
+        ->assertHasNoErrors();
+
+    $msg = ChatMessage::query()->latest('id')->firstOrFail();
+    expect($msg->is_encrypted)->toBeTrue()
+        ->and($msg->body)->toBe($fakeCipher)
+        ->and($msg->encryption_iv)->toBe($fakeIv)
+        ->and($msg->encryption_version)->toBe(1)
+        ->and($msg->sender_key_version)->toBe(1)
+        ->and($msg->recipient_key_version)->toBe(1);
+
+    // Kirim lampiran CSV dan pastikan file di disk terenkripsi AES-256-GCM (diawali PKTE1) tanpa plaintext
+    $csvContent = "PO;Material;Rahasia\n5300099999;Valve Khusus;RAHASIA-123\n";
+    $csvFile = UploadedFile::fake()->createWithContent('rahasia.csv', $csvContent);
+    $attMsg = $service->sendMessage($conversation, $alice, $fakeCipher, $csvFile, null, [
+        'iv' => $fakeIv,
+        'version' => 1,
+        'sender_key_version' => 1,
+        'recipient_key_version' => 1,
+    ]);
+
+    expect($attMsg->attachment_encrypted)->toBeTrue();
+    $rawDiskContents = (string) Storage::disk('local')->get($attMsg->attachment_path);
+    expect($rawDiskContents)->toStartWith('PKTE1')
+        ->and($rawDiskContents)->not->toContain('RAHASIA-123')
+        ->and($rawDiskContents)->not->toContain('Valve Khusus');
+
+    // Controller show() dan preview() tetap mengembalikan isi terdekripsi utuh bagi peserta
+    $downloadResp = $this->actingAs($bob)
+        ->get(route('internal-chat.attachments.show', ['message' => $attMsg->id, 'download' => 1]))
+        ->assertOk();
+    expect($downloadResp->getContent())->toBe($csvContent);
+
+    $this->actingAs($bob)
+        ->getJson(route('internal-chat.attachments.preview', ['message' => $attMsg->id]))
+        ->assertOk()
+        ->assertJsonPath('kind', 'spreadsheet')
+        ->assertJsonPath('sheets.0.rows.1.2', 'RAHASIA-123');
 });
