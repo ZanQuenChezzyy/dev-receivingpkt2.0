@@ -678,6 +678,8 @@
                                                 }
                                                 $avatar = $participant->getFilamentAvatarUrl();
                                                 $initials = strtoupper(substr(trim($participant->name), 0, 1));
+                                                $participantBadgeStyle = $participant->resolvedDeveloperBadgeStyle();
+                                                $participantFallbackRing = \App\Support\DeveloperBadgeRenderer::classicAvatarRingClasses($participantBadgeStyle);
                                             @endphp
                                             <button
                                                 type="button"
@@ -689,16 +691,19 @@
                                                 @if ($isSelected)
                                                     <span class="pkt-chat-active-bar-in absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#0054A6] dark:bg-sky-400"></span>
                                                 @endif
-                                                <div class="relative shrink-0">
-                                                    @if ($avatar)
-                                                        <img src="{{ $avatar }}" alt="{{ $participant->name }}" class="w-10 h-10 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1] group-hover:scale-105 transition-transform duration-200" />
-                                                    @else
-                                                        <div class="w-10 h-10 rounded-full bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-sm flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                                                            {{ $initials }}
-                                                        </div>
-                                                    @endif
+                                                <div class="pkt-chat-avatar-slot relative shrink-0 w-11 h-11 inline-flex items-center justify-center">
+                                                    {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
+                                                        avatarUrl: $avatar,
+                                                        alt: (string) $participant->name,
+                                                        style: $participantBadgeStyle,
+                                                        imgClasses: 'w-10 h-10 group-hover:scale-105 transition-transform duration-200',
+                                                        size: 'sm',
+                                                        fallbackRingClasses: $participantFallbackRing,
+                                                        initials: $initials,
+                                                        initialClasses: 'bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-sm',
+                                                    ) !!}
                                                     @if ($isOnline)
-                                                        <span class="pkt-chat-online-breathe absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
+                                                        <span class="pkt-chat-online-breathe absolute bottom-0.5 right-0.5 z-20 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
                                                     @endif
                                                 </div>
 
@@ -754,6 +759,8 @@
                                             $memberInitial = strtoupper(substr(trim($member->name), 0, 1));
                                             $memberRole = $member->roles->first()?->name;
                                             $memberOnline = $member->isOnline();
+                                            $memberBadgeStyle = $member->resolvedDeveloperBadgeStyle();
+                                            $memberFallbackRing = \App\Support\DeveloperBadgeRenderer::classicAvatarRingClasses($memberBadgeStyle);
                                         @endphp
                                         <button
                                             type="button"
@@ -762,16 +769,19 @@
                                             style="--pkt-i: {{ min($loop->index, 10) }}"
                                             class="group pkt-chat-list-item-in w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-all duration-150 active:scale-[0.99] cursor-pointer"
                                         >
-                                            <div class="relative shrink-0">
-                                                @if ($memberAvatar)
-                                                    <img src="{{ $memberAvatar }}" alt="{{ $member->name }}" class="w-9 h-9 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1] group-hover:scale-105 transition-transform duration-200" />
-                                                @else
-                                                    <div class="w-9 h-9 rounded-full bg-slate-200/80 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300 font-bold text-xs flex items-center justify-center group-hover:scale-105 transition-transform duration-200">
-                                                        {{ $memberInitial }}
-                                                    </div>
-                                                @endif
+                                            <div class="pkt-chat-avatar-slot relative shrink-0 w-10 h-10 inline-flex items-center justify-center">
+                                                {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
+                                                    avatarUrl: $memberAvatar,
+                                                    alt: (string) $member->name,
+                                                    style: $memberBadgeStyle,
+                                                    imgClasses: 'w-9 h-9 group-hover:scale-105 transition-transform duration-200',
+                                                    size: 'sm',
+                                                    fallbackRingClasses: $memberFallbackRing,
+                                                    initials: $memberInitial,
+                                                    initialClasses: 'bg-slate-200/80 dark:bg-white/[0.1] text-slate-600 dark:text-slate-300 font-bold text-xs',
+                                                ) !!}
                                                 @if ($memberOnline)
-                                                    <span class="pkt-chat-online-breathe absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
+                                                    <span class="pkt-chat-online-breathe absolute bottom-0.5 right-0.5 z-20 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]" title="Online"></span>
                                                 @endif
                                             </div>
 
@@ -801,6 +811,8 @@
                                     $otherInitial = strtoupper(substr(trim($otherUser->name), 0, 1));
                                     $otherRole = $otherUser->roles->first()?->name;
                                     $otherOnline = $otherUser->isOnline();
+                                    $otherBadgeStyle = $otherUser->resolvedDeveloperBadgeStyle();
+                                    $otherFallbackRing = \App\Support\DeveloperBadgeRenderer::classicAvatarRingClasses($otherBadgeStyle);
                                     $roomE2eeReady = $myChatKey !== null && $otherChatKey !== null;
                                     $roomE2eeJson = $roomE2eeReady ? json_encode([
                                         'cid' => (int) $activeConversation->id,
@@ -852,16 +864,19 @@
                                             <x-heroicon-m-arrow-left class="w-4 h-4" />
                                         </button>
 
-                                        <div class="relative shrink-0">
-                                            @if ($otherAvatar)
-                                                <img src="{{ $otherAvatar }}" alt="{{ $otherUser->name }}" class="w-9 h-9 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.1]" />
-                                            @else
-                                                <div class="w-9 h-9 rounded-full bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-xs flex items-center justify-center">
-                                                    {{ $otherInitial }}
-                                                </div>
-                                            @endif
+                                        <div class="pkt-chat-avatar-slot pkt-chat-avatar-slot--header relative shrink-0 w-10 h-10 inline-flex items-center justify-center">
+                                            {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
+                                                avatarUrl: $otherAvatar,
+                                                alt: (string) $otherUser->name,
+                                                style: $otherBadgeStyle,
+                                                imgClasses: 'w-9 h-9',
+                                                size: 'sm',
+                                                fallbackRingClasses: $otherFallbackRing,
+                                                initials: $otherInitial,
+                                                initialClasses: 'bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-xs',
+                                            ) !!}
                                             @if ($otherOnline)
-                                                <span class="absolute bottom-0 right-0 flex h-2.5 w-2.5">
+                                                <span class="absolute bottom-0.5 right-0.5 z-20 flex h-2.5 w-2.5">
                                                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                                     <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500 ring-2 ring-white dark:ring-[#151B24]"></span>
                                                 </span>
@@ -869,8 +884,15 @@
                                         </div>
 
                                         <div class="min-w-0">
-                                            <div class="text-xs sm:text-sm font-bold text-[#10141A] dark:text-white truncate">
-                                                {{ $otherUser->name }}
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <div class="text-xs sm:text-sm font-bold text-[#10141A] dark:text-white truncate">
+                                                    {{ $otherUser->name }}
+                                                </div>
+                                                @if ($otherRole)
+                                                    <span class="pkt-chat-header-role hidden sm:inline-flex items-center shrink-0">
+                                                        {!! \App\Support\DeveloperBadgeRenderer::renderPrimaryUserRole($otherUser, 'sm') !!}
+                                                    </span>
+                                                @endif
                                             </div>
                                             <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 truncate">
                                                 @if ($isOtherTyping)
@@ -890,8 +912,10 @@
                                                             {{ $otherOnline ? 'Online' : 'Offline' }}
                                                         </span>
                                                         @if ($otherRole)
-                                                            <span>•</span>
-                                                            <span class="truncate">{{ $otherRole }}</span>
+                                                            <span class="inline-flex sm:hidden items-center gap-1.5 min-w-0">
+                                                                <span>•</span>
+                                                                <span class="truncate">{{ $otherRole }}</span>
+                                                            </span>
                                                         @endif
                                                     </span>
                                                 @endif

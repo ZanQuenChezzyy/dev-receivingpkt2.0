@@ -17,6 +17,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     Cache::flush();
@@ -31,6 +32,9 @@ beforeEach(function (): void {
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->string('avatar_url')->nullable();
+            $table->string('developer_badge_style')->nullable();
+            $table->boolean('has_exclusive_badge')->nullable();
+            $table->json('unlocked_exclusive_badges')->nullable();
             $table->boolean('is_active')->default(true);
             $table->rememberToken();
             $table->timestamps();
@@ -939,4 +943,48 @@ it('auto-provisions ECDH P-256 keys for both participants with zero PIN prompts 
         ->and($privJwk['crv'] ?? null)->toBe('P-256')
         ->and($privJwk['d'] ?? null)->not->toBeEmpty()
         ->and((string) $response->headers->get('Cache-Control'))->toContain('no-store');
+});
+
+it('renders badge-synchronized animated avatars and header role badge inside ChatDrawer', function (): void {
+    $role = Role::query()->firstOrCreate([
+        'name' => 'Developer',
+        'guard_name' => 'web',
+    ]);
+
+    $viewer = createChatUser('Viewer Chat', 'viewer-badge@example.test');
+    $mythicUser = createChatUser('Mythic Partner', 'mythic-badge@example.test');
+    $mythicUser->forceFill([
+        'has_exclusive_badge' => true,
+        'developer_badge_style' => User::DEVELOPER_BADGE_CRIMSON_ECLIPSE,
+    ])->save();
+    $mythicUser->assignRole($role);
+
+    $exclusiveUser = createChatUser('Electric Member', 'electric-badge@example.test');
+    $exclusiveUser->forceFill([
+        'unlocked_exclusive_badges' => [User::DEVELOPER_BADGE_ELECTRIC],
+        'developer_badge_style' => User::DEVELOPER_BADGE_ELECTRIC,
+    ])->save();
+
+    $classicUser = createChatUser('Classic Cobalt', 'classic-badge@example.test');
+    $classicUser->forceFill([
+        'developer_badge_style' => User::CLASSIC_BADGE_BLUE,
+    ])->save();
+
+    $service = app(InternalChatService::class);
+    $conversation = $service->findOrCreateDirectConversation($viewer, $mythicUser);
+    $service->sendMessage($conversation, $mythicUser, 'Halo dengan badge crimson');
+
+    $this->actingAs($viewer);
+
+    Livewire::test(ChatDrawer::class)
+        ->call('openChat', $mythicUser->id)
+        ->assertSee('pkt-chat-avatar-slot', false)
+        ->assertSee('pkt-mythic-avatar--crimson_eclipse', false)
+        ->assertSee('pkt-dev-avatar-ring--crimson_eclipse', false)
+        ->assertSee('pkt-avatar-mythic-fx--crimson_eclipse', false)
+        ->assertSee('role="img" aria-label="Mythic Partner"', false)
+        ->assertSee('pkt-chat-header-role', false)
+        ->assertSee('pkt-dev-badge--crimson_eclipse', false)
+        ->assertSee('pkt-dev-avatar-ring--electric', false)
+        ->assertSee('ring-[#0054A6]/45', false);
 });

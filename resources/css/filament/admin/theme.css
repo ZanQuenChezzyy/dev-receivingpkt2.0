@@ -9958,7 +9958,41 @@ html.pkt-page-hidden .pkt-user-pill *::after {
     animation-delay: 280ms;
 }
 
+/* Compact Badge-Synchronized Avatar & Header Role Chip in Internal Chat */
+.pkt-chat-avatar-slot {
+    overflow: visible;
+}
+
+.pkt-chat-avatar-slot .pkt-dev-avatar-ring {
+    padding: 2px;
+}
+
+.pkt-chat-avatar-slot .pkt-mythic-avatar--sm .pkt-avatar-mythic-fx {
+    transform: scale(0.92);
+}
+
+.pkt-chat-header-role .pkt-dev-badge--sm .pkt-dev-badge-core {
+    padding: 0.16rem 0.5rem;
+    font-size: 0.625rem;
+}
+
+.pkt-chat-header-role .pkt-dev-badge--sm .pkt-dev-badge-icon {
+    width: 0.72rem;
+    height: 0.72rem;
+}
+
+.pkt-chat-header-role .pkt-classic-badge {
+    padding: 0.125rem 0.5rem;
+    font-size: 0.625rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .pkt-chat-avatar-slot *,
+    .pkt-chat-avatar-slot *::before,
+    .pkt-chat-avatar-slot *::after,
+    .pkt-chat-header-role *,
+    .pkt-chat-header-role *::before,
+    .pkt-chat-header-role *::after,
     .pkt-chat-backdrop-in,
     .pkt-chat-backdrop-out,
     .pkt-chat-panel-slide,

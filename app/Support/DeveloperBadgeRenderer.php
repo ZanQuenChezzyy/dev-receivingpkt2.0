@@ -139,30 +139,58 @@ class DeveloperBadgeRenderer
     }
 
     /**
+     * Mengembalikan kelas ring avatar statis untuk badge Classic Clean selain default Amber.
+     */
+    public static function classicAvatarRingClasses(
+        string $style,
+        string $defaultRing = 'ring-1 ring-black/[0.06] dark:ring-white/[0.1] rounded-full',
+    ): string {
+        if ($style !== User::DEVELOPER_BADGE_NONE && array_key_exists($style, User::classicCleanBadgeOptions())) {
+            return static::classicRolePalette($style)['avatar_ring'].' rounded-full';
+        }
+
+        return $defaultRing;
+    }
+
+    /**
      * Merender foto profil (avatar) dengan cincin animasi eksklusif dan efek Tier Tertinggi
      * yang menyatu hingga ke permukaan foto dan meluas keluar bingkai (khusus Solar Aurora,
      * Emerald Sovereign, dan Crimson Eclipse).
      */
     public static function renderAvatar(
-        string $avatarUrl,
+        ?string $avatarUrl,
         string $alt,
         string $style,
         string $imgClasses = 'w-24 h-24',
         string $size = 'lg',
         string $fallbackRingClasses = 'ring-4 ring-white dark:ring-[#151B24] rounded-full shadow-lg',
+        ?string $initials = null,
+        string $initialClasses = 'bg-[#0054A6]/12 dark:bg-sky-500/20 text-[#0054A6] dark:text-sky-300 font-bold text-sm',
     ): string {
-        $safeUrl = e($avatarUrl);
         $safeAlt = e($alt);
         $safeSize = in_array($size, ['sm', 'md', 'lg'], true) ? $size : 'lg';
+        $isMythic = User::isMythicBadgeStyle($style);
 
-        if (User::isMythicBadgeStyle($style)) {
+        if (filled($avatarUrl)) {
+            $safeUrl = e($avatarUrl);
+            $mythicImgClass = $isMythic ? ' pkt-avatar-photo-img' : '';
+            $mediaHtml = '<img src="'.$safeUrl.'" alt="'.$safeAlt.'" decoding="async" class="'.$imgClasses.$mythicImgClass.' rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />';
+        } else {
+            $resolvedInitial = trim((string) ($initials ?? '')) !== ''
+                ? trim((string) $initials)
+                : (strtoupper(substr(trim($alt), 0, 1)) ?: 'U');
+            $mythicImgClass = $isMythic ? ' pkt-avatar-photo-img' : '';
+            $mediaHtml = '<span role="img" aria-label="'.$safeAlt.'" class="'.$imgClasses.$mythicImgClass.' rounded-full relative z-10 flex items-center justify-center select-none '.$initialClasses.'">'.e($resolvedInitial).'</span>';
+        }
+
+        if ($isMythic) {
             $auraCount = $style === User::DEVELOPER_BADGE_CRIMSON_ECLIPSE ? 8 : 6;
             $auraDots = str_repeat('<i></i>', $auraCount);
 
             return '<span class="pkt-mythic-avatar pkt-mythic-avatar--'.$style.' pkt-mythic-avatar--'.$safeSize.'">'
                 .'<span class="pkt-dev-avatar-ring pkt-dev-avatar-ring--'.$style.' shadow-xl">'
                 .'<span class="pkt-avatar-photo-wrap">'
-                .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" decoding="async" class="'.$imgClasses.' pkt-avatar-photo-img rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
+                .$mediaHtml
                 .'<span class="pkt-avatar-photo-fx pkt-avatar-photo-fx--'.$style.'" aria-hidden="true"><i></i><i></i><i></i></span>'
                 .'</span>'
                 .'</span>'
@@ -172,12 +200,12 @@ class DeveloperBadgeRenderer
 
         if (User::isExclusiveBadgeStyle($style)) {
             return '<span class="relative inline-flex items-center justify-center pkt-dev-avatar-ring pkt-dev-avatar-ring--'.$style.' shadow-xl">'
-                .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" decoding="async" class="'.$imgClasses.' rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
+                .$mediaHtml
                 .'</span>';
         }
 
         return '<span class="relative inline-flex items-center justify-center '.$fallbackRingClasses.'">'
-            .'<img src="'.$safeUrl.'" alt="'.$safeAlt.'" class="'.$imgClasses.' rounded-full object-cover relative z-10 bg-white dark:bg-[#151B24]" />'
+            .$mediaHtml
             .'</span>';
     }
 
