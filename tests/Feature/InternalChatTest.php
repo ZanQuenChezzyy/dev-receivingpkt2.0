@@ -1077,3 +1077,40 @@ it('renders delete conversation button and resets both participants active room 
         ->assertSet('replyToMessageId', null)
         ->assertSet('lastSeenMessageId', 0);
 });
+
+it('protects decrypted E2EE message nodes from Livewire polling overwrites and populates chatKey relation on first render', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice E2eeDom', 'alice-e2eedom@example.test');
+    $bob = createChatUser('Bob E2eeDom', 'bob-e2eedom@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+    $firstMsg = $service->sendMessage($conversation, $alice, base64_encode('cipher-1'), null, null, [
+        'iv' => base64_encode(random_bytes(12)),
+        'version' => 1,
+        'sender_key_version' => 1,
+        'recipient_key_version' => 1,
+    ]);
+    $replyMsg = $service->sendMessage($conversation, $bob, base64_encode('cipher-2'), null, $firstMsg->id, [
+        'iv' => base64_encode(random_bytes(12)),
+        'version' => 1,
+        'sender_key_version' => 1,
+        'recipient_key_version' => 1,
+    ]);
+
+    expect(UserChatKey::query()->count())->toBe(0);
+
+    $this->actingAs($alice);
+    $html = Livewire::test(ChatDrawer::class)
+        ->call('openChat', $bob->id)
+        ->assertSee("Livewire.hook('morphed'", false)
+        ->assertSee('data-e2ee-msg=', false)
+        ->assertSee('wire:key="conv-prev-'.$conversation->id.'-'.$replyMsg->id.'"', false)
+        ->assertSee('wire:key="msg-e2ee-'.$firstMsg->id.'"', false)
+        ->assertSee('wire:key="reply-e2ee-'.$replyMsg->id.'-'.$firstMsg->id.'"', false)
+        ->html();
+
+    expect($html)->toContain('wire:key="msg-e2ee-'.$firstMsg->id.'"')
+        ->and($html)->toContain('wire:ignore')
+        ->and(UserChatKey::query()->where('user_id', $alice->id)->exists())->toBeTrue()
+        ->and(UserChatKey::query()->where('user_id', $bob->id)->exists())->toBeTrue();
+});

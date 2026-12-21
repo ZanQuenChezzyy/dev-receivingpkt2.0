@@ -588,10 +588,20 @@ class ChatDrawer extends Component
         if ($this->isOpen && $user instanceof User && $hasTables) {
             $chatService = app(InternalChatService::class);
             if ($hasE2eeTables) {
-                $myChatKey = $chatService->ensureAutoManagedUserKey($user)->toPublicPayload();
+                $myKeyModel = $chatService->ensureAutoManagedUserKey($user);
+                $user->setRelation('chatKey', $myKeyModel);
+                $myChatKey = $myKeyModel->toPublicPayload();
             }
 
             $conversations = $chatService->listConversationsForUser($user, $this->search);
+            if ($hasE2eeTables) {
+                foreach ($conversations as $conv) {
+                    $participant = $conv->otherParticipant((int) $user->id);
+                    if ($participant instanceof User && $participant->chatKey === null) {
+                        $participant->setRelation('chatKey', $chatService->ensureAutoManagedUserKey($participant));
+                    }
+                }
+            }
             $totalUnread = $chatService->getTotalUnreadCount($user);
 
             $existingOtherUserIds = $conversations
@@ -617,7 +627,9 @@ class ChatDrawer extends Component
                     $activeConversation = $candidate;
                     $otherUser = $candidate->otherParticipant((int) $user->id);
                     if ($hasE2eeTables && $otherUser instanceof User) {
-                        $otherChatKey = $chatService->ensureAutoManagedUserKey($otherUser)->toPublicPayload();
+                        $otherKeyModel = $chatService->ensureAutoManagedUserKey($otherUser);
+                        $otherUser->setRelation('chatKey', $otherKeyModel);
+                        $otherChatKey = $otherKeyModel->toPublicPayload();
                     }
                     $isOtherTyping = $otherUser instanceof User
                         ? $chatService->isTyping($candidate, (int) $otherUser->id)

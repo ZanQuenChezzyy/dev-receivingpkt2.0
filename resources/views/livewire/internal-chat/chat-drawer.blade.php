@@ -64,6 +64,18 @@
             userId: {{ $e2eeUserId }}
         },
         _privateKey: null,
+        _loadedKeySig: '',
+        _morphHookRegistered: false,
+        init() {
+            if (window.Livewire && typeof window.Livewire.hook === 'function' && !this._morphHookRegistered) {
+                this._morphHookRegistered = true;
+                window.Livewire.hook('morphed', ({ el }) => {
+                    if (this.$root && (el === this.$root || this.$root.contains(el))) {
+                        this.$nextTick(() => this.decryptAll());
+                    }
+                });
+            }
+        },
         upload: {
             active: false,
             progress: 0,
@@ -245,8 +257,15 @@
             }
             this.e2ee.myKeyVersion = Number(myKeyMeta.key_version || 1);
             this.e2ee.myFingerprint = String(myKeyMeta.fingerprint || '');
+            const expectedSig = String(userId) + ':' + String(this.e2ee.myKeyVersion) + ':' + String(this.e2ee.myFingerprint);
 
-            if (this._privateKey && this.e2ee.status === 'unlocked') {
+            if (this._loadedKeySig && this._loadedKeySig !== expectedSig) {
+                this._privateKey = null;
+                this._loadedKeySig = '';
+                window.PktChatE2ee.clearMemoryCaches();
+            }
+
+            if (this._privateKey && this.e2ee.status === 'unlocked' && this._loadedKeySig === expectedSig) {
                 this.$nextTick(() => this.decryptAll());
                 return;
             }
@@ -259,6 +278,7 @@
             }
             if (cached) {
                 this._privateKey = cached;
+                this._loadedKeySig = expectedSig;
                 this.e2ee.status = 'unlocked';
                 this.e2ee.error = '';
                 this.$nextTick(() => this.decryptAll());
@@ -284,6 +304,7 @@
                 this._privateKey = priv;
                 this.e2ee.myKeyVersion = keyVer;
                 this.e2ee.myFingerprint = fp;
+                this._loadedKeySig = String(userId) + ':' + String(keyVer) + ':' + String(fp);
                 this.e2ee.status = 'unlocked';
                 this.e2ee.error = '';
                 this.$nextTick(() => this.decryptAll());
@@ -300,11 +321,17 @@
             try {
                 payload = JSON.parse(el.dataset.e2eeMsg);
             } catch (e) {
+                delete el.dataset.e2eeDone;
                 el.textContent = 'Pesan terenkripsi';
                 return;
             }
             const prefix = payload.prefix || '';
+            const doneKey = (payload.key || '') + '|' + prefix + '|' + (payload.limit || 0);
+            if (el.dataset.e2eeDone === doneKey && el.textContent && !el.textContent.includes('Pesan terenkripsi end-to-end')) {
+                return;
+            }
             if (!this._privateKey || this.e2ee.status !== 'unlocked' || !window.PktChatE2ee) {
+                delete el.dataset.e2eeDone;
                 el.textContent = prefix + 'Pesan terenkripsi end-to-end';
                 return;
             }
@@ -325,7 +352,9 @@
                     text = text.slice(0, payload.limit) + '...';
                 }
                 el.textContent = prefix + text;
+                el.dataset.e2eeDone = doneKey;
             } catch (e) {
+                delete el.dataset.e2eeDone;
                 el.textContent = prefix + 'Pesan dienkripsi dengan kunci sebelumnya';
             }
         },
@@ -824,12 +853,14 @@
 
                                                     <div class="flex items-center justify-between gap-2 mt-0.5">
                                                         @if ($previewE2eePayload)
-                                                            <p
-                                                                wire:key="conv-prev-{{ $conv->id }}-{{ $lastMsg->id }}"
-                                                                data-e2ee-msg="{{ $previewE2eePayload }}"
-                                                                x-init="decryptEl($el)"
-                                                                class="text-[11px] truncate {{ $convUnread > 0 ? 'font-semibold text-[#10141A] dark:text-slate-100' : 'text-slate-500 dark:text-slate-400' }}"
-                                                            >Pesan terenkripsi end-to-end</p>
+                                                            <p class="text-[11px] truncate {{ $convUnread > 0 ? 'font-semibold text-[#10141A] dark:text-slate-100' : 'text-slate-500 dark:text-slate-400' }}">
+                                                                <span
+                                                                    wire:key="conv-prev-{{ $conv->id }}-{{ $lastMsg->id }}"
+                                                                    wire:ignore
+                                                                    data-e2ee-msg="{{ $previewE2eePayload }}"
+                                                                    x-init="decryptEl($el)"
+                                                                >Pesan terenkripsi end-to-end</span>
+                                                            </p>
                                                         @else
                                                             <p class="text-[11px] truncate {{ $convUnread > 0 ? 'font-semibold text-[#10141A] dark:text-slate-100' : 'text-slate-500 dark:text-slate-400' }}">
                                                                 {{ $previewText }}
@@ -1174,6 +1205,7 @@
                                                                     @if ($replyE2eePayload)
                                                                         <span
                                                                             wire:key="reply-e2ee-{{ $message->id }}-{{ $replyTarget->id }}"
+                                                                            wire:ignore
                                                                             data-e2ee-msg="{{ $replyE2eePayload }}"
                                                                             x-init="decryptEl($el)"
                                                                         >Pesan terenkripsi end-to-end</span>
@@ -1308,6 +1340,7 @@
                                                             @if ($msgE2eePayload)
                                                                 <p
                                                                     wire:key="msg-e2ee-{{ $message->id }}"
+                                                                    wire:ignore
                                                                     data-e2ee-msg="{{ $msgE2eePayload }}"
                                                                     x-init="decryptEl($el)"
                                                                     class="text-[13px] leading-relaxed whitespace-pre-wrap break-words"
@@ -1476,6 +1509,7 @@
                                                         @if ($composerReplyE2ee)
                                                             <span
                                                                 wire:key="composer-reply-e2ee-{{ $replyToMessage->id }}"
+                                                                wire:ignore
                                                                 data-e2ee-msg="{{ $composerReplyE2ee }}"
                                                                 x-init="decryptEl($el)"
                                                             >Pesan terenkripsi end-to-end</span>
