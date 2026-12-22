@@ -1,71 +1,14 @@
-@php
-    $e2eeUserId = $currentUser ? (int) $currentUser->id : 0;
-    $buildE2eePayload = static function ($msg, $conv, string $prefix = '', int $limit = 0) use ($e2eeUserId): ?string {
-        if (! $msg || ! $conv || ! $msg->is_encrypted || blank($msg->body) || blank($msg->encryption_iv)) {
-            return null;
-        }
-        $other = $conv->otherParticipant($e2eeUserId);
-        $otherPubJwk = $other?->chatKey?->public_key_jwk;
-        if (blank($otherPubJwk)) {
-            return null;
-        }
-        $senderIsOne = (int) $msg->sender_id === (int) $conv->user_one_id;
-        $u1v = (int) ($senderIsOne ? ($msg->sender_key_version ?? 1) : ($msg->recipient_key_version ?? 1));
-        $u2v = (int) ($senderIsOne ? ($msg->recipient_key_version ?? 1) : ($msg->sender_key_version ?? 1));
-
-        return json_encode([
-            'c' => (string) $msg->body,
-            'iv' => (string) $msg->encryption_iv,
-            'cid' => (int) $conv->id,
-            'u1' => (int) $conv->user_one_id,
-            'u2' => (int) $conv->user_two_id,
-            'u1v' => $u1v,
-            'u2v' => $u2v,
-            'opk' => (string) $otherPubJwk,
-            'prefix' => $prefix,
-            'limit' => $limit,
-            'key' => 'm:'.$msg->id.':'.$u1v.':'.$u2v,
-        ]);
-    };
-@endphp
-
 <div
     x-data="{
         lastTypingPingAt: 0,
+        _resizeRaf: null,
         closingDrawer: false,
         sending: false,
         justSentPlane: false,
         pendingMessage: null,
-        draftBody: '',
         hasDraftText: false,
         showScrollFab: false,
         dragDepth: 0,
-        e2ee: {
-            supported: true,
-            status: 'checking',
-            pin: '',
-            pinConfirm: '',
-            showPin: false,
-            busy: false,
-            error: '',
-            resetMode: false,
-            myKeyVersion: null,
-            myFingerprint: '',
-            userId: {{ $e2eeUserId }}
-        },
-        _privateKey: null,
-        _loadedKeySig: '',
-        _morphHookRegistered: false,
-        init() {
-            if (window.Livewire && typeof window.Livewire.hook === 'function' && !this._morphHookRegistered) {
-                this._morphHookRegistered = true;
-                window.Livewire.hook('morphed', ({ el }) => {
-                    if (this.$root && (el === this.$root || this.$root.contains(el))) {
-                        this.$nextTick(() => this.decryptAll());
-                    }
-                });
-            }
-        },
         upload: {
             active: false,
             progress: 0,
@@ -131,6 +74,15 @@
                 });
             }, 170);
         },
+        scheduleResizeTextarea() {
+            if (this._resizeRaf) {
+                return;
+            }
+            this._resizeRaf = requestAnimationFrame(() => {
+                this._resizeRaf = null;
+                this.autoResizeTextarea();
+            });
+        },
         autoResizeTextarea() {
             const el = this.$refs.messageInput;
             if (!el) {
@@ -142,171 +94,24 @@
             el.style.height = Math.min(scrollH, maxHeight) + 'px';
             el.style.overflowY = scrollH > maxHeight ? 'auto' : 'hidden';
         },
-        async syncE2eeState(userId, myKeyMeta, myKeyUrl) {
-            this.e2ee.userId = userId;
-            if (!window.PktChatE2ee || !window.PktChatE2ee.isSupported()) {
-                this.e2ee.supported = false;
-                this.e2ee.status = 'unsupported';
-                return;
+        handleComposerInput(el) {
+            const val = el ? el.value : '';
+            const nextHas = val.trim().length > 0;
+            if (this.hasDraftText !== nextHas) {
+                this.hasDraftText = nextHas;
             }
-            this.e2ee.supported = true;
-            if (!myKeyMeta || !myKeyMeta.public_key_jwk || !myKeyUrl) {
-                this.e2ee.status = 'error';
-                this.e2ee.error = 'Kunci enkripsi belum tersedia.';
-                return;
-            }
-            this.e2ee.myKeyVersion = Number(myKeyMeta.key_version || 1);
-            this.e2ee.myFingerprint = String(myKeyMeta.fingerprint || '');
-            const expectedSig = String(userId) + ':' + String(this.e2ee.myKeyVersion) + ':' + String(this.e2ee.myFingerprint);
-
-            if (this._loadedKeySig && this._loadedKeySig !== expectedSig) {
-                this._privateKey = null;
-                this._loadedKeySig = '';
-                window.PktChatE2ee.clearMemoryCaches();
-            }
-
-            if (this._privateKey && this.e2ee.status === 'unlocked' && this._loadedKeySig === expectedSig) {
-                this.$nextTick(() => this.decryptAll());
-                return;
-            }
-
-            let cached = null;
-            try {
-                cached = await window.PktChatE2ee.loadLocalPrivateKey(userId, this.e2ee.myKeyVersion, this.e2ee.myFingerprint);
-            } catch (e) {
-                cached = null;
-            }
-            if (cached) {
-                this._privateKey = cached;
-                this._loadedKeySig = expectedSig;
-                this.e2ee.status = 'unlocked';
-                this.e2ee.error = '';
-                this.$nextTick(() => this.decryptAll());
-                return;
-            }
-
-            this.e2ee.status = 'checking';
-            this.e2ee.error = '';
-            try {
-                const response = await fetch(myKeyUrl, {
-                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                    credentials: 'same-origin'
-                });
-                const data = await response.json().catch(() => null);
-                if (!response.ok || !data || !data.private_key_jwk) {
-                    this.e2ee.status = 'error';
-                    this.e2ee.error = (data && data.message) ? data.message : 'Gagal menyiapkan kunci enkripsi otomatis.';
-                    return;
-                }
-                const keyVer = Number(data.key_version || this.e2ee.myKeyVersion || 1);
-                const fp = String(data.fingerprint || this.e2ee.myFingerprint || '');
-                const priv = await window.PktChatE2ee.importAndStorePrivateJwk(userId, keyVer, fp, data.private_key_jwk);
-                this._privateKey = priv;
-                this.e2ee.myKeyVersion = keyVer;
-                this.e2ee.myFingerprint = fp;
-                this._loadedKeySig = String(userId) + ':' + String(keyVer) + ':' + String(fp);
-                this.e2ee.status = 'unlocked';
-                this.e2ee.error = '';
-                this.$nextTick(() => this.decryptAll());
-            } catch (e) {
-                this.e2ee.status = 'error';
-                this.e2ee.error = 'Koneksi bermasalah saat menyiapkan enkripsi chat. Silakan coba lagi.';
-            }
+            this.scheduleResizeTextarea();
+            this.handleTypingInput(val);
         },
-        async decryptEl(el) {
-            if (!el || !el.dataset || !el.dataset.e2eeMsg) {
-                return;
-            }
-            let payload = null;
-            try {
-                payload = JSON.parse(el.dataset.e2eeMsg);
-            } catch (e) {
-                delete el.dataset.e2eeDone;
-                el.textContent = 'Pesan terenkripsi';
-                return;
-            }
-            const prefix = payload.prefix || '';
-            const doneKey = (payload.key || '') + '|' + prefix + '|' + (payload.limit || 0);
-            if (el.dataset.e2eeDone === doneKey && el.textContent && !el.textContent.includes('Pesan terenkripsi end-to-end')) {
-                return;
-            }
-            if (!this._privateKey || this.e2ee.status !== 'unlocked' || !window.PktChatE2ee) {
-                delete el.dataset.e2eeDone;
-                el.textContent = prefix + 'Pesan terenkripsi end-to-end';
-                return;
-            }
-            try {
-                let text = await window.PktChatE2ee.decryptText(
-                    payload.c,
-                    payload.iv,
-                    this._privateKey,
-                    payload.opk,
-                    payload.cid,
-                    payload.u1,
-                    payload.u2,
-                    payload.u1v,
-                    payload.u2v,
-                    payload.key
-                );
-                if (payload.limit && payload.limit > 0 && text.length > payload.limit) {
-                    text = text.slice(0, payload.limit) + '...';
-                }
-                el.textContent = prefix + text;
-                el.dataset.e2eeDone = doneKey;
-            } catch (e) {
-                delete el.dataset.e2eeDone;
-                el.textContent = prefix + 'Pesan dienkripsi dengan kunci sebelumnya';
-            }
-        },
-        decryptAll() {
-            const nodes = this.$root.querySelectorAll('[data-e2ee-msg]');
-            nodes.forEach((node) => this.decryptEl(node));
-        },
-        async submitMessage() {
+        submitMessage() {
             if (this.sending || this.upload.active) {
                 return;
             }
-            const text = String(this.draftBody || '').trim();
+            const el = this.$refs.messageInput;
+            const text = String(el?.value || '').trim();
             const fileName = String(this.upload.fileName || '').trim();
             if (text === '' && fileName === '') {
                 return;
-            }
-
-            let enc = null;
-            let senderKeyVer = null;
-            let recipientKeyVer = null;
-
-            if (text !== '') {
-                const roomEl = this.$refs.chatRoom;
-                let roomCtx = null;
-                try {
-                    roomCtx = roomEl?.dataset?.e2eeRoom ? JSON.parse(roomEl.dataset.e2eeRoom) : null;
-                } catch (e) {
-                    roomCtx = null;
-                }
-                if (!this._privateKey || this.e2ee.status !== 'unlocked' || !roomCtx || !roomCtx.otherPubJwk) {
-                    this.e2ee.error = 'Kunci enkripsi belum siap untuk mengirim pesan terenkripsi.';
-                    return;
-                }
-                senderKeyVer = Number(roomCtx.myKeyVer || 1);
-                recipientKeyVer = Number(roomCtx.otherKeyVer || 1);
-                const u1v = Number(roomCtx.myId) === Number(roomCtx.u1) ? senderKeyVer : recipientKeyVer;
-                const u2v = Number(roomCtx.myId) === Number(roomCtx.u1) ? recipientKeyVer : senderKeyVer;
-                try {
-                    enc = await window.PktChatE2ee.encryptText(
-                        text,
-                        this._privateKey,
-                        roomCtx.otherPubJwk,
-                        roomCtx.cid,
-                        roomCtx.u1,
-                        roomCtx.u2,
-                        u1v,
-                        u2v
-                    );
-                } catch (e) {
-                    this.e2ee.error = 'Gagal mengenkripsi pesan. Muat ulang halaman lalu coba lagi.';
-                    return;
-                }
             }
 
             this.sending = true;
@@ -323,23 +128,20 @@
                 fileName: fileName,
                 time: hh + ':' + mm
             };
-            this.draftBody = '';
+            if (el) {
+                el.value = '';
+            }
             this.hasDraftText = false;
-            this.autoResizeTextarea();
+            this.scheduleResizeTextarea();
             this.scrollToBottom(true);
 
-            const sendPromise = enc
-                ? $wire.sendMessage(enc.ciphertext, enc.iv, enc.version, senderKeyVer, recipientKeyVer)
-                : $wire.sendMessage(null, null, null, null, null);
-
-            sendPromise.finally(() => {
+            $wire.sendMessage(text).finally(() => {
                 this.sending = false;
                 this.pendingMessage = null;
-                this.hasDraftText = String(this.draftBody || '').trim().length > 0;
-                this.autoResizeTextarea();
+                this.hasDraftText = String(this.$refs.messageInput?.value || '').trim().length > 0;
+                this.scheduleResizeTextarea();
                 this.$nextTick(() => {
                     this.checkScrollPosition();
-                    this.decryptAll();
                 });
             });
         },
@@ -376,14 +178,16 @@
         handleTypingInput(val) {
             const trimmed = String(val || '').trim();
             if (trimmed === '') {
-                this.lastTypingPingAt = 0;
-                $wire.stopTyping();
+                if (this.lastTypingPingAt !== 0) {
+                    this.lastTypingPingAt = 0;
+                    setTimeout(() => $wire.stopTyping(), 0);
+                }
                 return;
             }
             const now = Date.now();
-            if (now - this.lastTypingPingAt >= 2500) {
+            if (now - this.lastTypingPingAt >= 4000) {
                 this.lastTypingPingAt = now;
-                $wire.notifyTyping();
+                setTimeout(() => $wire.notifyTyping(), 0);
             }
         },
         openPreview(payload) {
@@ -507,22 +311,13 @@
             return label;
         }
     }"
-    x-on:internal-chat-scroll-bottom.window="scrollToBottom(true); $nextTick(() => decryptAll())"
-    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; draftBody = ''; hasDraftText = false; scrollToBottom(true); $nextTick(() => { autoResizeTextarea(); decryptAll(); $refs.messageInput?.focus(); })"
+    x-on:internal-chat-scroll-bottom.window="scrollToBottom(true)"
+    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; if ($refs.messageInput) { $refs.messageInput.value = ''; } hasDraftText = false; scrollToBottom(true); $nextTick(() => { scheduleResizeTextarea(); $refs.messageInput?.focus(); })"
     x-on:keydown.escape.window="if ($wire.confirmDeleteType) { $wire.cancelDeleteConfirm(); } else if (preview.open) { closePreview(); } else if ($wire.isOpen) { closeChatAnimated(); }"
 >
-    <div wire:ignore class="hidden">@include('livewire.internal-chat.e2ee-script')</div>
-
     @if ($isOpen && $currentUser)
-        @php
-            $myKeyJson = json_encode($myChatKey);
-            $myKeyUrl = route('internal-chat.e2ee.my-key');
-        @endphp
         <div
-            wire:poll.visible.2500ms="pollActive"
-            x-init="syncE2eeState({{ $e2eeUserId }}, JSON.parse($el.dataset.myKey || 'null'), $el.dataset.myKeyUrl)"
-            data-my-key="{{ $myKeyJson }}"
-            data-my-key-url="{{ $myKeyUrl }}"
+            wire:poll.visible.4000ms="pollActive"
             class="fixed inset-0 z-[65] flex {{ $isExpanded ? 'items-center justify-center p-2 sm:p-4' : 'justify-end' }}"
             role="dialog"
             aria-modal="true"
@@ -531,7 +326,7 @@
             {{-- Backdrop --}}
             <div
                 :class="closingDrawer ? 'pkt-chat-backdrop-out' : 'pkt-chat-backdrop-in'"
-                class="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
+                class="fixed inset-0 bg-slate-950/45"
                 x-on:click="closeChatAnimated()"
             ></div>
 
@@ -549,15 +344,6 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <h2 class="text-sm font-bold text-[#10141A] dark:text-white truncate">Chat Internal</h2>
-                                <span
-                                    x-show="e2ee.status === 'unlocked'"
-                                    x-cloak
-                                    :title="e2ee.myFingerprint ? 'Enkripsi end-to-end aktif • Kunci: ' + e2ee.myFingerprint : 'Enkripsi end-to-end aktif'"
-                                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/25 text-[10px] font-bold leading-none"
-                                >
-                                    <x-heroicon-s-lock-closed class="w-2.5 h-2.5" />
-                                    <span>E2EE</span>
-                                </span>
                                 @if ($totalUnread > 0)
                                     <span class="px-1.5 py-0.5 rounded-full bg-[#F47920] text-white text-[10px] font-bold leading-none tabular-nums">
                                         {{ $totalUnread > 99 ? '99+' : $totalUnread }}
@@ -603,60 +389,11 @@
                             Tabel chat internal belum tersedia. Silakan jalankan migrasi database terlebih dahulu.
                         </p>
                     </div>
-                @elseif (! $hasE2eeTables)
-                    <div class="flex-1 flex items-center justify-center p-6 text-center">
-                        <p class="text-sm text-slate-600 dark:text-slate-300">
-                            Tabel kunci enkripsi end-to-end belum tersedia. Silakan jalankan migrasi database terlebih dahulu.
-                        </p>
-                    </div>
                 @else
-                    {{-- E2EE Auto-Sync Gate: Checking / Unsupported / Transient Retry --}}
-                    <div
-                        x-show="e2ee.status !== 'unlocked'"
-                        x-cloak
-                        class="flex-1 flex items-center justify-center p-6 bg-slate-50/70 dark:bg-[#0F141C]"
-                    >
-                        {{-- Checking / Auto-syncing key --}}
-                        <div x-show="e2ee.status === 'checking'" class="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
-                            <svg class="animate-spin w-6 h-6 text-[#0054A6] dark:text-sky-400" fill="none" viewBox="0 0 24 24">
-                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
-                            </svg>
-                            <span class="text-xs font-medium">Menyiapkan enkripsi otomatis...</span>
-                        </div>
-
-                        {{-- Unsupported (non-HTTPS) --}}
-                        <div x-show="e2ee.status === 'unsupported'" class="max-w-md w-full rounded-2xl bg-white dark:bg-[#151B24] border border-amber-200 dark:border-amber-500/30 p-6 text-center space-y-3 shadow-sm">
-                            <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center">
-                                <x-heroicon-o-shield-exclamation class="w-6 h-6" />
-                            </div>
-                            <h3 class="text-base font-bold text-[#10141A] dark:text-white">Koneksi HTTPS Diperlukan</h3>
-                            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                                Enkripsi end-to-end otomatis membutuhkan fitur Web Crypto browser yang hanya aktif di alamat HTTPS. Silakan akses portal melalui HTTPS.
-                            </p>
-                        </div>
-
-                        {{-- Transient error retry --}}
-                        <div x-show="e2ee.status === 'error'" class="max-w-md w-full rounded-2xl bg-white dark:bg-[#151B24] border border-rose-200 dark:border-rose-500/30 p-6 text-center space-y-3 shadow-sm">
-                            <div class="w-12 h-12 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 flex items-center justify-center">
-                                <x-heroicon-o-exclamation-triangle class="w-6 h-6" />
-                            </div>
-                            <h3 class="text-base font-bold text-[#10141A] dark:text-white">Gagal Menyiapkan Enkripsi</h3>
-                            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed" x-text="e2ee.error || 'Terjadi gangguan jaringan. Silakan coba lagi.'"></p>
-                            <button
-                                type="button"
-                                x-on:click="syncE2eeState({{ $e2eeUserId }}, JSON.parse($el.closest('[data-my-key]')?.dataset.myKey || 'null'), $el.closest('[data-my-key-url]')?.dataset.myKeyUrl)"
-                                class="inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold bg-[#0054A6] hover:bg-[#004488] text-white transition-colors cursor-pointer"
-                            >
-                                Coba Lagi
-                            </button>
-                        </div>
-                    </div>
-
                     {{-- Split Workspace: Sidebar Daftar Chat & Ruang Percakapan --}}
-                    <div x-show="e2ee.status === 'unlocked'" x-cloak class="flex-1 flex min-h-0 overflow-hidden">
+                    <div class="flex-1 flex min-h-0 overflow-hidden">
                         {{-- Panel Kiri: Daftar Percakapan + Pengguna Aktif --}}
-                        <aside class="{{ $activeConversation ? 'hidden sm:flex' : 'flex' }} w-full sm:w-72 md:w-80 shrink-0 flex-col border-r border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24]">
+                        <aside class="{{ $activeConversation ? 'hidden sm:flex' : 'flex' }} pkt-chat-contain-panel w-full sm:w-72 md:w-80 shrink-0 flex-col border-r border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24]">
                             <div class="p-3 border-b border-black/[0.05] dark:border-white/[0.06]">
                                 <div class="relative">
                                     <x-heroicon-o-magnifying-glass class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -689,17 +426,15 @@
                                                 }
                                                 $isSelected = $activeConversation && $activeConversation->id === $conv->id;
                                                 $convUnread = (int) ($conv->unread_count ?? 0);
-                                                $isOnline = $participant->isOnline();
+                                                $isOnline = isset($onlineUserMap[(int) $participant->id]);
                                                 $lastMsg = $conv->lastMessage;
                                                 $previewText = 'Belum ada pesan';
-                                                $previewE2eePayload = null;
                                                 if ($lastMsg) {
                                                     $senderPrefix = ((int) $lastMsg->sender_id === (int) $currentUser->id && ! $lastMsg->trashed()) ? 'Anda: ' : '';
                                                     if ($lastMsg->trashed()) {
                                                         $previewText = 'Pesan ini telah dihapus';
                                                     } elseif ($lastMsg->is_encrypted && filled($lastMsg->body)) {
-                                                        $previewE2eePayload = $buildE2eePayload($lastMsg, $conv, $senderPrefix, 70);
-                                                        $previewText = $senderPrefix.'Pesan terenkripsi end-to-end';
+                                                        $previewText = $senderPrefix.'Pesan terenkripsi versi lama';
                                                     } elseif (filled($lastMsg->body)) {
                                                         $previewText = $senderPrefix.$lastMsg->body;
                                                     } elseif (filled($lastMsg->attachment_name)) {
@@ -718,7 +453,7 @@
                                                 wire:key="conv-{{ $conv->id }}"
                                                 wire:click="selectConversation({{ $conv->id }})"
                                                 style="--pkt-i: {{ min($loop->index, 10) }}"
-                                                class="group relative pkt-chat-list-item-in w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
+                                                class="group relative pkt-chat-row-opt pkt-chat-list-item-in w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
                                             >
                                                 @if ($isSelected)
                                                     <span class="pkt-chat-active-bar-in absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#0054A6] dark:bg-sky-400"></span>
@@ -752,20 +487,9 @@
                                                     </div>
 
                                                     <div class="flex items-center justify-between gap-2 mt-0.5">
-                                                        @if ($previewE2eePayload)
-                                                            <p class="text-[11px] truncate {{ $convUnread > 0 ? 'font-semibold text-[#10141A] dark:text-slate-100' : 'text-slate-500 dark:text-slate-400' }}">
-                                                                <span
-                                                                    wire:key="conv-prev-{{ $conv->id }}-{{ $lastMsg->id }}"
-                                                                    wire:ignore
-                                                                    data-e2ee-msg="{{ $previewE2eePayload }}"
-                                                                    x-init="decryptEl($el)"
-                                                                >Pesan terenkripsi end-to-end</span>
-                                                            </p>
-                                                        @else
-                                                            <p class="text-[11px] truncate {{ $convUnread > 0 ? 'font-semibold text-[#10141A] dark:text-slate-100' : 'text-slate-500 dark:text-slate-400' }}">
-                                                                {{ $previewText }}
-                                                            </p>
-                                                        @endif
+                                                        <p class="text-[11px] truncate {{ $convUnread > 0 ? 'font-semibold text-[#10141A] dark:text-slate-100' : 'text-slate-500 dark:text-slate-400' }}">
+                                                            {{ $previewText }}
+                                                        </p>
                                                         @if ($convUnread > 0)
                                                             <span
                                                                 wire:key="conv-unread-{{ $conv->id }}-{{ $convUnread }}"
@@ -792,7 +516,7 @@
                                             $memberAvatar = $member->getFilamentAvatarUrl();
                                             $memberInitial = strtoupper(substr(trim($member->name), 0, 1));
                                             $memberRole = $member->roles->first()?->name;
-                                            $memberOnline = $member->isOnline();
+                                            $memberOnline = isset($onlineUserMap[(int) $member->id]);
                                             $memberBadgeStyle = $member->resolvedDeveloperBadgeStyle();
                                             $memberFallbackRing = \App\Support\DeveloperBadgeRenderer::classicAvatarRingClasses($memberBadgeStyle);
                                         @endphp
@@ -801,7 +525,7 @@
                                             wire:key="user-{{ $member->id }}"
                                             wire:click="startChatWith({{ $member->id }})"
                                             style="--pkt-i: {{ min($loop->index, 10) }}"
-                                            class="group pkt-chat-list-item-in w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-all duration-150 active:scale-[0.99] cursor-pointer"
+                                            class="group pkt-chat-row-opt pkt-chat-list-item-in w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-all duration-150 active:scale-[0.99] cursor-pointer"
                                         >
                                             <div class="pkt-chat-avatar-slot relative shrink-0 w-10 h-10 inline-flex items-center justify-center">
                                                 {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
@@ -844,27 +568,14 @@
                                     $otherAvatar = $otherUser->getFilamentAvatarUrl();
                                     $otherInitial = strtoupper(substr(trim($otherUser->name), 0, 1));
                                     $otherRole = $otherUser->roles->first()?->name;
-                                    $otherOnline = $otherUser->isOnline();
+                                    $otherOnline = isset($onlineUserMap[(int) $otherUser->id]);
                                     $otherBadgeStyle = $otherUser->resolvedDeveloperBadgeStyle();
                                     $otherFallbackRing = \App\Support\DeveloperBadgeRenderer::classicAvatarRingClasses($otherBadgeStyle);
-                                    $roomE2eeReady = $myChatKey !== null && $otherChatKey !== null;
-                                    $roomE2eeJson = $roomE2eeReady ? json_encode([
-                                        'cid' => (int) $activeConversation->id,
-                                        'u1' => (int) $activeConversation->user_one_id,
-                                        'u2' => (int) $activeConversation->user_two_id,
-                                        'myId' => $e2eeUserId,
-                                        'myKeyVer' => (int) $myChatKey['key_version'],
-                                        'otherKeyVer' => (int) $otherChatKey['key_version'],
-                                        'otherPubJwk' => (string) $otherChatKey['public_key_jwk'],
-                                    ]) : null;
                                 @endphp
 
                                 <div
                                     wire:key="chat-room-{{ $activeConversation->id }}"
                                     x-ref="chatRoom"
-                                    @if ($roomE2eeJson)
-                                        data-e2ee-room="{{ $roomE2eeJson }}"
-                                    @endif
                                     class="pkt-chat-room-enter relative flex-1 flex flex-col min-w-0 min-h-0"
                                     x-on:dragenter.prevent="dragDepth++"
                                     x-on:dragover.prevent
@@ -958,16 +669,6 @@
                                     </div>
 
                                     <div class="flex items-center gap-1.5 shrink-0">
-                                        @if ($roomE2eeReady)
-                                            <span
-                                                title="Pesan terenkripsi end-to-end • Kode verifikasi: {{ $otherChatKey['fingerprint'] }}"
-                                                class="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/25"
-                                            >
-                                                <x-heroicon-s-lock-closed class="w-3 h-3" />
-                                                <span>Terenkripsi E2E</span>
-                                            </span>
-                                        @endif
-
                                         @if ($otherUserProfileUrl)
                                             <a
                                                 href="{{ $otherUserProfileUrl }}"
@@ -999,7 +700,7 @@
                                 <div
                                     x-ref="messagesContainer"
                                     x-on:scroll.passive="checkScrollPosition()"
-                                    class="flex-1 overflow-y-auto pkt-chat-scroll px-3.5 py-4 space-y-2.5 min-h-0"
+                                    class="pkt-chat-contain-panel flex-1 overflow-y-auto pkt-chat-scroll px-3.5 py-4 space-y-2.5 min-h-0"
                                 >
                                     @if ($hasOlderMessages)
                                         <div class="flex justify-center pb-2">
@@ -1099,19 +800,7 @@
                                                                 @if ($replyTarget->trashed())
                                                                     Pesan ini telah dihapus
                                                                 @elseif ($replyTarget->is_encrypted && filled($replyTarget->body))
-                                                                    @php
-                                                                        $replyE2eePayload = $buildE2eePayload($replyTarget, $activeConversation, '', 90);
-                                                                    @endphp
-                                                                    @if ($replyE2eePayload)
-                                                                        <span
-                                                                            wire:key="reply-e2ee-{{ $message->id }}-{{ $replyTarget->id }}"
-                                                                            wire:ignore
-                                                                            data-e2ee-msg="{{ $replyE2eePayload }}"
-                                                                            x-init="decryptEl($el)"
-                                                                        >Pesan terenkripsi end-to-end</span>
-                                                                    @else
-                                                                        Pesan terenkripsi end-to-end
-                                                                    @endif
+                                                                    <span class="italic opacity-80">Pesan terenkripsi versi lama</span>
                                                                 @elseif (filled($replyTarget->body))
                                                                     {{ \Illuminate\Support\Str::limit($replyTarget->body, 90) }}
                                                                 @elseif (filled($replyTarget->attachment_name))
@@ -1234,20 +923,7 @@
                                                     {{-- Isi Teks --}}
                                                     @if (filled($message->body))
                                                         @if ($message->is_encrypted)
-                                                            @php
-                                                                $msgE2eePayload = $buildE2eePayload($message, $activeConversation, '', 0);
-                                                            @endphp
-                                                            @if ($msgE2eePayload)
-                                                                <p
-                                                                    wire:key="msg-e2ee-{{ $message->id }}"
-                                                                    wire:ignore
-                                                                    data-e2ee-msg="{{ $msgE2eePayload }}"
-                                                                    x-init="decryptEl($el)"
-                                                                    class="text-[13px] leading-relaxed whitespace-pre-wrap break-words"
-                                                                >Pesan terenkripsi end-to-end</p>
-                                                            @else
-                                                                <p class="text-[12px] italic opacity-80">Pesan terenkripsi (kunci tidak tersedia)</p>
-                                                            @endif
+                                                            <p class="text-[12px] italic opacity-80">Pesan terenkripsi versi lama</p>
                                                         @else
                                                             <p data-msg-body class="text-[13px] leading-relaxed whitespace-pre-wrap break-words">{{ $message->body }}</p>
                                                         @endif
@@ -1367,20 +1043,13 @@
 
                                 {{-- Composer Input --}}
                                 <div
-                                    class="shrink-0 bg-white dark:bg-[#151B24] border-t border-black/[0.06] dark:border-white/[0.08] p-3 space-y-2"
+                                    class="pkt-chat-composer shrink-0 bg-white dark:bg-[#151B24] border-t border-black/[0.06] dark:border-white/[0.08] p-3 space-y-2"
                                     x-on:livewire-upload-start="upload.active = true; upload.progress = 10"
                                     x-on:livewire-upload-progress="upload.progress = Math.max(10, Math.min(100, Number($event.detail.progress || 0)))"
                                     x-on:livewire-upload-finish="upload.progress = 100; setTimeout(() => { upload.active = false; upload.progress = 0; }, 220)"
                                     x-on:livewire-upload-cancel="upload.active = false; upload.progress = 0; upload.fileName = ''"
                                     x-on:livewire-upload-error="upload.active = false; upload.progress = 0; upload.fileName = ''"
                                 >
-                                    <div
-                                        x-show="e2ee.error !== ''"
-                                        x-cloak
-                                        class="pkt-chat-error-shake px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300"
-                                        x-text="e2ee.error"
-                                    ></div>
-
                                     @if ($feedbackError !== '')
                                         <div class="pkt-chat-error-shake px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs text-rose-700 dark:text-rose-300">
                                             {{ $feedbackError }}
@@ -1403,19 +1072,7 @@
                                                 </div>
                                                 <div class="text-slate-600 dark:text-slate-300 truncate">
                                                     @if ($replyToMessage->is_encrypted && filled($replyToMessage->body))
-                                                        @php
-                                                            $composerReplyE2ee = $buildE2eePayload($replyToMessage, $activeConversation, '', 100);
-                                                        @endphp
-                                                        @if ($composerReplyE2ee)
-                                                            <span
-                                                                wire:key="composer-reply-e2ee-{{ $replyToMessage->id }}"
-                                                                wire:ignore
-                                                                data-e2ee-msg="{{ $composerReplyE2ee }}"
-                                                                x-init="decryptEl($el)"
-                                                            >Pesan terenkripsi end-to-end</span>
-                                                        @else
-                                                            Pesan terenkripsi end-to-end
-                                                        @endif
+                                                        <span class="italic opacity-80">Pesan terenkripsi versi lama</span>
                                                     @elseif (filled($replyToMessage->body))
                                                         {{ \Illuminate\Support\Str::limit($replyToMessage->body, 100) }}
                                                     @else
@@ -1529,13 +1186,11 @@
                                         <textarea
                                             wire:ignore
                                             x-ref="messageInput"
-                                            x-model="draftBody"
-                                            x-init="$nextTick(() => autoResizeTextarea())"
+                                            x-init="$nextTick(() => scheduleResizeTextarea())"
                                             rows="1"
                                             placeholder="Tulis pesan..."
-                                            x-on:input="hasDraftText = $event.target.value.trim().length > 0; autoResizeTextarea(); handleTypingInput($event.target.value)"
-                                            x-on:keyup="autoResizeTextarea()"
-                                            x-on:paste="$nextTick(() => autoResizeTextarea())"
+                                            x-on:input="handleComposerInput($el)"
+                                            x-on:paste="$nextTick(() => handleComposerInput($el))"
                                             x-on:blur="$wire.stopTyping()"
                                             x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); submitMessage(); }"
                                             class="pkt-chat-scroll flex-1 resize-none min-h-[40px] max-h-40 overflow-y-hidden leading-5 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
@@ -1960,21 +1615,8 @@
 
                 @if ($confirmDeleteType === 'message' && $confirmDeleteMessage && filled($confirmDeleteMessage->body))
                     <div class="mt-3.5 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border-l-2 border-rose-500/70 text-xs text-slate-700 dark:text-slate-200 break-words">
-                        @if ($confirmDeleteMessage->is_encrypted && $activeConversation)
-                            @php
-                                $deleteSnippetPayload = $buildE2eePayload($confirmDeleteMessage, $activeConversation, '', 90);
-                            @endphp
-                            @if ($deleteSnippetPayload)
-                                <span
-                                    wire:key="del-snip-e2ee-{{ $confirmDeleteMessage->id }}"
-                                    wire:ignore
-                                    data-e2ee-msg="{{ $deleteSnippetPayload }}"
-                                    x-init="decryptEl($el)"
-                                    class="line-clamp-2"
-                                >Pesan terenkripsi end-to-end</span>
-                            @else
-                                <span class="line-clamp-2">Pesan terenkripsi end-to-end</span>
-                            @endif
+                        @if ($confirmDeleteMessage->is_encrypted)
+                            <span class="line-clamp-2 italic opacity-80">Pesan terenkripsi versi lama</span>
                         @else
                             <span class="line-clamp-2">{{ \Illuminate\Support\Str::limit($confirmDeleteMessage->body, 90) }}</span>
                         @endif

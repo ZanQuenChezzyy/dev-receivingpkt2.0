@@ -617,13 +617,13 @@ it('registers E2EE keypairs, increments key version on reset, and never leaks an
     expect($res1['ok'])->toBeTrue()->and($res1['keyVersion'])->toBe(1)
         ->and($res2['ok'])->toBeTrue()->and($res2['keyVersion'])->toBe(2);
 
-    // Saat Alice membuka chat dengan Bob, kunci otomatis (PKTK2:) langsung disiapkan tanpa membocorkan backup kunci privat Bob
-    $component = Livewire::test(ChatDrawer::class)
+    // Saat ChatDrawer dibuka, backup kunci privat Bob tidak pernah bocor dan kunci publik tetap aman di service
+    Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
         ->assertDontSee('BOB_SECRET_WRAPPED_PRIVATE_KEY');
 
-    $bobAutoKey = UserChatKey::query()->where('user_id', $bob->id)->firstOrFail();
-    $otherChatKey = $component->viewData('otherChatKey');
+    $bobAutoKey = app(InternalChatService::class)->ensureAutoManagedUserKey($bob);
+    $otherChatKey = $bobAutoKey->toPublicPayload();
     expect($bobAutoKey->encrypted_private_key)->toStartWith('PKTK2:')
         ->and($otherChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
         ->and($otherChatKey['fingerprint'])->toBe($bobAutoKey->fingerprint)
@@ -644,16 +644,26 @@ it('stores client-encrypted message ciphertext verbatim and encrypts attachments
 
     $conversation = $service->findOrCreateDirectConversation($alice, $bob);
 
-    // Kirim pesan terenkripsi melalui Livewire ChatDrawer
+    // ChatDrawer mengirim pesan langsung sebagai teks biasa tanpa overhead enkripsi browser
     $this->actingAs($alice);
     $fakeCipher = base64_encode('ciphertext-rahasia-xyz');
     $fakeIv = base64_encode(random_bytes(12));
     Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
-        ->call('sendMessage', $fakeCipher, $fakeIv, 1, 1, 1)
+        ->call('sendMessage', 'Pesan teks langsung')
         ->assertHasNoErrors();
 
-    $msg = ChatMessage::query()->latest('id')->firstOrFail();
+    $plainMsg = ChatMessage::query()->latest('id')->firstOrFail();
+    expect($plainMsg->is_encrypted)->toBeFalse()
+        ->and($plainMsg->body)->toBe('Pesan teks langsung');
+
+    // Service backend tetap dapat menyimpan ciphertext terenkripsi bila dipanggil langsung
+    $msg = $service->sendMessage($conversation, $alice, $fakeCipher, null, null, [
+        'iv' => $fakeIv,
+        'version' => 1,
+        'sender_key_version' => 1,
+        'recipient_key_version' => 1,
+    ]);
     expect($msg->is_encrypted)->toBeTrue()
         ->and($msg->body)->toBe($fakeCipher)
         ->and($msg->encryption_iv)->toBe($fakeIv)
@@ -894,37 +904,29 @@ it('renders ChatDrawer with a single root div element so Livewire listeners alwa
         ->and($openHtml)->not->toStartWith('<script');
 });
 
-it('auto-provisions ECDH P-256 keys for both participants with zero PIN prompts and serves own key safely via /internal-chat/e2ee/my-key', function (): void {
+it('auto-provisions ECDH P-256 keys via service and serves own key safely via /internal-chat/e2ee/my-key while ChatDrawer opens instantly without E2EE blockers', function (): void {
     $service = app(InternalChatService::class);
     $alice = createChatUser('Alice Auto', 'alice-auto@example.test');
     $bob = createChatUser('Bob Auto', 'bob-auto@example.test');
 
-    // Bob belum pernah membuka Chat Internal sama sekali
     expect(UserChatKey::query()->count())->toBe(0);
 
     $this->actingAs($alice);
-    $component = Livewire::test(ChatDrawer::class)
+    Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
         ->assertDontSee('Atur PIN Enkripsi')
         ->assertDontSee('Masukkan PIN Enkripsi')
-        ->assertDontSee('Menunggu pengguna mengatur PIN');
+        ->assertDontSee('Menyiapkan enkripsi otomatis')
+        ->assertDontSee('e2ee-script', false)
+        ->assertDontSee('syncE2eeState', false);
 
-    // Kedua peserta langsung punya kunci otomatis PKTK2:
-    $aliceKey = UserChatKey::query()->where('user_id', $alice->id)->firstOrFail();
-    $bobKey = UserChatKey::query()->where('user_id', $bob->id)->firstOrFail();
+    // Backend helper & endpoint tetap tersedia dan aman untuk kompatibilitas
+    $aliceKey = $service->ensureAutoManagedUserKey($alice);
+    $bobKey = $service->ensureAutoManagedUserKey($bob);
 
     expect($aliceKey->encrypted_private_key)->toStartWith('PKTK2:')
         ->and($bobKey->encrypted_private_key)->toStartWith('PKTK2:')
         ->and($aliceKey->id)->toBe($service->ensureAutoManagedUserKey($alice)->id);
-
-    // Tidak ada private_key_jwk / encrypted_private_key di snapshot/view Livewire
-    $myChatKey = $component->viewData('myChatKey');
-    $otherChatKey = $component->viewData('otherChatKey');
-    expect($myChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
-        ->and($myChatKey)->not->toHaveKey('encrypted_private_key')
-        ->and($myChatKey)->not->toHaveKey('private_key_jwk')
-        ->and($otherChatKey)->toHaveKeys(['public_key_jwk', 'key_version', 'fingerprint'])
-        ->and($otherChatKey)->not->toHaveKey('encrypted_private_key');
 
     // Guest ditolak
     auth()->logout();
@@ -1095,39 +1097,53 @@ it('renders delete conversation button and resets both participants active room 
         ->assertSet('lastSeenMessageId', 0);
 });
 
-it('protects decrypted E2EE message nodes from Livewire polling overwrites and populates chatKey relation on first render', function (): void {
+it('optimizes typing responsiveness by removing client E2EE, batching online presence, and skipping idle poll renders', function (): void {
     $service = app(InternalChatService::class);
-    $alice = createChatUser('Alice E2eeDom', 'alice-e2eedom@example.test');
-    $bob = createChatUser('Bob E2eeDom', 'bob-e2eedom@example.test');
+    $alice = createChatUser('Alice Fast', 'alice-fast@example.test');
+    $bob = createChatUser('Bob Fast', 'bob-fast@example.test');
+    $charlie = createChatUser('Charlie Offline', 'charlie-fast@example.test');
+
+    Cache::put('user-is-online-'.$bob->id, true, now()->addMinutes(5));
+
+    $onlineMap = $service->resolveOnlineUserMap([$alice->id, $bob->id, $charlie->id], (int) $alice->id);
+    expect($onlineMap)->toHaveKey($alice->id)
+        ->and($onlineMap)->toHaveKey($bob->id)
+        ->and($onlineMap)->not->toHaveKey($charlie->id);
 
     $conversation = $service->findOrCreateDirectConversation($alice, $bob);
-    $firstMsg = $service->sendMessage($conversation, $alice, base64_encode('cipher-1'), null, null, [
-        'iv' => base64_encode(random_bytes(12)),
-        'version' => 1,
-        'sender_key_version' => 1,
-        'recipient_key_version' => 1,
-    ]);
-    $replyMsg = $service->sendMessage($conversation, $bob, base64_encode('cipher-2'), null, $firstMsg->id, [
-        'iv' => base64_encode(random_bytes(12)),
-        'version' => 1,
-        'sender_key_version' => 1,
-        'recipient_key_version' => 1,
-    ]);
-
-    expect(UserChatKey::query()->count())->toBe(0);
 
     $this->actingAs($alice);
-    $html = Livewire::test(ChatDrawer::class)
+    $drawer = Livewire::test(ChatDrawer::class)
         ->call('openChat', $bob->id)
-        ->assertSee("Livewire.hook('morphed'", false)
-        ->assertSee('data-e2ee-msg=', false)
-        ->assertSee('wire:key="conv-prev-'.$conversation->id.'-'.$replyMsg->id.'"', false)
-        ->assertSee('wire:key="msg-e2ee-'.$firstMsg->id.'"', false)
-        ->assertSee('wire:key="reply-e2ee-'.$replyMsg->id.'-'.$firstMsg->id.'"', false)
-        ->html();
+        ->assertDontSee('data-e2ee-msg=', false)
+        ->assertDontSee('x-model="draftBody"', false)
+        ->assertSee('wire:poll.visible.4000ms="pollActive"', false)
+        ->assertSee('handleComposerInput($el)', false)
+        ->assertSee('pkt-chat-composer', false)
+        ->assertSee('pkt-chat-row-opt', false)
+        ->call('sendMessage', 'Pesan cepat tanpa lag')
+        ->assertSee('Pesan cepat tanpa lag');
 
-    expect($html)->toContain('wire:key="msg-e2ee-'.$firstMsg->id.'"')
-        ->and($html)->toContain('wire:ignore')
-        ->and(UserChatKey::query()->where('user_id', $alice->id)->exists())->toBeTrue()
-        ->and(UserChatKey::query()->where('user_id', $bob->id)->exists())->toBeTrue();
+    $stored = ChatMessage::query()->where('conversation_id', $conversation->id)->latest('id')->firstOrFail();
+    expect($stored->body)->toBe('Pesan cepat tanpa lag')
+        ->and($stored->is_encrypted)->toBeFalse();
+
+    // Poll pertama mengisi signature, poll berikutnya yang identik tetap stabil
+    $drawer->call('pollActive');
+    $sigAfterFirstPoll = (string) $drawer->get('lastPollSignature');
+    expect($sigAfterFirstPoll)->not->toBe('');
+
+    $drawer->call('pollActive')
+        ->assertSet('lastPollSignature', $sigAfterFirstPoll);
+
+    // Saat lawan bicara mengirim pesan baru atau mengetik, signature langsung berubah & merender ulang
+    $service->setTyping($conversation, $bob);
+    $drawer->call('pollActive')
+        ->assertSet('wasOtherTyping', true);
+    expect((string) $drawer->get('lastPollSignature'))->not->toBe($sigAfterFirstPoll);
+
+    $newMsg = $service->sendMessage($conversation, $bob, 'Balasan langsung tampil');
+    $drawer->call('pollActive')
+        ->assertSet('lastSeenMessageId', (int) $newMsg->id)
+        ->assertSee('Balasan langsung tampil');
 });

@@ -43,6 +43,12 @@ class ChatDrawer extends Component
 
     public int $lastSeenMessageId = 0;
 
+    public int $lastOtherReadMessageId = 0;
+
+    public int $lastTrashedMessageCount = 0;
+
+    public string $lastPollSignature = '';
+
     public bool $wasOtherTyping = false;
 
     public string $feedbackError = '';
@@ -69,6 +75,7 @@ class ChatDrawer extends Component
         $this->sanitizePendingAttachment();
 
         $this->feedbackError = '';
+        $this->lastPollSignature = '';
 
         if ($userId !== null && $userId !== (int) $user->id) {
             $this->isOpen = true;
@@ -109,6 +116,7 @@ class ChatDrawer extends Component
     public function toggleExpand(): void
     {
         $this->isExpanded = ! $this->isExpanded;
+        $this->lastPollSignature = '';
     }
 
     public function backToList(): void
@@ -117,6 +125,9 @@ class ChatDrawer extends Component
         $this->wasOtherTyping = false;
         $this->activeConversationId = null;
         $this->replyToMessageId = null;
+        $this->lastOtherReadMessageId = 0;
+        $this->lastTrashedMessageCount = 0;
+        $this->lastPollSignature = '';
         $this->cancelDeleteConfirm();
         $this->clearAttachment();
         $this->feedbackError = '';
@@ -209,6 +220,9 @@ class ChatDrawer extends Component
 
         $this->activeConversationId = (int) $conversation->id;
         $this->wasOtherTyping = false;
+        $this->lastOtherReadMessageId = 0;
+        $this->lastTrashedMessageCount = 0;
+        $this->lastPollSignature = '';
         $this->messagesLimit = 30;
         $this->replyToMessageId = null;
         $this->cancelDeleteConfirm();
@@ -227,6 +241,7 @@ class ChatDrawer extends Component
     public function loadOlderMessages(): void
     {
         $this->messagesLimit += 30;
+        $this->lastPollSignature = '';
     }
 
     public function setReplyTo(int $messageId): void
@@ -242,17 +257,20 @@ class ChatDrawer extends Component
 
         if ($exists) {
             $this->replyToMessageId = $messageId;
+            $this->lastPollSignature = '';
         }
     }
 
     public function cancelReply(): void
     {
         $this->replyToMessageId = null;
+        $this->lastPollSignature = '';
     }
 
     public function clearAttachment(): void
     {
         $this->attachment = null;
+        $this->lastPollSignature = '';
         $this->resetValidation(['attachment']);
     }
 
@@ -279,32 +297,22 @@ class ChatDrawer extends Component
         return false;
     }
 
-    public function sendMessage(
-        ?string $encryptedBody = null,
-        ?string $encryptionIv = null,
-        ?int $encryptionVersion = null,
-        ?int $senderKeyVersion = null,
-        ?int $recipientKeyVersion = null,
-    ): void {
+    public function sendMessage(?string $body = null): void
+    {
         $user = Auth::user();
         if (! $user instanceof User || $this->activeConversationId === null) {
             return;
         }
 
         $this->feedbackError = '';
+        $this->lastPollSignature = '';
 
         $hadMissingAttachment = $this->sanitizePendingAttachment();
-        $isClientEncrypted = $encryptedBody !== null && trim($encryptedBody) !== '';
-        $bodyToSend = $isClientEncrypted ? trim($encryptedBody) : $this->messageBody;
+        $bodyToSend = $body !== null ? trim($body) : trim($this->messageBody);
+        $this->messageBody = $bodyToSend;
 
-        if ($hadMissingAttachment && trim((string) $bodyToSend) === '') {
+        if ($hadMissingAttachment && $bodyToSend === '') {
             $this->feedbackError = 'Lampiran sementara sudah tidak tersedia. Silakan pilih file kembali.';
-
-            return;
-        }
-
-        if ($isClientEncrypted && blank($encryptionIv)) {
-            $this->feedbackError = 'Parameter enkripsi pesan tidak lengkap. Muat ulang halaman lalu coba kembali.';
 
             return;
         }
@@ -319,7 +327,7 @@ class ChatDrawer extends Component
             'attachment.mimes' => 'Format lampiran harus berupa JPG, PNG, WEBP, PDF, Excel, Word, atau CSV.',
         ]);
 
-        if (trim((string) $bodyToSend) === '' && $this->attachment === null) {
+        if ($bodyToSend === '' && $this->attachment === null) {
             $this->feedbackError = 'Tulis pesan atau pilih lampiran terlebih dahulu.';
 
             return;
@@ -332,13 +340,6 @@ class ChatDrawer extends Component
             return;
         }
 
-        $encryptionPayload = $isClientEncrypted ? [
-            'iv' => (string) $encryptionIv,
-            'version' => (int) ($encryptionVersion ?? InternalChatService::ENCRYPTION_VERSION),
-            'sender_key_version' => $senderKeyVersion,
-            'recipient_key_version' => $recipientKeyVersion,
-        ] : null;
-
         try {
             $message = app(InternalChatService::class)->sendMessage(
                 conversation: $conversation,
@@ -346,7 +347,7 @@ class ChatDrawer extends Component
                 body: $bodyToSend,
                 attachment: $this->attachment instanceof UploadedFile ? $this->attachment : null,
                 replyToId: $this->replyToMessageId,
-                encryption: $encryptionPayload,
+                encryption: null,
             );
         } catch (AuthorizationException|InvalidArgumentException $e) {
             $this->feedbackError = $e->getMessage();
@@ -358,6 +359,7 @@ class ChatDrawer extends Component
         $this->attachment = null;
         $this->replyToMessageId = null;
         $this->lastSeenMessageId = (int) $message->id;
+        $this->lastPollSignature = '';
 
         $this->dispatch('internal-chat-unread-updated');
         $this->dispatch('internal-chat-scroll-bottom');
@@ -437,6 +439,7 @@ class ChatDrawer extends Component
             $this->replyToMessageId = null;
         }
 
+        $this->lastPollSignature = '';
         $this->dispatch('internal-chat-unread-updated');
     }
 
@@ -456,6 +459,7 @@ class ChatDrawer extends Component
         $this->confirmDeleteId = (int) $message->id;
         $this->confirmDeleteName = '';
         $this->confirmDeleteHasAttachment = filled($message->attachment_name);
+        $this->lastPollSignature = '';
     }
 
     public function promptDeleteConversation(?int $conversationId = null): void
@@ -481,6 +485,7 @@ class ChatDrawer extends Component
         $this->confirmDeleteId = (int) $conversation->id;
         $this->confirmDeleteName = (string) ($other?->name ?? 'pengguna ini');
         $this->confirmDeleteHasAttachment = false;
+        $this->lastPollSignature = '';
     }
 
     public function cancelDeleteConfirm(): void
@@ -489,6 +494,7 @@ class ChatDrawer extends Component
         $this->confirmDeleteId = null;
         $this->confirmDeleteName = '';
         $this->confirmDeleteHasAttachment = false;
+        $this->lastPollSignature = '';
     }
 
     public function confirmPendingDelete(): void
@@ -546,12 +552,15 @@ class ChatDrawer extends Component
             $this->activeConversationId = null;
             $this->replyToMessageId = null;
             $this->lastSeenMessageId = 0;
+            $this->lastOtherReadMessageId = 0;
+            $this->lastTrashedMessageCount = 0;
             $this->wasOtherTyping = false;
             $this->messageBody = '';
             $this->clearAttachment();
             $this->feedbackError = '';
         }
 
+        $this->lastPollSignature = '';
         $this->dispatch('internal-chat-unread-updated');
     }
 
@@ -569,44 +578,86 @@ class ChatDrawer extends Component
         $chatService = app(InternalChatService::class);
         $chatService->touchOnlinePresence($user);
         $chatService->pruneExpiredAttachmentsIfDue();
-        $this->sanitizePendingAttachment();
+        $hadStaleAttachment = $this->sanitizePendingAttachment();
 
-        if ($this->activeConversationId === null) {
-            $this->dispatch('internal-chat-unread-updated');
-
-            return;
-        }
-
-        $conversation = ChatConversation::query()->find($this->activeConversationId);
-        if (! $conversation instanceof ChatConversation || ! $conversation->hasParticipant((int) $user->id)) {
-            $this->activeConversationId = null;
-            $this->replyToMessageId = null;
-            $this->lastSeenMessageId = 0;
-            $this->wasOtherTyping = false;
-            $this->cancelDeleteConfirm();
-            $this->dispatch('internal-chat-unread-updated');
+        if (! $chatService->hasChatTables()) {
+            $this->skipRender();
 
             return;
         }
 
-        $latestId = (int) ($conversation->last_message_id ?? 0);
-        if ($latestId > $this->lastSeenMessageId) {
-            $chatService->markAsRead($conversation, $user);
-            $this->lastSeenMessageId = $latestId;
-            $this->dispatch('internal-chat-unread-updated');
-            $this->dispatch('internal-chat-scroll-bottom');
+        $latestGlobalMsgId = (int) (ChatConversation::query()
+            ->forUser((int) $user->id)
+            ->max('last_message_id') ?? 0);
+        $totalUnread = $chatService->getTotalUnreadCount($user);
+
+        $latestId = 0;
+        $otherReadId = 0;
+        $isNowTyping = false;
+        $trashedCount = 0;
+
+        if ($this->activeConversationId !== null) {
+            $conversation = ChatConversation::query()->find($this->activeConversationId);
+            if (! $conversation instanceof ChatConversation || ! $conversation->hasParticipant((int) $user->id)) {
+                $this->activeConversationId = null;
+                $this->replyToMessageId = null;
+                $this->lastSeenMessageId = 0;
+                $this->lastOtherReadMessageId = 0;
+                $this->lastTrashedMessageCount = 0;
+                $this->wasOtherTyping = false;
+                $this->lastPollSignature = '';
+                $this->cancelDeleteConfirm();
+                $this->dispatch('internal-chat-unread-updated');
+
+                return;
+            }
+
+            $latestId = (int) ($conversation->last_message_id ?? 0);
+            if ($latestId > $this->lastSeenMessageId) {
+                $chatService->markAsRead($conversation, $user);
+                $this->lastSeenMessageId = $latestId;
+                $totalUnread = $chatService->getTotalUnreadCount($user);
+                $this->dispatch('internal-chat-unread-updated');
+                $this->dispatch('internal-chat-scroll-bottom');
+            }
+
+            $otherUserId = (int) $conversation->user_one_id === (int) $user->id
+                ? (int) $conversation->user_two_id
+                : (int) $conversation->user_one_id;
+            $otherReadId = (int) ($conversation->otherLastReadMessageIdFor((int) $user->id) ?? 0);
+            $isNowTyping = $chatService->isTyping($conversation, $otherUserId);
+            $trashedCount = (int) ChatMessage::onlyTrashed()
+                ->where('conversation_id', $conversation->id)
+                ->count();
+
+            if ($isNowTyping && ! $this->wasOtherTyping) {
+                $this->dispatch('internal-chat-scroll-bottom');
+            }
+
+            $this->wasOtherTyping = $isNowTyping;
+            $this->lastOtherReadMessageId = $otherReadId;
+            $this->lastTrashedMessageCount = $trashedCount;
         }
 
-        $otherUserId = (int) $conversation->user_one_id === (int) $user->id
-            ? (int) $conversation->user_two_id
-            : (int) $conversation->user_one_id;
-        $isNowTyping = $chatService->isTyping($conversation, $otherUserId);
+        $signature = implode('|', [
+            $this->activeConversationId ?? 0,
+            $latestId,
+            $otherReadId,
+            $isNowTyping ? 1 : 0,
+            $trashedCount,
+            $latestGlobalMsgId,
+            $totalUnread,
+            $this->confirmDeleteType ?? '',
+            $this->confirmDeleteId ?? 0,
+        ]);
 
-        if ($isNowTyping && ! $this->wasOtherTyping) {
-            $this->dispatch('internal-chat-scroll-bottom');
+        if (! $hadStaleAttachment && $this->lastPollSignature !== '' && $this->lastPollSignature === $signature) {
+            $this->skipRender();
+
+            return;
         }
 
-        $this->wasOtherTyping = $isNowTyping;
+        $this->lastPollSignature = $signature;
     }
 
     protected function resolveMemberProfileUrl(User $user): ?string
@@ -621,8 +672,8 @@ class ChatDrawer extends Component
     public function render(): View
     {
         $user = Auth::user();
-        $hasTables = Schema::hasTable('chat_conversations') && Schema::hasTable('chat_messages');
-        $hasE2eeTables = Schema::hasTable('user_chat_keys');
+        $chatService = app(InternalChatService::class);
+        $hasTables = $chatService->hasChatTables();
 
         /** @var Collection<int, ChatConversation> $conversations */
         $conversations = collect();
@@ -639,8 +690,7 @@ class ChatDrawer extends Component
         $totalUnread = 0;
         $isOtherTyping = false;
         $pendingAttachment = null;
-        $myChatKey = null;
-        $otherChatKey = null;
+        $onlineUserMap = [];
 
         $this->sanitizePendingAttachment();
         if ($this->attachment instanceof UploadedFile) {
@@ -666,22 +716,7 @@ class ChatDrawer extends Component
         }
 
         if ($this->isOpen && $user instanceof User && $hasTables) {
-            $chatService = app(InternalChatService::class);
-            if ($hasE2eeTables) {
-                $myKeyModel = $chatService->ensureAutoManagedUserKey($user);
-                $user->setRelation('chatKey', $myKeyModel);
-                $myChatKey = $myKeyModel->toPublicPayload();
-            }
-
             $conversations = $chatService->listConversationsForUser($user, $this->search);
-            if ($hasE2eeTables) {
-                foreach ($conversations as $conv) {
-                    $participant = $conv->otherParticipant((int) $user->id);
-                    if ($participant instanceof User && $participant->chatKey === null) {
-                        $participant->setRelation('chatKey', $chatService->ensureAutoManagedUserKey($participant));
-                    }
-                }
-            }
             $totalUnread = $chatService->getTotalUnreadCount($user);
 
             $existingOtherUserIds = $conversations
@@ -692,24 +727,21 @@ class ChatDrawer extends Component
 
             $availableUsers = $chatService->listAvailableUsers($user, $this->search, $existingOtherUserIds);
 
-            if ($this->activeConversationId !== null) {
-                $candidateWith = ['userOne.roles', 'userTwo.roles'];
-                if ($hasE2eeTables) {
-                    $candidateWith[] = 'userOne.chatKey';
-                    $candidateWith[] = 'userTwo.chatKey';
-                }
+            $allOnlineCheckIds = array_merge(
+                $existingOtherUserIds,
+                $availableUsers->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            );
 
+            if ($this->activeConversationId !== null) {
                 $candidate = ChatConversation::query()
-                    ->with($candidateWith)
+                    ->with(['userOne.roles', 'userTwo.roles'])
                     ->find($this->activeConversationId);
 
                 if ($candidate instanceof ChatConversation && $candidate->hasParticipant((int) $user->id)) {
                     $activeConversation = $candidate;
                     $otherUser = $candidate->otherParticipant((int) $user->id);
-                    if ($hasE2eeTables && $otherUser instanceof User) {
-                        $otherKeyModel = $chatService->ensureAutoManagedUserKey($otherUser);
-                        $otherUser->setRelation('chatKey', $otherKeyModel);
-                        $otherChatKey = $otherKeyModel->toPublicPayload();
+                    if ($otherUser instanceof User) {
+                        $allOnlineCheckIds[] = (int) $otherUser->id;
                     }
                     $isOtherTyping = $otherUser instanceof User
                         ? $chatService->isTyping($candidate, (int) $otherUser->id)
@@ -742,6 +774,8 @@ class ChatDrawer extends Component
                     $this->activeConversationId = null;
                 }
             }
+
+            $onlineUserMap = $chatService->resolveOnlineUserMap($allOnlineCheckIds, (int) $user->id);
         }
 
         $confirmDeleteMessage = null;
@@ -766,9 +800,7 @@ class ChatDrawer extends Component
             'totalUnread' => $totalUnread,
             'isOtherTyping' => $isOtherTyping,
             'pendingAttachment' => $pendingAttachment,
-            'hasE2eeTables' => $hasE2eeTables,
-            'myChatKey' => $myChatKey,
-            'otherChatKey' => $otherChatKey,
+            'onlineUserMap' => $onlineUserMap,
             'confirmDeleteMessage' => $confirmDeleteMessage,
         ]);
     }

@@ -38,6 +38,13 @@ class InternalChatService
     public const AUTO_KEY_SALT = 'auto-v2';
 
     /**
+     * Request-level cache for confirmed existing tables (only caches true values).
+     *
+     * @var array<string, bool>
+     */
+    protected static array $tableExistsCache = [];
+
+    /**
      * @var list<string>
      */
     public const ALLOWED_ATTACHMENT_MIMES = [
@@ -388,9 +395,93 @@ class InternalChatService
         return $deletedMessages;
     }
 
+    public function hasChatTables(): bool
+    {
+        return $this->tableExists('chat_conversations') && $this->tableExists('chat_messages');
+    }
+
+    protected function tableExists(string $table): bool
+    {
+        if (self::$tableExistsCache[$table] ?? false) {
+            return true;
+        }
+
+        if (Schema::hasTable($table)) {
+            self::$tableExistsCache[$table] = true;
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolves online presence for a batch of user IDs with at most 2 cache/DB lookups.
+     *
+     * @param  list<int>  $userIds
+     * @return array<int, true>
+     */
+    public function resolveOnlineUserMap(array $userIds, int $currentUserId = 0, int $minutes = 5): array
+    {
+        $online = [];
+
+        if ($currentUserId > 0) {
+            $online[$currentUserId] = true;
+        }
+
+        $uniqueIds = array_values(array_unique(array_filter(
+            array_map('intval', $userIds),
+            fn (int $id): bool => $id > 0 && $id !== $currentUserId,
+        )));
+
+        if ($uniqueIds === []) {
+            return $online;
+        }
+
+        $cacheKeys = [];
+        foreach ($uniqueIds as $id) {
+            $cacheKeys[$id] = 'user-is-online-'.$id;
+        }
+
+        $cachedValues = Cache::many(array_values($cacheKeys));
+        $remainingIds = [];
+
+        foreach ($cacheKeys as $id => $cacheKey) {
+            if (! empty($cachedValues[$cacheKey])) {
+                $online[$id] = true;
+            } else {
+                $remainingIds[] = $id;
+            }
+        }
+
+        if ($remainingIds !== [] && config('session.driver') === 'database') {
+            try {
+                $sessionOnlineIds = Cache::remember('online_user_ids', 30, function () use ($minutes): array {
+                    return DB::table('sessions')
+                        ->whereNotNull('user_id')
+                        ->where('last_activity', '>=', now()->subMinutes($minutes)->timestamp)
+                        ->pluck('user_id')
+                        ->map(fn ($id): int => (int) $id)
+                        ->all();
+                });
+
+                $sessionOnlineLookup = array_fill_keys($sessionOnlineIds, true);
+                foreach ($remainingIds as $id) {
+                    if (isset($sessionOnlineLookup[$id])) {
+                        $online[$id] = true;
+                    }
+                }
+            } catch (\Throwable) {
+                // Abaikan bila tabel sessions tidak tersedia.
+            }
+        }
+
+        return $online;
+    }
+
     public function getTotalUnreadCount(User $user): int
     {
-        if (! Schema::hasTable('chat_conversations') || ! Schema::hasTable('chat_messages')) {
+        if (! $this->hasChatTables()) {
             return 0;
         }
 
@@ -419,27 +510,21 @@ class InternalChatService
      */
     public function listConversationsForUser(User $user, string $search = ''): Collection
     {
-        if (! Schema::hasTable('chat_conversations') || ! Schema::hasTable('chat_messages')) {
+        if (! $this->hasChatTables()) {
             return collect();
         }
 
         $userId = (int) $user->id;
         $trimmedSearch = trim(strtolower($search));
 
-        $withRelations = [
-            'userOne.roles',
-            'userTwo.roles',
-            'lastMessage.sender',
-        ];
-        if (Schema::hasTable('user_chat_keys')) {
-            $withRelations[] = 'userOne.chatKey';
-            $withRelations[] = 'userTwo.chatKey';
-        }
-
         $conversations = ChatConversation::query()
             ->forUser($userId)
             ->whereNotNull('last_message_id')
-            ->with($withRelations)
+            ->with([
+                'userOne.roles',
+                'userTwo.roles',
+                'lastMessage.sender',
+            ])
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
             ->get();
