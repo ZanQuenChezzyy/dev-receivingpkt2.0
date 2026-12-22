@@ -253,3 +253,20 @@ test('alpine flight video engine supports scroll-scrubbed mp4 clips over hd dior
     expect($css)->toContain('#alpine-flight')
         ->and($css)->toContain('alpine-editorial-hero');
 });
+
+test('alur kerja panel uses balanced bento grid in lite mode while keeping 3d waypoint layout intact', function (): void {
+    $response = $this->get('/');
+
+    $response->assertOk()
+        ->assertSee('alpine-flow-item--flow-1', false)
+        ->assertSee('alpine-flow-item--flow-3', false)
+        ->assertSee('alpine-flow-item--flow-5', false)
+        ->assertSee('alpine-flow-steps', false)
+        ->assertSee('alpine-light-accent', false);
+
+    $css = file_get_contents(resource_path('css/immersive.css'));
+    expect($css)->toContain('grid-template-columns: repeat(12, minmax(0, 1fr));')
+        ->and($css)->toContain('html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3')
+        ->and($css)->toContain('html.immersive-active .alpine-light-accent')
+        ->and($css)->toContain('html.immersive-active .alpine-flow-stack');
+});

@@ -407,22 +407,111 @@ html.immersive-active.dark .glass-panel {
     }
 }
 
+/* Bento Grid 5 tahap khusus Mode Ringan (2 + 1 unggulan horizontal + 2); Mode 3D tetap waypoint 1-per-1 gedung */
 .alpine-flow-stack {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
-    gap: 1rem;
+    gap: 1.25rem;
+}
+
+html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item,
+html:not(.immersive-active) .alpine-flow-stack .alpine-flow-card,
+html.immersive-off .alpine-flow-stack .alpine-flow-item,
+html.immersive-off .alpine-flow-stack .alpine-flow-card {
+    height: 100%;
+}
+
+html:not(.immersive-active) .alpine-flow-stack .alpine-flow-card,
+html.immersive-off .alpine-flow-stack .alpine-flow-card {
+    justify-content: flex-start;
+}
+
+@media (min-width: 640px) {
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-steps,
+    html.immersive-off .alpine-flow-stack .alpine-flow-steps {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.625rem;
+        padding-top: 0;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-steps > *,
+    html.immersive-off .alpine-flow-stack .alpine-flow-steps > * {
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        margin-block-start: 0 !important;
+        margin-block-end: 0 !important;
+        height: 100%;
+    }
 }
 
 @media (min-width: 768px) {
-    .alpine-flow-stack {
+    html:not(.immersive-active) .alpine-flow-stack,
+    html.immersive-off .alpine-flow-stack {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item--flow-3 {
+        grid-column: 1 / -1;
     }
 }
 
-@media (min-width: 1280px) {
-    .alpine-flow-stack {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+@media (min-width: 1024px) {
+    html:not(.immersive-active) .alpine-flow-stack,
+    html.immersive-off .alpine-flow-stack {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
     }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item {
+        grid-column: span 6;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item--flow-3 {
+        grid-column: span 12;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item:not(.alpine-flow-item--flow-3) .alpine-light-preview,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item:not(.alpine-flow-item--flow-3) .alpine-light-preview {
+        aspect-ratio: 16 / 7;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-card,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-card {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        grid-template-rows: 1fr auto;
+        gap: 1rem 1.5rem;
+        align-items: start;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-intro,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-intro {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-footer,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-footer {
+        grid-column: 1;
+        grid-row: 2;
+        align-self: end;
+    }
+
+    html:not(.immersive-active) .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-steps,
+    html.immersive-off .alpine-flow-stack .alpine-flow-item--flow-3 .alpine-flow-steps {
+        grid-column: 2;
+        grid-row: 1 / -1;
+        align-self: center;
+        padding-top: 0;
+    }
+}
+
+html.immersive-active .alpine-light-accent {
+    display: none;
 }
 
 html.immersive-active .alpine-unit-flow-grid,

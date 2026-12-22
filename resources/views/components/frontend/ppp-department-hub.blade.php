@@ -499,10 +499,12 @@
                     data-stop-rail="{{ $flow['rail'] }}"
                     data-stop-stat="{{ $flow['stat'] }}"
                     data-stop-stat-label="{{ $flow['statLabel'] }}"
-                    class="alpine-waypoint {{ $flow['side'] === 'right' ? 'alpine-waypoint-right' : 'alpine-waypoint-left' }}"
+                    class="alpine-waypoint alpine-flow-item alpine-flow-item--{{ $flow['stop'] }} {{ $flow['side'] === 'right' ? 'alpine-waypoint-right' : 'alpine-waypoint-left' }}"
                 >
-                    <article x-reveal="{ delay: 40 }" class="alpine-dock-card pkt-bento-card p-5 sm:p-6 flex flex-col justify-between gap-4">
-                        <div class="space-y-3">
+                    <article x-reveal="{ delay: 40 }" class="alpine-dock-card alpine-flow-card pkt-bento-card relative overflow-hidden p-5 sm:p-6 flex flex-col justify-between gap-4">
+                        <div class="alpine-light-accent pointer-events-none absolute inset-x-0 top-0 h-1 {{ $flow['dot'] }}"></div>
+
+                        <div class="alpine-flow-intro space-y-3">
                             <div class="alpine-light-preview overflow-hidden rounded-xl border border-black/[0.06] dark:border-white/[0.08] aspect-[16/9]">
                                 <img src="{{ asset('images/immersive/' . $flow['image']) }}" alt="{{ $flow['building'] }}" loading="lazy" class="w-full h-full object-cover">
                             </div>
@@ -525,25 +527,25 @@
                                     {{ $flow['summary'] }}
                                 </p>
                             </div>
+                        </div>
 
-                            <div class="space-y-2 pt-1">
-                                @foreach ($flow['steps'] as $stepIdx => [$stepTitle, $stepDesc])
-                                    <div class="pkt-bento-tile px-3.5 py-2.5 flex items-start gap-2.5">
-                                        <span class="w-5 h-5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] text-[10px] font-extrabold text-[#10141A] dark:text-white inline-flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                                            {{ $stepIdx + 1 }}
-                                        </span>
-                                        <div class="min-w-0">
-                                            <h4 class="text-xs font-bold text-[#10141A] dark:text-white leading-snug">{{ __($stepTitle) }}</h4>
-                                            <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">{{ __($stepDesc) }}</p>
-                                        </div>
+                        <div class="alpine-flow-steps space-y-2 pt-1">
+                            @foreach ($flow['steps'] as $stepIdx => [$stepTitle, $stepDesc])
+                                <div class="pkt-bento-tile px-3.5 py-2.5 flex items-start gap-2.5">
+                                    <span class="w-5 h-5 rounded-full bg-slate-200/80 dark:bg-white/[0.08] text-[10px] font-extrabold text-[#10141A] dark:text-white inline-flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                                        {{ $stepIdx + 1 }}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <h4 class="text-xs font-bold text-[#10141A] dark:text-white leading-snug">{{ __($stepTitle) }}</h4>
+                                        <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">{{ __($stepDesc) }}</p>
                                     </div>
-                                @endforeach
-                            </div>
+                                </div>
+                            @endforeach
                         </div>
 
                         @if ($flow['stop'] === 'flow-3')
                             @auth
-                                <div class="pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+                                <div class="alpine-flow-footer pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
                                     <a href="#alur-proses" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#F47920] hover:underline">
                                         <span>{{ __('Lihat Diagram Swimlane Detail Receiving (7 Unit & 16 Berkas)') }}</span>
                                         <span aria-hidden="true">&darr;</span>
