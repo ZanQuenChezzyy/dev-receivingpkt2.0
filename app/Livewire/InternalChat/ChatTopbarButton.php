@@ -13,22 +13,29 @@ class ChatTopbarButton extends Component
 {
     public int $unreadCount = 0;
 
+    public bool $initialized = false;
+
     public function mount(): void
     {
         $this->refreshUnreadCount();
+        $this->initialized = true;
     }
 
     #[On('internal-chat-unread-updated')]
     public function refreshUnreadCount(): void
     {
         $user = Auth::user();
-        if (! $user instanceof User) {
-            $this->unreadCount = 0;
+        $nextCount = $user instanceof User
+            ? app(InternalChatService::class)->getTotalUnreadCount($user)
+            : 0;
+
+        if ($this->initialized && $nextCount === $this->unreadCount) {
+            $this->skipRender();
 
             return;
         }
 
-        $this->unreadCount = app(InternalChatService::class)->getTotalUnreadCount($user);
+        $this->unreadCount = $nextCount;
     }
 
     public function render(): View

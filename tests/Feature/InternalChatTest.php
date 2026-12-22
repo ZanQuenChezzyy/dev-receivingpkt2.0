@@ -1118,7 +1118,11 @@ it('optimizes typing responsiveness by removing client E2EE, batching online pre
         ->assertDontSee('data-e2ee-msg=', false)
         ->assertDontSee('x-model="draftBody"', false)
         ->assertSee('wire:poll.visible.4000ms="pollActive"', false)
-        ->assertSee('handleComposerInput($el)', false)
+        ->assertSee('handleComposerInput($el, '.$conversation->id.')', false)
+        ->assertSee('wire:key="chat-composer-input-'.$conversation->id.'"', false)
+        ->assertSee('draftsByConv', false)
+        ->assertSee('sendTypingPing', false)
+        ->assertDontSee("\$refs.messageInput.value = '';", false)
         ->assertSee('pkt-chat-composer', false)
         ->assertSee('pkt-chat-row-opt', false)
         ->call('sendMessage', 'Pesan cepat tanpa lag')
@@ -1128,22 +1132,61 @@ it('optimizes typing responsiveness by removing client E2EE, batching online pre
     expect($stored->body)->toBe('Pesan cepat tanpa lag')
         ->and($stored->is_encrypted)->toBeFalse();
 
-    // Poll pertama mengisi signature, poll berikutnya yang identik tetap stabil
-    $drawer->call('pollActive');
-    $sigAfterFirstPoll = (string) $drawer->get('lastPollSignature');
-    expect($sigAfterFirstPoll)->not->toBe('');
+    // Signature sudah di-inisialisasi langsung pada render() sehingga poll pertama pun langsung skipRender()
+    $sigAfterSend = (string) $drawer->get('lastPollSignature');
+    expect($sigAfterSend)->not->toBe('');
 
     $drawer->call('pollActive')
-        ->assertSet('lastPollSignature', $sigAfterFirstPoll);
+        ->assertSet('lastPollSignature', $sigAfterSend);
 
     // Saat lawan bicara mengirim pesan baru atau mengetik, signature langsung berubah & merender ulang
     $service->setTyping($conversation, $bob);
     $drawer->call('pollActive')
         ->assertSet('wasOtherTyping', true);
-    expect((string) $drawer->get('lastPollSignature'))->not->toBe($sigAfterFirstPoll);
+    expect((string) $drawer->get('lastPollSignature'))->not->toBe($sigAfterSend);
 
     $newMsg = $service->sendMessage($conversation, $bob, 'Balasan langsung tampil');
     $drawer->call('pollActive')
         ->assertSet('lastSeenMessageId', (int) $newMsg->id)
         ->assertSee('Balasan langsung tampil');
+});
+
+it('handles lightweight POST /internal-chat/typing pings with participant authorization', function (): void {
+    $service = app(InternalChatService::class);
+    $alice = createChatUser('Alice Ping', 'alice-ping@example.test');
+    $bob = createChatUser('Bob Ping', 'bob-ping@example.test');
+    $charlie = createChatUser('Charlie Ping', 'charlie-ping@example.test');
+
+    $conversation = $service->findOrCreateDirectConversation($alice, $bob);
+
+    // Guest ditolak
+    $this->postJson(route('internal-chat.typing'), [
+        'conversation_id' => $conversation->id,
+        'typing' => true,
+    ])->assertUnauthorized();
+
+    // Non-peserta ditolak 403
+    $this->actingAs($charlie)
+        ->postJson(route('internal-chat.typing'), [
+            'conversation_id' => $conversation->id,
+            'typing' => true,
+        ])
+        ->assertForbidden();
+
+    // Peserta menyalakan & mematikan typing indicator (204 No Content)
+    $this->actingAs($alice)
+        ->postJson(route('internal-chat.typing'), [
+            'conversation_id' => $conversation->id,
+            'typing' => true,
+        ])
+        ->assertNoContent();
+    expect($service->isTyping($conversation, $alice->id))->toBeTrue();
+
+    $this->actingAs($alice)
+        ->postJson(route('internal-chat.typing'), [
+            'conversation_id' => $conversation->id,
+            'typing' => false,
+        ])
+        ->assertNoContent();
+    expect($service->isTyping($conversation, $alice->id))->toBeFalse();
 });

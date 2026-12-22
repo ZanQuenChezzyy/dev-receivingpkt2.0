@@ -39,6 +39,10 @@ Route::get('/internal-chat/e2ee/my-key', [InternalChatAttachmentController::clas
     ->middleware(['web', 'auth'])
     ->name('internal-chat.e2ee.my-key');
 
+Route::post('/internal-chat/typing', [InternalChatAttachmentController::class, 'typing'])
+    ->middleware(['web', 'auth'])
+    ->name('internal-chat.typing');
+
 Route::get('/', Home::class)->name('home');
 
 Route::get('/pengambilan-barang/mir', PublicMaterialIssueForm::class)->name('frontend.mir.create');

@@ -1,7 +1,11 @@
 <div
+    data-typing-url="{{ route('internal-chat.typing') }}"
+    data-csrf-token="{{ csrf_token() }}"
     x-data="{
         lastTypingPingAt: 0,
         _resizeRaf: null,
+        activeConvId: 0,
+        draftsByConv: {},
         closingDrawer: false,
         sending: false,
         justSentPlane: false,
@@ -88,25 +92,74 @@
             if (!el) {
                 return;
             }
+            if (el.value === '') {
+                el.style.height = '40px';
+                el.style.overflowY = 'hidden';
+                return;
+            }
             const maxHeight = 160;
-            el.style.height = 'auto';
+            el.style.height = '40px';
             const scrollH = el.scrollHeight;
-            el.style.height = Math.min(scrollH, maxHeight) + 'px';
+            el.style.height = Math.min(Math.max(scrollH, 40), maxHeight) + 'px';
             el.style.overflowY = scrollH > maxHeight ? 'auto' : 'hidden';
         },
-        handleComposerInput(el) {
+        initComposerInput(el, convId) {
+            const id = Number(convId || 0);
+            this.activeConvId = id;
+            const saved = this.draftsByConv[id] || '';
+            if (el && saved !== '' && el.value === '') {
+                el.value = saved;
+            }
+            const nextHas = String(el?.value || '').trim().length > 0;
+            if (this.hasDraftText !== nextHas) {
+                this.hasDraftText = nextHas;
+            }
+            this.scheduleResizeTextarea();
+        },
+        handleComposerInput(el, convId) {
+            const id = Number(convId || this.activeConvId || 0);
             const val = el ? el.value : '';
+            if (id > 0) {
+                if (val === '') {
+                    delete this.draftsByConv[id];
+                } else {
+                    this.draftsByConv[id] = val;
+                }
+            }
             const nextHas = val.trim().length > 0;
             if (this.hasDraftText !== nextHas) {
                 this.hasDraftText = nextHas;
             }
             this.scheduleResizeTextarea();
-            this.handleTypingInput(val);
+            this.handleTypingInput(val, id);
         },
-        submitMessage() {
+        sendTypingPing(convId, isTyping) {
+            const id = Number(convId || this.activeConvId || 0);
+            const url = this.$root?.dataset?.typingUrl;
+            if (!id || !url) {
+                return;
+            }
+            const csrf = document.querySelector('meta[name=&quot;csrf-token&quot;]')?.content
+                || this.$root?.dataset?.csrfToken
+                || '';
+            fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': csrf,
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ conversation_id: id, typing: Boolean(isTyping) })
+            }).catch(() => {});
+        },
+        submitMessage(convId) {
             if (this.sending || this.upload.active) {
                 return;
             }
+            const id = Number(convId || this.activeConvId || 0);
             const el = this.$refs.messageInput;
             const text = String(el?.value || '').trim();
             const fileName = String(this.upload.fileName || '').trim();
@@ -131,8 +184,12 @@
             if (el) {
                 el.value = '';
             }
+            if (id > 0) {
+                delete this.draftsByConv[id];
+            }
+            this.lastTypingPingAt = 0;
             this.hasDraftText = false;
-            this.scheduleResizeTextarea();
+            this.autoResizeTextarea();
             this.scrollToBottom(true);
 
             $wire.sendMessage(text).finally(() => {
@@ -175,19 +232,19 @@
                 target.classList.remove('pkt-chat-msg-highlight');
             }, 1350);
         },
-        handleTypingInput(val) {
+        handleTypingInput(val, convId) {
             const trimmed = String(val || '').trim();
             if (trimmed === '') {
                 if (this.lastTypingPingAt !== 0) {
                     this.lastTypingPingAt = 0;
-                    setTimeout(() => $wire.stopTyping(), 0);
+                    this.sendTypingPing(convId, false);
                 }
                 return;
             }
             const now = Date.now();
             if (now - this.lastTypingPingAt >= 4000) {
                 this.lastTypingPingAt = now;
-                setTimeout(() => $wire.notifyTyping(), 0);
+                this.sendTypingPing(convId, true);
             }
         },
         openPreview(payload) {
@@ -312,7 +369,7 @@
         }
     }"
     x-on:internal-chat-scroll-bottom.window="scrollToBottom(true)"
-    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; if ($refs.messageInput) { $refs.messageInput.value = ''; } hasDraftText = false; scrollToBottom(true); $nextTick(() => { scheduleResizeTextarea(); $refs.messageInput?.focus(); })"
+    x-on:internal-chat-message-sent.window="lastTypingPingAt = 0; upload.active = false; upload.progress = 0; upload.fileName = ''; pendingMessage = null; scrollToBottom(true); $nextTick(() => { scheduleResizeTextarea(); $refs.messageInput?.focus(); })"
     x-on:keydown.escape.window="if ($wire.confirmDeleteType) { $wire.cancelDeleteConfirm(); } else if (preview.open) { closePreview(); } else if ($wire.isOpen) { closeChatAnimated(); }"
 >
     @if ($isOpen && $currentUser)
@@ -333,7 +390,7 @@
             {{-- Panel Chat --}}
             <div
                 :class="closingDrawer ? ({{ $isExpanded ? 'true' : 'false' }} ? 'pkt-chat-panel-expanded-out' : 'pkt-chat-panel-slide-out') : ({{ $isExpanded ? 'true' : 'false' }} ? 'pkt-chat-panel-expanded' : 'pkt-chat-panel-slide')"
-                class="pkt-chat-panel-in relative z-10 flex flex-col bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl overflow-hidden transition-all duration-300 ease-out {{ $isExpanded ? 'w-full max-w-6xl h-[94vh] sm:h-[88vh] rounded-2xl' : 'w-full max-w-full sm:max-w-[780px] h-full sm:h-[100dvh]' }}"
+                class="pkt-chat-panel-in relative z-10 flex flex-col bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.1] shadow-2xl overflow-hidden transition-[max-width,height,border-radius] duration-200 ease-out {{ $isExpanded ? 'w-full max-w-6xl h-[94vh] sm:h-[88vh] rounded-2xl' : 'w-full max-w-full sm:max-w-[780px] h-full sm:h-[100dvh]' }}"
             >
                 {{-- Top Header Bar --}}
                 <div class="shrink-0 px-4 py-3 border-b border-black/[0.06] dark:border-white/[0.08] bg-slate-50/90 dark:bg-[#10151D] flex items-center justify-between gap-3">
@@ -453,7 +510,7 @@
                                                 wire:key="conv-{{ $conv->id }}"
                                                 wire:click="selectConversation({{ $conv->id }})"
                                                 style="--pkt-i: {{ min($loop->index, 10) }}"
-                                                class="group relative pkt-chat-row-opt pkt-chat-list-item-in w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-all duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
+                                                class="group relative pkt-chat-row-opt pkt-chat-list-item-in w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors duration-150 active:scale-[0.99] cursor-pointer {{ $isSelected ? 'bg-[#0054A6]/10 dark:bg-[#0054A6]/20' : 'hover:bg-slate-50 dark:hover:bg-white/[0.04]' }}"
                                             >
                                                 @if ($isSelected)
                                                     <span class="pkt-chat-active-bar-in absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-[#0054A6] dark:bg-sky-400"></span>
@@ -525,7 +582,7 @@
                                             wire:key="user-{{ $member->id }}"
                                             wire:click="startChatWith({{ $member->id }})"
                                             style="--pkt-i: {{ min($loop->index, 10) }}"
-                                            class="group pkt-chat-row-opt pkt-chat-list-item-in w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-all duration-150 active:scale-[0.99] cursor-pointer"
+                                            class="group pkt-chat-row-opt pkt-chat-list-item-in w-full px-3.5 py-2 flex items-center gap-3 text-left hover:bg-slate-50 dark:hover:bg-white/[0.04] transition-colors duration-150 active:scale-[0.99] cursor-pointer"
                                         >
                                             <div class="pkt-chat-avatar-slot relative shrink-0 w-10 h-10 inline-flex items-center justify-center">
                                                 {!! \App\Support\DeveloperBadgeRenderer::renderAvatar(
@@ -1160,7 +1217,7 @@
                                         </div>
                                     </div>
 
-                                    <form x-on:submit.prevent="submitMessage()" class="flex items-end gap-2">
+                                    <form x-on:submit.prevent="submitMessage({{ $activeConversation->id }})" class="flex items-end gap-2">
                                         <label
                                             title="Lampirkan file (maks. 10 MB, terhapus otomatis setelah 30 menit)"
                                             :class="upload.active
@@ -1183,18 +1240,23 @@
                                             />
                                         </label>
 
-                                        <textarea
+                                        <div
+                                            wire:key="chat-composer-input-{{ $activeConversation->id }}"
                                             wire:ignore
-                                            x-ref="messageInput"
-                                            x-init="$nextTick(() => scheduleResizeTextarea())"
-                                            rows="1"
-                                            placeholder="Tulis pesan..."
-                                            x-on:input="handleComposerInput($el)"
-                                            x-on:paste="$nextTick(() => handleComposerInput($el))"
-                                            x-on:blur="$wire.stopTyping()"
-                                            x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); submitMessage(); }"
-                                            class="pkt-chat-scroll flex-1 resize-none min-h-[40px] max-h-40 overflow-y-hidden leading-5 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
-                                        ></textarea>
+                                            class="flex-1 min-w-0 flex"
+                                        >
+                                            <textarea
+                                                x-ref="messageInput"
+                                                x-init="$nextTick(() => initComposerInput($el, {{ $activeConversation->id }}))"
+                                                rows="1"
+                                                placeholder="Tulis pesan..."
+                                                x-on:input="handleComposerInput($el, {{ $activeConversation->id }})"
+                                                x-on:paste="$nextTick(() => handleComposerInput($el, {{ $activeConversation->id }}))"
+                                                x-on:blur="if (lastTypingPingAt !== 0) { lastTypingPingAt = 0; sendTypingPing({{ $activeConversation->id }}, false); }"
+                                                x-on:keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); submitMessage({{ $activeConversation->id }}); }"
+                                                class="pkt-chat-scroll w-full resize-none min-h-[40px] max-h-40 overflow-y-hidden leading-5 px-3.5 py-2.5 text-sm rounded-xl bg-slate-100/90 dark:bg-white/[0.06] border border-transparent focus:border-[#0054A6] dark:focus:border-sky-400 focus:bg-white dark:focus:bg-[#10151D] text-[#10141A] dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
+                                            ></textarea>
+                                        </div>
 
                                         <button
                                             type="submit"

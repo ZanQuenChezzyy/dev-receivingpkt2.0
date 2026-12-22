@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ChatConversation;
 use App\Models\ChatMessage;
 use App\Models\User;
 use App\Services\DocxPreviewRenderer;
@@ -155,6 +156,32 @@ class InternalChatAttachmentController extends Controller
             'Cache-Control' => 'private, no-store, max-age=0',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function typing(Request $request, InternalChatService $chatService): Response
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'conversation_id' => ['required', 'integer'],
+            'typing' => ['nullable', 'boolean'],
+        ]);
+
+        $conversation = ChatConversation::query()->find((int) $validated['conversation_id']);
+        if (! $conversation instanceof ChatConversation || ! $conversation->hasParticipant((int) $user->id)) {
+            abort(403);
+        }
+
+        if ($request->boolean('typing')) {
+            $chatService->setTyping($conversation, $user);
+        } else {
+            $chatService->clearTyping($conversation, $user);
+        }
+
+        return response()->noContent();
     }
 
     /**

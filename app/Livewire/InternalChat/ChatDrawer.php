@@ -639,8 +639,36 @@ class ChatDrawer extends Component
             $this->lastTrashedMessageCount = $trashedCount;
         }
 
-        $signature = implode('|', [
-            $this->activeConversationId ?? 0,
+        $signature = $this->computePollSignature(
+            $this->activeConversationId,
+            $latestId,
+            $otherReadId,
+            $isNowTyping,
+            $trashedCount,
+            $latestGlobalMsgId,
+            $totalUnread,
+        );
+
+        if (! $hadStaleAttachment && $this->lastPollSignature !== '' && $this->lastPollSignature === $signature) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->lastPollSignature = $signature;
+    }
+
+    protected function computePollSignature(
+        ?int $activeConversationId,
+        int $latestId,
+        int $otherReadId,
+        bool $isNowTyping,
+        int $trashedCount,
+        int $latestGlobalMsgId,
+        int $totalUnread,
+    ): string {
+        return implode('|', [
+            $activeConversationId ?? 0,
             $latestId,
             $otherReadId,
             $isNowTyping ? 1 : 0,
@@ -650,14 +678,6 @@ class ChatDrawer extends Component
             $this->confirmDeleteType ?? '',
             $this->confirmDeleteId ?? 0,
         ]);
-
-        if (! $hadStaleAttachment && $this->lastPollSignature !== '' && $this->lastPollSignature === $signature) {
-            $this->skipRender();
-
-            return;
-        }
-
-        $this->lastPollSignature = $signature;
     }
 
     protected function resolveMemberProfileUrl(User $user): ?string
@@ -776,6 +796,26 @@ class ChatDrawer extends Component
             }
 
             $onlineUserMap = $chatService->resolveOnlineUserMap($allOnlineCheckIds, (int) $user->id);
+
+            $activeLatestId = (int) ($activeConversation?->last_message_id ?? 0);
+            $activeTrashedCount = $activeConversation instanceof ChatConversation
+                ? (int) ChatMessage::onlyTrashed()->where('conversation_id', $activeConversation->id)->count()
+                : 0;
+            $latestGlobalMsgId = (int) ($conversations->max('last_message_id') ?? 0);
+
+            $this->lastSeenMessageId = $activeLatestId;
+            $this->lastOtherReadMessageId = $otherLastReadMessageId;
+            $this->lastTrashedMessageCount = $activeTrashedCount;
+            $this->wasOtherTyping = $isOtherTyping;
+            $this->lastPollSignature = $this->computePollSignature(
+                $activeConversation?->id,
+                $activeLatestId,
+                $otherLastReadMessageId,
+                $isOtherTyping,
+                $activeTrashedCount,
+                $latestGlobalMsgId,
+                $totalUnread,
+            );
         }
 
         $confirmDeleteMessage = null;
