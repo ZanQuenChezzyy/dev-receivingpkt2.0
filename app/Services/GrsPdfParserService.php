@@ -172,6 +172,7 @@ class GrsPdfParserService
         $data = [
             'no_grs' => null,
             'no_rdtv' => null,
+            'no_gr_103' => null,
             'tanggal_release_gr' => null,
             'tanggal_penolakan' => null,
             'delivery_date' => null,
@@ -202,6 +203,11 @@ class GrsPdfParserService
             $data['no_rdtv'] = $m[1];
         } elseif (preg_match('/RETURN\s*DELIVERY\s*TO\s*VENDOR.*?(?:No\.?\s*Document\s*Return|Document\s*Return|Return\s*No\.?)?[\s\S]*?[:\s]*(500\d{7}|\d{10})/si', $text, $m)) {
             $data['no_rdtv'] = $m[1];
+        }
+
+        // 1c. Nomor GR (103) — eksplisit 103 agar tidak tertukar dengan GRS (105) / GR (101)
+        if (preg_match('/(?:Nomor\s*GR\s*\(\s*103\s*\)|No\.?\s*GR\s*\(\s*103\s*\)|GR\s*\(\s*103\s*\)|103\))\s*[:\s]+(500\d{7})/i', $text, $m)) {
+            $data['no_gr_103'] = $m[1];
         }
 
         // 2. Delivery Date (e.g. "Currency 23.11.2026 Delivery Date" atau "Delivery Date : 23.11.2026")
@@ -472,13 +478,21 @@ class GrsPdfParserService
         // meski isi dokumennya berupa gambar — wajib picu OCR jika nomor dokumen / PO / peran belum terbaca.
         $needsOcr = ! $hasCompleteNumbers || $role === 'unknown';
 
+        $verifContentPo = ($verifParsed['no_po_from_filename'] ?? false) || ($verifParsed['detection_source'] ?? 'none') === 'filename'
+            ? null
+            : ($verifParsed['no_po'] ?: null);
+        $contentNoPo = $slipParsed['no_po'] ?: $verifContentPo;
+
         return [
             'role' => $role,
             'jenis' => $jenis,
             'document_code' => $filenameBase !== '' ? $filenameBase : null,
             'no_grs' => $noGrs ?: null,
             'no_rdtv' => $noRdtv ?: null,
+            'no_gr_103' => $verifParsed['no_gr_103'] ?: ($slipParsed['no_gr_103'] ?? null),
             'no_po' => $noPo ?: null,
+            'content_no_po' => $contentNoPo ?: null,
+            'no_po_from_content' => filled($contentNoPo),
             'no_do' => $noDo ?: null,
             'delivery_date' => $slipParsed['delivery_date'] ?: null,
             'tanggal_release_gr' => $slipParsed['tanggal_release_gr'] ?: ($verifParsed['tanggal_release_gr'] ?: null),
@@ -563,6 +577,7 @@ class GrsPdfParserService
             'tanggal_verifikasi' => null,
             'tanggal_release_gr' => null,
             'detection_source' => $detectionSource,
+            'no_po_from_filename' => false,
             'raw_text' => $text,
         ];
 
@@ -733,10 +748,12 @@ class GrsPdfParserService
                     if (preg_match('/(?:po)[^0-9]*(53\d{8}|5000\d{6}|[345]\d{9})/i', $filenameToCheck, $poSpecific)) {
                         if ($poSpecific[1] !== $data['no_grs'] && $poSpecific[1] !== $data['no_rdtv']) {
                             $data['no_po'] = $poSpecific[1];
+                            $data['no_po_from_filename'] = true;
                         }
                     } elseif (preg_match('/(?:^|[^0-9])(53\d{8}|5000\d{6})(?:[^0-9]|$)/', $filenameToCheck, $fnPo)) {
                         if ($fnPo[1] !== $data['no_grs'] && $fnPo[1] !== $data['no_rdtv']) {
                             $data['no_po'] = $fnPo[1];
+                            $data['no_po_from_filename'] = true;
                         }
                     }
                 }

@@ -10,16 +10,866 @@ use App\Models\Vendor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class GrsRdtvProcessingService
 {
+    /** @var array<string, array<string, mixed>> */
+    protected array $parsedUploadMetaCache = [];
+
     public function __construct(
         public InvoicingAssignmentService $assignmentService,
         public GrsPdfParserService $pdfParser,
     ) {}
+
+    /**
+     * Mengekstrak metadata dari isi berkas PDF yang diunggah (tanpa fallback ke nama file)
+     * agar pencocokan DO berbasis isi dokumen akurat dan tidak tertipu salah nama file.
+     *
+     * @return array<string, mixed>
+     */
+    public function extractUploadMetadata(UploadedFile $file): array
+    {
+        $realPath = $file->getRealPath();
+        if (! $realPath || ! is_file($realPath)) {
+            return [];
+        }
+
+        $cacheKey = $realPath.'|'.(@filesize($realPath) ?: 0).'|'.(@filemtime($realPath) ?: 0);
+        if (isset($this->parsedUploadMetaCache[$cacheKey])) {
+            return $this->parsedUploadMetaCache[$cacheKey];
+        }
+
+        $slip = [];
+        $verif = [];
+
+        try {
+            $slip = $this->pdfParser->parse($realPath);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        if (blank($slip['no_gr_103'] ?? null) || blank($slip['no_po'] ?? null)) {
+            try {
+                // Wajib kirim originalFilename = null agar tidak menebak PO dari nama file yang mungkin salah
+                $verif = $this->pdfParser->parseVerifikasiGrs($realPath, null);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        $verifNoPo = ($verif['no_po_from_filename'] ?? false) || ($verif['detection_source'] ?? 'none') === 'filename'
+            ? null
+            : ($verif['no_po'] ?? null);
+
+        $meta = [
+            'no_grs' => $this->firstNonEmpty($slip['no_grs'] ?? null, $verif['no_grs'] ?? null),
+            'no_rdtv' => $this->firstNonEmpty($slip['no_rdtv'] ?? null, $verif['no_rdtv'] ?? null),
+            'no_gr_103' => $this->firstNonEmpty($slip['no_gr_103'] ?? null, $verif['no_gr_103'] ?? null),
+            'no_po' => $this->firstNonEmpty($slip['no_po'] ?? null, $verifNoPo),
+            'no_do' => $this->firstNonEmpty($slip['no_do'] ?? null, $verif['no_do'] ?? null),
+            'tanggal_penerimaan' => $this->normalizeDateYmd($slip['tanggal_penerimaan'] ?? null),
+            'vendor_name' => $this->firstNonEmpty($slip['vendor_name'] ?? null, $verif['vendor_name'] ?? null),
+            'material_code' => $this->firstNonEmpty($slip['material_code'] ?? null),
+            'nama_barang' => $this->firstNonEmpty($slip['nama_barang'] ?? null),
+        ];
+
+        $this->parsedUploadMetaCache[$cacheKey] = $meta;
+
+        return $meta;
+    }
+
+    /**
+     * Mencocokkan berkas GRS/RDTV ke DeliveryOrderReceipt yang tepat berdasarkan nama dokumen,
+     * atau secara otomatis lewat metadata isi PDF (GR 103, PO + No. Surat Jalan, PO + Tanggal Penerimaan,
+     * PO + kesesuaian material, PO tunggal, maupun No. SJ + Tanggal Penerimaan) apabila nama berkas
+     * tidak ditemukan atau salah menunjuk DO dari PO/GR 103 lain.
+     *
+     * @param  array<string, mixed>  $metadata
+     * @return array{
+     *     do: ?DeliveryOrderReceipt,
+     *     original_document_code: string,
+     *     resolved_document_code: string,
+     *     was_auto_renamed: bool,
+     *     was_mismatched_do: bool,
+     *     mismatched_document_code: ?string,
+     *     mismatched_do_pos: array<int, string>,
+     *     match_strategy: 'exact'|'exact_ci'|'gr_103'|'po_and_do'|'po_and_received_date'|'po_and_item_signature'|'po_unique'|'do_and_date'|'not_found'|'ambiguous',
+     *     match_reason: ?string,
+     *     ambiguous_candidates: array<int, string>
+     * }
+     */
+    public function resolveDeliveryOrderForDocument(
+        string $rawDocumentCode,
+        array $metadata = [],
+        ?string $category = null,
+    ): array {
+        $originalCode = $this->stripStoredFilenameSuffix(trim($rawDocumentCode));
+        $noGr103 = trim((string) ($metadata['no_gr_103'] ?? ''));
+        $noPo = trim((string) ($metadata['no_po'] ?? ''));
+        $noDo = trim((string) ($metadata['no_do'] ?? ''));
+        $tanggalPenerimaan = $this->normalizeDateYmd($metadata['tanggal_penerimaan'] ?? null);
+        $vendorName = trim((string) ($metadata['vendor_name'] ?? ''));
+        $materialCode = trim((string) ($metadata['material_code'] ?? ''));
+        $namaBarang = trim((string) ($metadata['nama_barang'] ?? ''));
+        $uploadedDocNo = trim((string) (strtoupper((string) $category) === 'RDTV'
+            ? ($metadata['no_rdtv'] ?? '')
+            : ($metadata['no_grs'] ?? '')));
+
+        $relations = $this->getDoEagerRelations();
+        $hasQr103Column = Schema::hasColumn('delivery_order_receipts', 'qr_103_code');
+
+        $exactDo = null;
+        $exactMatchStrategy = 'exact';
+        if ($originalCode !== '') {
+            $exactDo = DeliveryOrderReceipt::with($relations)
+                ->where('document_code', $originalCode)
+                ->first();
+
+            if (! $exactDo) {
+                $exactDo = DeliveryOrderReceipt::with($relations)
+                    ->whereRaw('LOWER(TRIM(document_code)) = ?', [strtolower($originalCode)])
+                    ->first();
+                if ($exactDo) {
+                    $exactMatchStrategy = 'exact_ci';
+                }
+            }
+        }
+
+        $wasMismatchedDo = false;
+        $mismatchedDocumentCode = null;
+        $mismatchedDoPos = [];
+        $excludedDoId = null;
+
+        if ($exactDo) {
+            $exactDoPos = $this->extractDoPoNumbers($exactDo);
+            $gr103Conflict = $noGr103 !== ''
+                && $hasQr103Column
+                && filled($exactDo->qr_103_code)
+                && ! $this->qr103Matches($exactDo->qr_103_code, $noGr103);
+            $poConflict = $noPo !== ''
+                && $exactDoPos !== []
+                && ! in_array($noPo, $exactDoPos, true);
+
+            if ($gr103Conflict || $poConflict) {
+                $wasMismatchedDo = true;
+                $mismatchedDocumentCode = (string) $exactDo->document_code;
+                $mismatchedDoPos = $exactDoPos;
+                $excludedDoId = $exactDo->id;
+            } else {
+                // Soft conflict: PO sama, tetapi No. Surat Jalan berbeda — hanya alihkan jika ada DO lain di PO yang sama yg cocok persis No. SJ
+                $softDoConflict = $noPo !== ''
+                    && $noDo !== ''
+                    && filled($exactDo->delivery_order_no)
+                    && ! $this->doNumbersMatch($exactDo->delivery_order_no, $noDo);
+
+                if ($softDoConflict) {
+                    $altCandidates = $this->fetchPoCandidateDos($noPo, $relations, $exactDo->id)
+                        ->filter(fn (DeliveryOrderReceipt $cand): bool => $this->doNumbersMatch($cand->delivery_order_no, $noDo)
+                            || $this->documentCodeContainsDoToken($cand->document_code, $noDo))
+                        ->values();
+
+                    if ($altCandidates->count() > 1) {
+                        $altCandidates = $this->narrowCandidates(
+                            $altCandidates,
+                            $tanggalPenerimaan,
+                            $materialCode,
+                            $namaBarang,
+                            $category,
+                            $uploadedDocNo,
+                        );
+                    }
+
+                    if ($altCandidates->count() === 1) {
+                        $altDo = $altCandidates->first();
+
+                        return $this->buildResolutionResult(
+                            do: $altDo,
+                            originalCode: $originalCode,
+                            strategy: 'po_and_do',
+                            reason: "Ditemukan otomatis melalui PO {$noPo} & No. Surat Jalan {$noDo} (nama file sebelumnya menunjuk {$exactDo->document_code})",
+                            wasMismatchedDo: true,
+                            mismatchedDocumentCode: (string) $exactDo->document_code,
+                            mismatchedDoPos: $exactDoPos,
+                        );
+                    }
+                }
+
+                $canonical = (string) ($exactDo->document_code ?: $originalCode);
+
+                return [
+                    'do' => $exactDo,
+                    'original_document_code' => $originalCode,
+                    'resolved_document_code' => $canonical,
+                    'was_auto_renamed' => $canonical !== $originalCode,
+                    'was_mismatched_do' => false,
+                    'mismatched_document_code' => null,
+                    'mismatched_do_pos' => [],
+                    'match_strategy' => $exactMatchStrategy,
+                    'match_reason' => $canonical !== $originalCode
+                        ? "Huruf/spasi nama dokumen disesuaikan dengan {$canonical}"
+                        : null,
+                    'ambiguous_candidates' => [],
+                ];
+            }
+        }
+
+        // Tier 1: Cocokkan lewat Nomor GR (103) -> qr_103_code (paling unik)
+        if ($noGr103 !== '' && $hasQr103Column) {
+            $gr103Candidates = DeliveryOrderReceipt::with($relations)
+                ->whereNotNull('document_code')
+                ->where('document_code', '!=', '')
+                ->where(function (Builder $q) use ($noGr103): void {
+                    $q->where('qr_103_code', $noGr103)
+                        ->orWhere('qr_103_code', 'like', $noGr103.'%');
+                })
+                ->when($excludedDoId !== null, fn (Builder $q) => $q->where('id', '!=', $excludedDoId))
+                ->get()
+                ->filter(function (DeliveryOrderReceipt $cand) use ($noGr103, $noPo): bool {
+                    if (! $this->qr103Matches($cand->qr_103_code, $noGr103)) {
+                        return false;
+                    }
+
+                    if ($noPo !== '') {
+                        $candPos = $this->extractDoPoNumbers($cand);
+                        if ($candPos !== [] && ! in_array($noPo, $candPos, true)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                })
+                ->values();
+
+            if ($gr103Candidates->count() === 1) {
+                return $this->buildResolutionResult(
+                    do: $gr103Candidates->first(),
+                    originalCode: $originalCode,
+                    strategy: 'gr_103',
+                    reason: "Ditemukan otomatis melalui Nomor GR (103) {$noGr103}",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+        }
+
+        // Pool kandidat berdasarkan PO
+        $poCandidates = $noPo !== ''
+            ? $this->fetchPoCandidateDos($noPo, $relations, $excludedDoId)
+            : collect();
+
+        // Tier 2: PO + No. Surat Jalan / DO
+        if ($poCandidates->isNotEmpty() && $noDo !== '') {
+            $byDo = $poCandidates
+                ->filter(fn (DeliveryOrderReceipt $cand): bool => $this->doNumbersMatch($cand->delivery_order_no, $noDo)
+                    || $this->documentCodeContainsDoToken($cand->document_code, $noDo))
+                ->values();
+
+            if ($byDo->count() === 1) {
+                return $this->buildResolutionResult(
+                    do: $byDo->first(),
+                    originalCode: $originalCode,
+                    strategy: 'po_and_do',
+                    reason: "Ditemukan otomatis melalui PO {$noPo} & No. Surat Jalan {$noDo}",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+
+            if ($byDo->count() > 1) {
+                $narrowed = $this->narrowCandidates($byDo, $tanggalPenerimaan, $materialCode, $namaBarang, $category, $uploadedDocNo);
+                if ($narrowed->count() === 1) {
+                    return $this->buildResolutionResult(
+                        do: $narrowed->first(),
+                        originalCode: $originalCode,
+                        strategy: 'po_and_do',
+                        reason: "Ditemukan otomatis melalui PO {$noPo} & No. Surat Jalan {$noDo}",
+                        wasMismatchedDo: $wasMismatchedDo,
+                        mismatchedDocumentCode: $mismatchedDocumentCode,
+                        mismatchedDoPos: $mismatchedDoPos,
+                    );
+                }
+            }
+        }
+
+        // Tier 3: PO + Tanggal Penerimaan
+        if ($poCandidates->isNotEmpty() && $tanggalPenerimaan !== null) {
+            $byDate = $poCandidates
+                ->filter(fn (DeliveryOrderReceipt $cand): bool => $cand->received_date?->toDateString() === $tanggalPenerimaan)
+                ->values();
+
+            if ($byDate->count() === 1) {
+                return $this->buildResolutionResult(
+                    do: $byDate->first(),
+                    originalCode: $originalCode,
+                    strategy: 'po_and_received_date',
+                    reason: "Ditemukan otomatis melalui PO {$noPo} & Tanggal Penerimaan {$tanggalPenerimaan}",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+
+            if ($byDate->count() > 1) {
+                $narrowed = $this->narrowCandidates($byDate, null, $materialCode, $namaBarang, $category, $uploadedDocNo);
+                if ($narrowed->count() === 1) {
+                    return $this->buildResolutionResult(
+                        do: $narrowed->first(),
+                        originalCode: $originalCode,
+                        strategy: 'po_and_received_date',
+                        reason: "Ditemukan otomatis melalui PO {$noPo} & Tanggal Penerimaan {$tanggalPenerimaan}",
+                        wasMismatchedDo: $wasMismatchedDo,
+                        mismatchedDocumentCode: $mismatchedDocumentCode,
+                        mismatchedDoPos: $mismatchedDoPos,
+                    );
+                }
+            }
+        }
+
+        // Tier 4: PO + kesesuaian material
+        if ($poCandidates->count() > 1 && ($materialCode !== '' || $namaBarang !== '')) {
+            $byItem = $this->filterByItemSignature($poCandidates, $materialCode, $namaBarang);
+            if ($byItem->count() === 1) {
+                return $this->buildResolutionResult(
+                    do: $byItem->first(),
+                    originalCode: $originalCode,
+                    strategy: 'po_and_item_signature',
+                    reason: "Ditemukan otomatis melalui PO {$noPo} & kesesuaian material",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+        }
+
+        // Tier 5: Satu-satunya DO untuk PO tersebut (dengan pengaman anti-hijack pengiriman parsial berbeda)
+        if ($poCandidates->count() === 1) {
+            /** @var DeliveryOrderReceipt $single */
+            $single = $poCandidates->first();
+            $doDiffers = $noDo !== ''
+                && filled($single->delivery_order_no)
+                && ! $this->doNumbersMatch($single->delivery_order_no, $noDo);
+
+            $isLikelyDifferentShipment = false;
+            if ($doDiffers) {
+                $dateDiffers = $tanggalPenerimaan !== null
+                    && $single->received_date !== null
+                    && $single->received_date->toDateString() !== $tanggalPenerimaan;
+                $hasDifferentExistingDocNo = $this->doHasDifferentActiveDocNumber($single, $category, $uploadedDocNo);
+                $isLikelyDifferentShipment = $dateDiffers || $hasDifferentExistingDocNo;
+            }
+
+            if (! $isLikelyDifferentShipment) {
+                return $this->buildResolutionResult(
+                    do: $single,
+                    originalCode: $originalCode,
+                    strategy: 'po_unique',
+                    reason: "Ditemukan otomatis melalui satu-satunya DO untuk PO {$noPo}",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+        }
+
+        // Multi-DO PO: sebelum menyatakan ambigu, cek apakah tersisa 1 DO tanpa GRS yang tidak bertentangan dengan No. SJ / Tanggal Penerimaan
+        if ($poCandidates->count() > 1) {
+            $compatibleUnprocessed = $poCandidates
+                ->filter(function (DeliveryOrderReceipt $cand) use ($category, $noDo, $tanggalPenerimaan): bool {
+                    if ($this->doHasActiveCategoryItem($cand, $category)) {
+                        return false;
+                    }
+                    if ($noDo !== '' && filled($cand->delivery_order_no) && ! $this->doNumbersMatch($cand->delivery_order_no, $noDo)) {
+                        return false;
+                    }
+                    if ($tanggalPenerimaan !== null && $cand->received_date !== null && $cand->received_date->toDateString() !== $tanggalPenerimaan) {
+                        return false;
+                    }
+
+                    return true;
+                })
+                ->values();
+
+            if ($compatibleUnprocessed->count() === 1) {
+                $picked = $compatibleUnprocessed->first();
+
+                return $this->buildResolutionResult(
+                    do: $picked,
+                    originalCode: $originalCode,
+                    strategy: 'po_and_item_signature',
+                    reason: "Ditemukan otomatis melalui satu-satunya DO yang belum terproses pada PO {$noPo}",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+
+            $candidateCodes = $poCandidates
+                ->pluck('document_code')
+                ->filter()
+                ->values()
+                ->all();
+
+            return [
+                'do' => null,
+                'original_document_code' => $originalCode,
+                'resolved_document_code' => $originalCode,
+                'was_auto_renamed' => false,
+                'was_mismatched_do' => $wasMismatchedDo,
+                'mismatched_document_code' => $mismatchedDocumentCode,
+                'mismatched_do_pos' => $mismatchedDoPos,
+                'match_strategy' => 'ambiguous',
+                'match_reason' => 'Ditemukan '.count($candidateCodes)." kandidat DO pada PO {$noPo} (".implode(', ', array_slice($candidateCodes, 0, 5)).'), perlu penyesuaian nama berkas secara manual.',
+                'ambiguous_candidates' => $candidateCodes,
+            ];
+        }
+
+        // Tier 6: Fallback tanpa PO menggunakan No. Surat Jalan (>= 4 karakter alfanumerik) + Tanggal Penerimaan
+        $normalizedNoDo = $this->normalizeAlnum($noDo);
+        if ($noPo === '' && strlen($normalizedNoDo) >= 4 && $tanggalPenerimaan !== null) {
+            $byDoDate = DeliveryOrderReceipt::with($relations)
+                ->whereNotNull('document_code')
+                ->where('document_code', '!=', '')
+                ->whereDate('received_date', $tanggalPenerimaan)
+                ->when($excludedDoId !== null, fn (Builder $q) => $q->where('id', '!=', $excludedDoId))
+                ->get()
+                ->filter(fn (DeliveryOrderReceipt $cand): bool => $this->doNumbersMatch($cand->delivery_order_no, $noDo)
+                    || $this->documentCodeContainsDoToken($cand->document_code, $noDo))
+                ->values();
+
+            if ($byDoDate->count() > 1 && $vendorName !== '') {
+                $targetVendor = $this->normalizeVendorSnippet($vendorName);
+                if ($targetVendor !== '') {
+                    $byVendor = $byDoDate->filter(function (DeliveryOrderReceipt $cand) use ($targetVendor): bool {
+                        foreach ($cand->deliveryOrderReceiptDetails as $det) {
+                            $candVendor = $this->normalizeVendorSnippet((string) ($det->purchaseOrderIssued?->vendor_name ?? ''));
+                            if ($candVendor !== '' && (str_contains($candVendor, $targetVendor) || str_contains($targetVendor, $candVendor))) {
+                                return true;
+                            }
+                        }
+
+                        return false;
+                    })->values();
+                    if ($byVendor->isNotEmpty()) {
+                        $byDoDate = $byVendor;
+                    }
+                }
+            }
+
+            if ($byDoDate->count() === 1) {
+                return $this->buildResolutionResult(
+                    do: $byDoDate->first(),
+                    originalCode: $originalCode,
+                    strategy: 'do_and_date',
+                    reason: "Ditemukan otomatis melalui No. Surat Jalan {$noDo} & Tanggal Penerimaan {$tanggalPenerimaan}",
+                    wasMismatchedDo: $wasMismatchedDo,
+                    mismatchedDocumentCode: $mismatchedDocumentCode,
+                    mismatchedDoPos: $mismatchedDoPos,
+                );
+            }
+        }
+
+        $notFoundReason = $wasMismatchedDo
+            ? "Nama berkas '{$originalCode}' terdaftar untuk PO ".($mismatchedDoPos !== [] ? implode(', ', $mismatchedDoPos) : 'lain')
+                .', namun isi dokumen PDF merujuk ke PO '.($noPo !== '' ? $noPo : '-').' yang belum memiliki DO di sistem.'
+            : null;
+
+        return [
+            'do' => null,
+            'original_document_code' => $originalCode,
+            'resolved_document_code' => $originalCode,
+            'was_auto_renamed' => false,
+            'was_mismatched_do' => $wasMismatchedDo,
+            'mismatched_document_code' => $mismatchedDocumentCode,
+            'mismatched_do_pos' => $mismatchedDoPos,
+            'match_strategy' => 'not_found',
+            'match_reason' => $notFoundReason,
+            'ambiguous_candidates' => [],
+        ];
+    }
+
+    /**
+     * @param  array<int, string>  $mismatchedDoPos
+     * @return array{
+     *     do: DeliveryOrderReceipt,
+     *     original_document_code: string,
+     *     resolved_document_code: string,
+     *     was_auto_renamed: bool,
+     *     was_mismatched_do: bool,
+     *     mismatched_document_code: ?string,
+     *     mismatched_do_pos: array<int, string>,
+     *     match_strategy: 'exact'|'exact_ci'|'gr_103'|'po_and_do'|'po_and_received_date'|'po_and_item_signature'|'po_unique'|'do_and_date',
+     *     match_reason: string,
+     *     ambiguous_candidates: array<int, string>
+     * }
+     */
+    protected function buildResolutionResult(
+        DeliveryOrderReceipt $do,
+        string $originalCode,
+        string $strategy,
+        string $reason,
+        bool $wasMismatchedDo = false,
+        ?string $mismatchedDocumentCode = null,
+        array $mismatchedDoPos = [],
+    ): array {
+        $resolvedCode = (string) ($do->document_code ?: $originalCode);
+
+        return [
+            'do' => $do,
+            'original_document_code' => $originalCode,
+            'resolved_document_code' => $resolvedCode,
+            'was_auto_renamed' => $resolvedCode !== $originalCode,
+            'was_mismatched_do' => $wasMismatchedDo,
+            'mismatched_document_code' => $mismatchedDocumentCode,
+            'mismatched_do_pos' => $mismatchedDoPos,
+            'match_strategy' => $strategy,
+            'match_reason' => $reason,
+            'ambiguous_candidates' => [],
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function getDoEagerRelations(): array
+    {
+        $relations = [
+            'deliveryOrderReceiptDetails.purchaseOrderIssued',
+            'grsRdtvItems.grsRdtv',
+            'grsRdtvItems.invoicingReceipt',
+            'qcHistories',
+        ];
+
+        if (Schema::hasTable('delivery_order_receipt_termins')) {
+            $relations[] = 'termins';
+        }
+
+        return $relations;
+    }
+
+    /**
+     * @param  array<int, string>  $relations
+     * @return Collection<int, DeliveryOrderReceipt>
+     */
+    protected function fetchPoCandidateDos(string $noPo, array $relations, ?int $excludedDoId = null): Collection
+    {
+        return DeliveryOrderReceipt::with($relations)
+            ->whereNotNull('document_code')
+            ->where('document_code', '!=', '')
+            ->where(function (Builder $q) use ($noPo): void {
+                $q->whereHas('deliveryOrderReceiptDetails.purchaseOrderIssued', function (Builder $sub) use ($noPo): void {
+                    $sub->where('purchase_order_no', $noPo);
+                })->orWhere('document_code', 'like', $noPo.'-%');
+            })
+            ->when($excludedDoId !== null, fn (Builder $q) => $q->where('id', '!=', $excludedDoId))
+            ->get()
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * @param  Collection<int, DeliveryOrderReceipt>  $candidates
+     * @return Collection<int, DeliveryOrderReceipt>
+     */
+    protected function narrowCandidates(
+        Collection $candidates,
+        ?string $tanggalPenerimaan,
+        string $materialCode,
+        string $namaBarang,
+        ?string $category,
+        string $uploadedDocNo,
+    ): Collection {
+        $pool = $candidates;
+
+        if ($tanggalPenerimaan !== null) {
+            $byDate = $pool->filter(fn (DeliveryOrderReceipt $c): bool => $c->received_date?->toDateString() === $tanggalPenerimaan)->values();
+            if ($byDate->count() === 1) {
+                return $byDate;
+            }
+            if ($byDate->isNotEmpty()) {
+                $pool = $byDate;
+            }
+        }
+
+        if ($materialCode !== '' || $namaBarang !== '') {
+            $byItem = $this->filterByItemSignature($pool, $materialCode, $namaBarang);
+            if ($byItem->count() === 1) {
+                return $byItem;
+            }
+            if ($byItem->isNotEmpty()) {
+                $pool = $byItem;
+            }
+        }
+
+        // Jika nomor GRS/RDTV yang diunggah belum ada di kandidat mana pun, utamakan DO yang belum punya item GRS/RDTV aktif
+        if ($category !== null) {
+            $matchingDocNo = $uploadedDocNo !== ''
+                ? $pool->filter(fn (DeliveryOrderReceipt $c): bool => $this->doHasMatchingActiveDocNumber($c, $category, $uploadedDocNo))->values()
+                : collect();
+
+            if ($matchingDocNo->count() === 1) {
+                return $matchingDocNo;
+            }
+
+            if ($matchingDocNo->isEmpty()) {
+                $unprocessed = $pool->filter(fn (DeliveryOrderReceipt $c): bool => ! $this->doHasActiveCategoryItem($c, $category))->values();
+                if ($unprocessed->count() === 1) {
+                    return $unprocessed;
+                }
+            }
+        }
+
+        return $pool;
+    }
+
+    /**
+     * @param  Collection<int, DeliveryOrderReceipt>  $candidates
+     * @return Collection<int, DeliveryOrderReceipt>
+     */
+    protected function filterByItemSignature(Collection $candidates, string $materialCode, string $namaBarang): Collection
+    {
+        $cleanMat = strtoupper(trim($materialCode));
+        $normDesc = $this->normalizeAlnum($namaBarang);
+        $needleDesc = strlen($normDesc) >= 6 ? substr($normDesc, 0, 24) : '';
+
+        return $candidates->filter(function (DeliveryOrderReceipt $cand) use ($cleanMat, $needleDesc): bool {
+            foreach ($cand->deliveryOrderReceiptDetails as $det) {
+                if ($cleanMat !== '') {
+                    $detMat = strtoupper(trim((string) ($det->material_code ?? $det->purchaseOrderIssued?->material_code ?? '')));
+                    if ($detMat !== '' && $detMat === $cleanMat) {
+                        return true;
+                    }
+                }
+
+                if ($needleDesc !== '') {
+                    $detDesc = $this->normalizeAlnum((string) ($det->description ?? $det->purchaseOrderIssued?->description ?? ''));
+                    if ($detDesc !== '' && (str_contains($detDesc, $needleDesc) || str_contains($needleDesc, substr($detDesc, 0, min(strlen($detDesc), 24))))) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        })->values();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function extractDoPoNumbers(DeliveryOrderReceipt $do): array
+    {
+        $do->loadMissing(['deliveryOrderReceiptDetails.purchaseOrderIssued']);
+
+        return $do->deliveryOrderReceiptDetails
+            ->map(fn ($det): string => trim((string) ($det->purchaseOrderIssued?->purchase_order_no ?? '')))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    protected function doHasActiveCategoryItem(DeliveryOrderReceipt $do, ?string $category): bool
+    {
+        $targetCat = strtoupper(trim((string) ($category ?: 'GRS')));
+        $do->loadMissing(['grsRdtvItems.grsRdtv']);
+
+        return $do->grsRdtvItems->contains(function (GrsRdtvItem $it) use ($targetCat): bool {
+            return $it->grsRdtv !== null
+                && strtoupper((string) $it->grsRdtv->category) === $targetCat
+                && ! empty($it->file_path)
+                && Storage::disk('public')->exists($it->file_path);
+        });
+    }
+
+    protected function doHasDifferentActiveDocNumber(DeliveryOrderReceipt $do, ?string $category, string $uploadedDocNo): bool
+    {
+        $cleanTarget = trim($uploadedDocNo);
+        if ($cleanTarget === '') {
+            return false;
+        }
+
+        $targetCat = strtoupper(trim((string) ($category ?: 'GRS')));
+        $isRdtv = $targetCat === 'RDTV';
+        $do->loadMissing(['grsRdtvItems.grsRdtv', 'grsRdtvItems.invoicingReceipt']);
+
+        foreach ($do->grsRdtvItems as $it) {
+            if ($it->grsRdtv === null || strtoupper((string) $it->grsRdtv->category) !== $targetCat) {
+                continue;
+            }
+            if (empty($it->file_path) || ! Storage::disk('public')->exists($it->file_path)) {
+                continue;
+            }
+
+            $stored = $isRdtv ? $it->invoicingReceipt?->no_rdtv : $it->invoicingReceipt?->no_grs;
+            if (filled($stored) && ! $this->docNoMatchesValue($stored, $cleanTarget)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function doHasMatchingActiveDocNumber(DeliveryOrderReceipt $do, ?string $category, string $uploadedDocNo): bool
+    {
+        $cleanTarget = trim($uploadedDocNo);
+        if ($cleanTarget === '') {
+            return false;
+        }
+
+        $targetCat = strtoupper(trim((string) ($category ?: 'GRS')));
+        $isRdtv = $targetCat === 'RDTV';
+        $do->loadMissing(['grsRdtvItems.grsRdtv', 'grsRdtvItems.invoicingReceipt']);
+
+        foreach ($do->grsRdtvItems as $it) {
+            if ($it->grsRdtv === null || strtoupper((string) $it->grsRdtv->category) !== $targetCat) {
+                continue;
+            }
+            if (empty($it->file_path) || ! Storage::disk('public')->exists($it->file_path)) {
+                continue;
+            }
+
+            $stored = $isRdtv ? $it->invoicingReceipt?->no_rdtv : $it->invoicingReceipt?->no_grs;
+            if (filled($stored) && $this->docNoMatchesValue($stored, $cleanTarget)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function qr103Matches(?string $storedQr103, string $targetGr103): bool
+    {
+        $stored = preg_replace('/\D+/', '', (string) $storedQr103) ?? '';
+        $target = preg_replace('/\D+/', '', $targetGr103) ?? '';
+
+        if ($stored === '' || $target === '') {
+            return false;
+        }
+
+        if ($stored === $target) {
+            return true;
+        }
+
+        // Di database live, qr_103_code sering menyimpan 10 digit GR 103 + 4 digit tahun fiskal (contoh: 50078054712026)
+        if (strlen($target) >= 8 && str_starts_with($stored, $target)) {
+            $diff = strlen($stored) - strlen($target);
+
+            return $diff === 0 || $diff === 4;
+        }
+
+        if (strlen($stored) >= 8 && str_starts_with($target, $stored)) {
+            $diff = strlen($target) - strlen($stored);
+
+            return $diff === 0 || $diff === 4;
+        }
+
+        return false;
+    }
+
+    protected function doNumbersMatch(?string $a, ?string $b): bool
+    {
+        $na = $this->normalizeAlnum($a);
+        $nb = $this->normalizeAlnum($b);
+
+        if ($na === '' || $nb === '') {
+            return false;
+        }
+
+        if ($na === $nb) {
+            return true;
+        }
+
+        if (ctype_digit($na) && ctype_digit($nb)) {
+            $la = ltrim($na, '0');
+            $lb = ltrim($nb, '0');
+
+            return $la !== '' && $la === $lb;
+        }
+
+        return false;
+    }
+
+    protected function documentCodeContainsDoToken(?string $docCode, string $noDo): bool
+    {
+        $target = $this->normalizeAlnum($noDo);
+        if (strlen($target) < 3) {
+            return false;
+        }
+
+        $segments = preg_split('/[-_\/\s]+/', (string) $docCode) ?: [];
+        foreach ($segments as $seg) {
+            if ($this->doNumbersMatch($seg, $noDo)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function normalizeAlnum(?string $value): string
+    {
+        return strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', trim((string) $value)));
+    }
+
+    protected function normalizeVendorSnippet(?string $value): string
+    {
+        $clean = strtoupper(trim((string) $value));
+        $clean = (string) preg_replace('/\b(?:PT|CV|TBK|PERSERO|UD|PD)\b\.?/i', '', $clean);
+
+        return strtolower((string) preg_replace('/[^a-zA-Z0-9]/', '', $clean));
+    }
+
+    protected function normalizeDateYmd(mixed $raw): ?string
+    {
+        if ($raw instanceof \DateTimeInterface) {
+            return $raw->format('Y-m-d');
+        }
+
+        $val = trim((string) $raw);
+        if ($val === '') {
+            return null;
+        }
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $val, $m)) {
+            return checkdate((int) $m[2], (int) $m[3], (int) $m[1])
+                ? sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3])
+                : null;
+        }
+
+        if (preg_match('/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})$/', $val, $m)) {
+            $year = (int) $m[3];
+            if ($year < 100) {
+                $year += 2000;
+            }
+
+            return checkdate((int) $m[2], (int) $m[1], $year)
+                ? sprintf('%04d-%02d-%02d', $year, (int) $m[2], (int) $m[1])
+                : null;
+        }
+
+        try {
+            return Carbon::parse($val)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    protected function firstNonEmpty(mixed ...$values): ?string
+    {
+        foreach ($values as $value) {
+            $clean = trim((string) $value);
+            if ($clean !== '') {
+                return $clean;
+            }
+        }
+
+        return null;
+    }
 
     /**
      * Validasi daftar file GRS atau item RDTV sebelum disimpan.
@@ -30,7 +880,8 @@ class GrsRdtvProcessingService
      *     has_errors: bool,
      *     error_body: ?string,
      *     uploaded_files: array<int, UploadedFile>,
-     *     uploaded_items: array<int, array<string, mixed>>
+     *     uploaded_items: array<int, array<string, mixed>>,
+     *     auto_renamed: array<int, array{original: string, resolved: string, reason: ?string}>
      * }
      */
     public function validateUploads(string $category, array $files = [], array $items = []): array
@@ -39,6 +890,9 @@ class GrsRdtvProcessingService
         $alreadyProcessed = [];
         $duplicateDocuments = [];
         $unposted103Documents = [];
+        $mismatchedDocuments = [];
+        $ambiguousDocuments = [];
+        $autoRenamedDocuments = [];
         $readyDocuments = [];
         $notFoundDocuments = [];
         $seen = [];
@@ -52,21 +906,38 @@ class GrsRdtvProcessingService
                     continue;
                 }
 
-                $documentCode = $this->extractDocumentCode($file);
-                if (in_array($documentCode, $seen, true)) {
-                    $duplicateDocuments[] = $documentCode;
+                $rawDocumentCode = $this->extractDocumentCode($file);
+                $meta = $this->extractUploadMetadata($file);
+                $resolution = $this->resolveDeliveryOrderForDocument($rawDocumentCode, $meta, $category);
+                $documentCode = $resolution['resolved_document_code'];
+                $seenKey = strtolower($documentCode);
+
+                if (in_array($seenKey, $seen, true)) {
+                    $duplicateDocuments[] = $resolution['was_auto_renamed']
+                        ? "{$resolution['original_document_code']} → {$documentCode}"
+                        : $documentCode;
 
                     continue;
                 }
-                $seen[] = $documentCode;
+                $seen[] = $seenKey;
+
+                if ($resolution['do'] !== null && $resolution['was_auto_renamed']) {
+                    $autoRenamedDocuments[] = [
+                        'original' => $resolution['original_document_code'],
+                        'resolved' => $documentCode,
+                        'reason' => $resolution['match_reason'],
+                    ];
+                }
 
                 $this->validateSingleDocument(
-                    $documentCode,
+                    $resolution,
                     $category,
                     $file,
                     $alreadyProcessed,
                     $unposted103Documents,
                     $invalidDocuments,
+                    $mismatchedDocuments,
+                    $ambiguousDocuments,
                     $readyDocuments,
                     $notFoundDocuments,
                 );
@@ -82,21 +953,38 @@ class GrsRdtvProcessingService
                     continue;
                 }
 
-                $documentCode = $this->extractDocumentCode($file);
-                if (in_array($documentCode, $seen, true)) {
-                    $duplicateDocuments[] = $documentCode;
+                $rawDocumentCode = $this->extractDocumentCode($file);
+                $meta = $this->extractUploadMetadata($file);
+                $resolution = $this->resolveDeliveryOrderForDocument($rawDocumentCode, $meta, $category);
+                $documentCode = $resolution['resolved_document_code'];
+                $seenKey = strtolower($documentCode);
+
+                if (in_array($seenKey, $seen, true)) {
+                    $duplicateDocuments[] = $resolution['was_auto_renamed']
+                        ? "{$resolution['original_document_code']} → {$documentCode}"
+                        : $documentCode;
 
                     continue;
                 }
-                $seen[] = $documentCode;
+                $seen[] = $seenKey;
+
+                if ($resolution['do'] !== null && $resolution['was_auto_renamed']) {
+                    $autoRenamedDocuments[] = [
+                        'original' => $resolution['original_document_code'],
+                        'resolved' => $documentCode,
+                        'reason' => $resolution['match_reason'],
+                    ];
+                }
 
                 $this->validateSingleDocument(
-                    $documentCode,
+                    $resolution,
                     $category,
                     $file,
                     $alreadyProcessed,
                     $unposted103Documents,
                     $invalidDocuments,
+                    $mismatchedDocuments,
+                    $ambiguousDocuments,
                     $readyDocuments,
                     $notFoundDocuments,
                 );
@@ -109,6 +997,14 @@ class GrsRdtvProcessingService
         }
 
         $errors = [];
+        if (! empty($mismatchedDocuments)) {
+            $mismatchedUnique = array_unique($mismatchedDocuments);
+            $errors[] = '<b>Nama Dokumen Tidak Sesuai Isi PDF ('.count($mismatchedUnique).'):</b><br>&bull; '.implode('<br>&bull; ', $mismatchedUnique);
+        }
+        if (! empty($ambiguousDocuments)) {
+            $ambiguousUnique = array_unique($ambiguousDocuments);
+            $errors[] = '<b>Ditemukan Lebih dari 1 Kandidat DO ('.count($ambiguousUnique).'):</b><br>&bull; '.implode('<br>&bull; ', $ambiguousUnique);
+        }
         if (! empty($unposted103Documents)) {
             $unposted103Unique = array_unique($unposted103Documents);
             $errors[] = '<b>Belum Post 103 ('.count($unposted103Unique).'):</b><br>&bull; '.implode('<br>&bull; ', $unposted103Unique);
@@ -128,6 +1024,13 @@ class GrsRdtvProcessingService
 
         if (! empty($errors)) {
             $infoMessages = [];
+            if (! empty($autoRenamedDocuments)) {
+                $renamedLines = array_map(
+                    fn (array $r): string => "{$r['original']} → {$r['resolved']}".($r['reason'] ? " ({$r['reason']})" : ''),
+                    $autoRenamedDocuments,
+                );
+                $infoMessages[] = '<b>Nama Dokumen Disesuaikan Otomatis ('.count($autoRenamedDocuments).'):</b><br>&bull; '.implode('<br>&bull; ', $renamedLines);
+            }
             if (! empty($readyDocuments)) {
                 $readyUnique = array_unique($readyDocuments);
                 $infoMessages[] = '<b>Siap Diproses / Belum Terupload di GRS dan RDTV ('.count($readyUnique).'):</b><br>&bull; '.implode('<br>&bull; ', $readyUnique);
@@ -142,6 +1045,7 @@ class GrsRdtvProcessingService
                 'error_body' => implode('<br><br>', array_merge($errors, $infoMessages)),
                 'uploaded_files' => [],
                 'uploaded_items' => [],
+                'auto_renamed' => $autoRenamedDocuments,
             ];
         }
 
@@ -150,6 +1054,7 @@ class GrsRdtvProcessingService
             'error_body' => null,
             'uploaded_files' => $uniqueFiles,
             'uploaded_items' => $uniqueItems,
+            'auto_renamed' => $autoRenamedDocuments,
         ];
     }
 
@@ -158,13 +1063,19 @@ class GrsRdtvProcessingService
      *
      * @param  array<int, UploadedFile>  $uploadedFiles
      * @param  array<int, array{file: UploadedFile, reason: ?string}>  $uploadedItems
-     * @return array{matched: array<int, string>, not_found: array<int, string>, processed_count: int}
+     * @return array{
+     *     matched: array<int, string>,
+     *     not_found: array<int, string>,
+     *     auto_renamed: array<int, array{original: string, resolved: string, reason: ?string}>,
+     *     processed_count: int
+     * }
      */
     public function processUploads(GrsRdtv $grsRdtv, array $uploadedFiles = [], array $uploadedItems = []): array
     {
         $category = $grsRdtv->category;
         $matchedDocs = [];
         $notFoundDocs = [];
+        $autoRenamedDocs = [];
 
         if ($category === 'GRS' && ! empty($uploadedFiles)) {
             foreach ($uploadedFiles as $file) {
@@ -172,9 +1083,12 @@ class GrsRdtvProcessingService
                     continue;
                 }
 
-                $documentCode = $this->extractDocumentCode($file);
-                $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
-                $uploadedNoGrs = $this->extractNoGrsFromUploadedFile($file);
+                $rawDocumentCode = $this->extractDocumentCode($file);
+                $meta = $this->extractUploadMetadata($file);
+                $resolution = $this->resolveDeliveryOrderForDocument($rawDocumentCode, $meta, $category);
+                $do = $resolution['do'];
+                $documentCode = $resolution['resolved_document_code'];
+                $uploadedNoGrs = $this->firstNonEmpty($meta['no_grs'] ?? null);
 
                 if ($do) {
                     $updateDo = ['status' => $category];
@@ -184,6 +1098,14 @@ class GrsRdtvProcessingService
                     }
                     $do->update($updateDo);
                     $matchedDocs[] = $documentCode;
+
+                    if ($resolution['was_auto_renamed']) {
+                        $autoRenamedDocs[] = [
+                            'original' => $resolution['original_document_code'],
+                            'resolved' => $documentCode,
+                            'reason' => $resolution['match_reason'],
+                        ];
+                    }
                 } else {
                     $notFoundDocs[] = $documentCode;
                 }
@@ -219,8 +1141,11 @@ class GrsRdtvProcessingService
                     continue;
                 }
 
-                $documentCode = $this->extractDocumentCode($file);
-                $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
+                $rawDocumentCode = $this->extractDocumentCode($file);
+                $meta = $this->extractUploadMetadata($file);
+                $resolution = $this->resolveDeliveryOrderForDocument($rawDocumentCode, $meta, $category);
+                $do = $resolution['do'];
+                $documentCode = $resolution['resolved_document_code'];
 
                 if ($do) {
                     $do->update([
@@ -229,6 +1154,14 @@ class GrsRdtvProcessingService
                         'delay_notes' => $reason,
                     ]);
                     $matchedDocs[] = $documentCode;
+
+                    if ($resolution['was_auto_renamed']) {
+                        $autoRenamedDocs[] = [
+                            'original' => $resolution['original_document_code'],
+                            'resolved' => $documentCode,
+                            'reason' => $resolution['match_reason'],
+                        ];
+                    }
                 } else {
                     $notFoundDocs[] = $documentCode;
                 }
@@ -257,6 +1190,7 @@ class GrsRdtvProcessingService
         return [
             'matched' => $matchedDocs,
             'not_found' => $notFoundDocs,
+            'auto_renamed' => $autoRenamedDocs,
             'processed_count' => count($matchedDocs) + count($notFoundDocs),
         ];
     }
@@ -335,23 +1269,35 @@ class GrsRdtvProcessingService
      */
     public function replaceItemFile(GrsRdtvItem $item, UploadedFile $file, ?string $reason = null): GrsRdtvItem
     {
+        $item->loadMissing(['grsRdtv', 'deliveryOrderReceipt', 'invoicingReceipt']);
         $oldPath = $item->file_path;
-        $newPath = $this->storeDocumentFile($file, $item->document_code);
+        $targetDocumentCode = $item->document_code;
+        $updateItem = [];
 
-        $updateItem = ['file_path' => $newPath];
         if ($reason !== null) {
             $updateItem['reason'] = $reason;
         }
 
-        // Jika sebelumnya Not Found / belum tertaut ke DO, cek ulang apakah DO kini sudah tersedia
+        // Jika sebelumnya Not Found / belum tertaut ke DO, coba cocokkan otomatis dari nama dokumen maupun isi PDF
         $linkedDo = $item->deliveryOrderReceipt;
         if (! $linkedDo) {
-            $linkedDo = DeliveryOrderReceipt::where('document_code', $item->document_code)->first();
-            if ($linkedDo) {
+            $resolution = $this->resolveDeliveryOrderForDocument(
+                rawDocumentCode: (string) $item->document_code,
+                metadata: $this->extractUploadMetadata($file),
+                category: $item->grsRdtv?->category,
+            );
+
+            if ($resolution['do'] instanceof DeliveryOrderReceipt) {
+                $linkedDo = $resolution['do'];
+                $targetDocumentCode = $resolution['resolved_document_code'];
                 $updateItem['delivery_order_receipt_id'] = $linkedDo->id;
+                $updateItem['document_code'] = $targetDocumentCode;
                 $updateItem['status'] = 'Matched';
             }
         }
+
+        $newPath = $this->storeDocumentFile($file, (string) $targetDocumentCode);
+        $updateItem['file_path'] = $newPath;
 
         $item->update($updateItem);
 
@@ -499,25 +1445,49 @@ class GrsRdtvProcessingService
     /**
      * Validasi satu dokumen terhadap data DeliveryOrderReceipt, QC, Post 103, dan GRS yang aktif.
      *
+     * @param  array<string, mixed>  $resolution
      * @param  array<int, string>  $alreadyProcessed
      * @param  array<int, string>  $unposted103Documents
      * @param  array<int, string>  $invalidDocuments
+     * @param  array<int, string>  $mismatchedDocuments
+     * @param  array<int, string>  $ambiguousDocuments
      * @param  array<int, string>  $readyDocuments
      * @param  array<int, string>  $notFoundDocuments
      */
     protected function validateSingleDocument(
-        string $documentCode,
+        array $resolution,
         string $category,
         UploadedFile $file,
         array &$alreadyProcessed,
         array &$unposted103Documents,
         array &$invalidDocuments,
+        array &$mismatchedDocuments,
+        array &$ambiguousDocuments,
         array &$readyDocuments,
         array &$notFoundDocuments,
     ): void {
-        $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
+        /** @var ?DeliveryOrderReceipt $do */
+        $do = $resolution['do'] ?? null;
+        $documentCode = (string) ($resolution['resolved_document_code'] ?? '');
+        $originalCode = (string) ($resolution['original_document_code'] ?? $documentCode);
+        $displayLabel = ($resolution['was_auto_renamed'] ?? false) && $originalCode !== $documentCode
+            ? "{$originalCode} → {$documentCode}"
+            : $documentCode;
+
         if (! $do) {
-            $notFoundDocuments[] = $documentCode;
+            if (($resolution['match_strategy'] ?? '') === 'ambiguous') {
+                $ambiguousDocuments[] = $originalCode.' — '.($resolution['match_reason'] ?? 'Ditemukan lebih dari satu kandidat DO.');
+
+                return;
+            }
+
+            if ($resolution['was_mismatched_do'] ?? false) {
+                $mismatchedDocuments[] = $originalCode.' — '.($resolution['match_reason'] ?? 'Isi dokumen tidak sesuai dengan DO pada nama berkas.');
+
+                return;
+            }
+
+            $notFoundDocuments[] = $originalCode;
 
             return;
         }
@@ -560,8 +1530,8 @@ class GrsRdtvProcessingService
             ->implode(', ');
 
         $alreadyLabel = $existingDatesInfo !== ''
-            ? "{$documentCode} (Tgl: {$existingDatesInfo})"
-            : $documentCode;
+            ? "{$displayLabel} (Tgl: {$existingDatesInfo})"
+            : $displayLabel;
 
         if ($do->receipt_mode === 'Termin') {
             $totalTermins = $do->termins()->count();
@@ -571,13 +1541,13 @@ class GrsRdtvProcessingService
                 $alreadyProcessed[] = $alreadyLabel;
                 $hasError = true;
             } elseif ($postedTermins <= $grsCount) {
-                $unposted103Documents[] = $documentCode;
+                $unposted103Documents[] = $displayLabel;
                 $hasError = true;
             } else {
                 if (! $this->isDoExemptFromQcKembali($do)) {
                     $qcKembaliCount = $do->qcHistories()->where('status', 'Kembali')->count();
                     if ($qcKembaliCount <= $grsCount) {
-                        $invalidDocuments[] = $documentCode;
+                        $invalidDocuments[] = $displayLabel;
                         $hasError = true;
                     }
                 }
@@ -612,13 +1582,13 @@ class GrsRdtvProcessingService
             }
 
             if (is_null($do->post_103)) {
-                $unposted103Documents[] = $documentCode;
+                $unposted103Documents[] = $displayLabel;
                 $hasError = true;
             } else {
                 if (! $this->isDoExemptFromQcKembali($do)) {
                     $latestQc = $do->qcHistories()->latest('id')->first();
                     if (! $latestQc || $latestQc->status !== 'Kembali') {
-                        $invalidDocuments[] = $documentCode;
+                        $invalidDocuments[] = $displayLabel;
                         $hasError = true;
                     }
                 }
@@ -626,7 +1596,7 @@ class GrsRdtvProcessingService
         }
 
         if (! $hasError) {
-            $readyDocuments[] = $documentCode;
+            $readyDocuments[] = $displayLabel;
         }
     }
 
@@ -635,57 +1605,95 @@ class GrsRdtvProcessingService
      */
     protected function extractNoGrsFromUploadedFile(UploadedFile $file): ?string
     {
-        $realPath = $file->getRealPath();
-        if (! $realPath || ! is_file($realPath)) {
-            return null;
-        }
-
-        try {
-            $parsed = $this->pdfParser->parse($realPath);
-            $noGrs = trim((string) ($parsed['no_grs'] ?? ''));
-
-            return $noGrs !== '' ? $noGrs : null;
-        } catch (\Throwable $e) {
-            report($e);
-
-            return null;
-        }
+        return $this->firstNonEmpty($this->extractUploadMetadata($file)['no_grs'] ?? null);
     }
 
     /**
      * Memeriksa kelayakan 1 kode dokumen terhadap DeliveryOrderReceipt (Post 103, QC Kembali, duplikat GRS vs parsial berbeda)
      * tanpa mengubah status database, untuk kebutuhan Pre-Check upload gabungan.
      *
+     * @param  array<string, mixed>  $metadata
      * @return array{
      *     status: 'ready'|'warning'|'blocked',
      *     reason_code: ?string,
      *     message: string,
      *     do: ?DeliveryOrderReceipt,
-     *     is_distinct_partial: bool
+     *     is_distinct_partial: bool,
+     *     original_document_code: string,
+     *     resolved_document_code: string,
+     *     was_auto_renamed: bool,
+     *     was_mismatched_do: bool,
+     *     mismatched_document_code: ?string,
+     *     match_strategy: string,
+     *     match_reason: ?string,
+     *     ambiguous_candidates: array<int, string>
      * }
      */
     public function inspectDocumentEligibility(
         string $documentCode,
         string $category,
         ?string $uploadedNoGrs = null,
+        array $metadata = [],
     ): array {
-        $do = DeliveryOrderReceipt::with([
-            'deliveryOrderReceiptDetails.purchaseOrderIssued',
-            'grsRdtvItems.grsRdtv',
-            'grsRdtvItems.invoicingReceipt',
-            'qcHistories',
-            'termins',
-        ])->where('document_code', trim($documentCode))->first();
+        if (strtoupper(trim($category)) === 'GRS' && filled($uploadedNoGrs) && blank($metadata['no_grs'] ?? null)) {
+            $metadata['no_grs'] = trim((string) $uploadedNoGrs);
+        }
+
+        $resolution = $this->resolveDeliveryOrderForDocument(
+            rawDocumentCode: $documentCode,
+            metadata: $metadata,
+            category: $category,
+        );
+
+        $baseMeta = [
+            'original_document_code' => $resolution['original_document_code'],
+            'resolved_document_code' => $resolution['resolved_document_code'],
+            'was_auto_renamed' => $resolution['was_auto_renamed'],
+            'was_mismatched_do' => $resolution['was_mismatched_do'],
+            'mismatched_document_code' => $resolution['mismatched_document_code'],
+            'match_strategy' => $resolution['match_strategy'],
+            'match_reason' => $resolution['match_reason'],
+            'ambiguous_candidates' => $resolution['ambiguous_candidates'],
+        ];
+
+        $do = $resolution['do'];
 
         if (! $do) {
+            if ($resolution['match_strategy'] === 'ambiguous') {
+                return [
+                    'status' => 'blocked',
+                    'reason_code' => 'ambiguous_do',
+                    'message' => (string) ($resolution['match_reason'] ?: 'Ditemukan lebih dari satu kandidat DO yang cocok.'),
+                    'do' => null,
+                    'is_distinct_partial' => false,
+                    ...$baseMeta,
+                ];
+            }
+
+            if ($resolution['was_mismatched_do']) {
+                return [
+                    'status' => 'blocked',
+                    'reason_code' => 'mismatched_document_code',
+                    'message' => (string) ($resolution['match_reason'] ?: "Kode dokumen {$documentCode} tidak sesuai dengan isi PDF."),
+                    'do' => null,
+                    'is_distinct_partial' => false,
+                    ...$baseMeta,
+                ];
+            }
+
             return [
                 'status' => 'warning',
                 'reason_code' => 'not_found',
                 'message' => "Kode DO {$documentCode} tidak ditemukan di Penerimaan Barang (tetap bisa tersimpan sebagai Not Found, tanpa Invoice Barang otomatis).",
                 'do' => null,
                 'is_distinct_partial' => false,
+                ...$baseMeta,
             ];
         }
+
+        $autoRenamePrefix = $resolution['was_auto_renamed']
+            ? "Kode dokumen disesuaikan otomatis ({$resolution['original_document_code']} → {$resolution['resolved_document_code']}; {$resolution['match_reason']}). "
+            : '';
 
         $activeGrsItems = $do->grsRdtvItems->filter(function (GrsRdtvItem $it): bool {
             if ($it->grsRdtv === null || $it->grsRdtv->category !== 'GRS') {
@@ -715,9 +1723,10 @@ class GrsRdtvProcessingService
                 return [
                     'status' => 'blocked',
                     'reason_code' => 'already_processed',
-                    'message' => $alreadyLabel,
+                    'message' => $autoRenamePrefix.$alreadyLabel,
                     'do' => $do,
                     'is_distinct_partial' => false,
+                    ...$baseMeta,
                 ];
             }
 
@@ -725,9 +1734,10 @@ class GrsRdtvProcessingService
                 return [
                     'status' => 'blocked',
                     'reason_code' => 'unposted_103',
-                    'message' => 'Belum Post 103 untuk termin berikutnya.',
+                    'message' => $autoRenamePrefix.'Belum Post 103 untuk termin berikutnya.',
                     'do' => $do,
                     'is_distinct_partial' => false,
+                    ...$baseMeta,
                 ];
             }
 
@@ -737,9 +1747,10 @@ class GrsRdtvProcessingService
                     return [
                         'status' => 'blocked',
                         'reason_code' => 'qc_not_returned',
-                        'message' => 'Belum kembali dari QC untuk termin berikutnya.',
+                        'message' => $autoRenamePrefix.'Belum kembali dari QC untuk termin berikutnya.',
                         'do' => $do,
                         'is_distinct_partial' => false,
+                        ...$baseMeta,
                     ];
                 }
             }
@@ -767,9 +1778,10 @@ class GrsRdtvProcessingService
                     return [
                         'status' => 'blocked',
                         'reason_code' => 'already_processed',
-                        'message' => $alreadyLabel,
+                        'message' => $autoRenamePrefix.$alreadyLabel,
                         'do' => $do,
                         'is_distinct_partial' => false,
+                        ...$baseMeta,
                     ];
                 }
             }
@@ -778,9 +1790,10 @@ class GrsRdtvProcessingService
                 return [
                     'status' => 'blocked',
                     'reason_code' => 'unposted_103',
-                    'message' => 'Belum Post 103.',
+                    'message' => $autoRenamePrefix.'Belum Post 103.',
                     'do' => $do,
                     'is_distinct_partial' => false,
+                    ...$baseMeta,
                 ];
             }
 
@@ -790,9 +1803,10 @@ class GrsRdtvProcessingService
                     return [
                         'status' => 'blocked',
                         'reason_code' => 'qc_not_returned',
-                        'message' => 'Belum kembali dari QC.',
+                        'message' => $autoRenamePrefix.'Belum kembali dari QC.',
                         'do' => $do,
                         'is_distinct_partial' => false,
+                        ...$baseMeta,
                     ];
                 }
             }
@@ -801,11 +1815,12 @@ class GrsRdtvProcessingService
         return [
             'status' => 'ready',
             'reason_code' => null,
-            'message' => $isDistinctPartial
+            'message' => $autoRenamePrefix.($isDistinctPartial
                 ? 'Siap diproses (GRS parsial baru dengan No. GRS berbeda).'
-                : 'Siap diproses.',
+                : 'Siap diproses.'),
             'do' => $do,
             'is_distinct_partial' => $isDistinctPartial,
+            ...$baseMeta,
         ];
     }
 

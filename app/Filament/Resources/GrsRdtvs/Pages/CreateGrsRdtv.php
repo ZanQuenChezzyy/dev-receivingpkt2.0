@@ -90,6 +90,14 @@ class CreateGrsRdtv extends CreateRecord
             $body .= '<br><b>Berhasil (Matched - '.count($summary['matched']).'):</b><br>&bull; '.implode('<br>&bull; ', $summary['matched']);
         }
 
+        if (! empty($summary['auto_renamed'])) {
+            $renamedLines = array_map(
+                fn (array $r): string => "{$r['original']} → {$r['resolved']}".($r['reason'] ? " ({$r['reason']})" : ''),
+                $summary['auto_renamed'],
+            );
+            $body .= '<br><br><b>Kode Dokumen Disesuaikan Otomatis ('.count($summary['auto_renamed']).'):</b><br>&bull; '.implode('<br>&bull; ', $renamedLines);
+        }
+
         if (! empty($summary['not_found'])) {
             $body .= '<br><br><b>Tidak Ditemukan (Not Found - '.count($summary['not_found']).'):</b><br>&bull; '.implode('<br>&bull; ', $summary['not_found']);
         }

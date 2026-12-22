@@ -507,6 +507,14 @@
                                                         <span class="font-mono bg-slate-100 dark:bg-white/[0.07] px-1.5 py-0.5 rounded-md text-[10px]" x-text="row.document_code || '-'"></span>
                                                         <span class="tabular-nums" x-text="formatBytes(row.slipFile.size)"></span>
                                                     </div>
+                                                    <template x-if="row.was_auto_renamed && row.original_document_code && row.original_document_code !== row.document_code">
+                                                        <div class="inline-flex flex-wrap items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 border border-sky-500/20" :title="row.auto_rename_reason || ''">
+                                                            <span>Kode DO disesuaikan:</span>
+                                                            <span class="font-mono line-through opacity-70" x-text="row.original_document_code"></span>
+                                                            <span>→</span>
+                                                            <span class="font-mono font-bold" x-text="row.document_code"></span>
+                                                        </div>
+                                                    </template>
                                                     <div class="flex items-center gap-2 pt-0.5">
                                                         <button
                                                             type="button"
@@ -790,6 +798,14 @@
                                     <div class="space-y-1">
                                         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Slip GRS/RDTV</div>
                                         <a :href="row.slipFile.objectUrl" target="_blank" rel="noopener" class="font-semibold text-[#0054A6] dark:text-[#93C5FD] hover:underline break-all block" x-text="row.slipFile.name"></a>
+                                        <template x-if="row.was_auto_renamed && row.original_document_code && row.original_document_code !== row.document_code">
+                                            <div class="inline-flex flex-wrap items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 border border-sky-500/20">
+                                                <span>Kode DO disesuaikan:</span>
+                                                <span class="font-mono line-through opacity-70" x-text="row.original_document_code"></span>
+                                                <span>→</span>
+                                                <span class="font-mono font-bold" x-text="row.document_code"></span>
+                                            </div>
+                                        </template>
                                     </div>
                                 </template>
 
@@ -1107,9 +1123,13 @@
                             role: 'unknown',
                             jenis: 'GRS',
                             document_code: file.name.replace(/\.pdf$/i, ''),
+                            original_document_code: file.name.replace(/\.pdf$/i, ''),
+                            was_auto_renamed: false,
+                            auto_rename_reason: '',
                             filename_matches_do: false,
                             no_grs: '',
                             no_rdtv: '',
+                            no_gr_103: '',
                             no_po: '',
                             no_do: '',
                             vendor_name: '',
@@ -1215,7 +1235,7 @@
                     let lokasi = null;
 
                     if (!text || text.length < 15) {
-                        return { docType, role, grs, rdtv, po, doNum, lokasi };
+                        return { docType, role, grs, rdtv, gr103, po, doNum, lokasi };
                     }
 
                     const isVerif = /VERIFIKASI\s+PENERIMAAN\s+BARANG|VERIFIKASI\s+PENOLAKAN\s+BARANG|Berita\s+Acara\s+(?:Penerimaan|Penolakan)|Status\s+Penerimaan\s+Barang|Nomor\s*:\s*(?:GRS|RDTV)-|Nomor\s*GR\s*\(\s*(?:101|103)\s*\)|Lokasi\s+Penerimaan|Dokumen\s+ini\s+telah\s+disetujui/i.test(text);
@@ -1302,7 +1322,7 @@
                         lokasi = mLoc[1].trim();
                     }
 
-                    return { docType, role, grs, rdtv, po, doNum, lokasi };
+                    return { docType, role, grs, rdtv, gr103, po, doNum, lokasi };
                 },
 
                 cropCanvasRegion(sourceCanvas, yStartRatio, yEndRatio) {
@@ -1348,6 +1368,7 @@
                             detected.role = detected.role || metaDetected.role;
                             detected.grs = detected.grs || metaDetected.grs;
                             detected.rdtv = detected.rdtv || metaDetected.rdtv;
+                            detected.gr103 = detected.gr103 || metaDetected.gr103;
                             detected.po = detected.po || metaDetected.po;
                             detected.doNum = detected.doNum || metaDetected.doNum;
                             detected.lokasi = detected.lokasi || metaDetected.lokasi;
@@ -1360,6 +1381,7 @@
                                 detected.role = detected.role || fullDetected.role;
                                 detected.grs = detected.grs || fullDetected.grs;
                                 detected.rdtv = detected.rdtv || fullDetected.rdtv;
+                                detected.gr103 = detected.gr103 || fullDetected.gr103;
                                 detected.po = detected.po || fullDetected.po;
                                 detected.doNum = detected.doNum || fullDetected.doNum;
                                 detected.lokasi = detected.lokasi || fullDetected.lokasi;
@@ -1400,9 +1422,13 @@
                     fileObj.role = data.role || 'unknown';
                     fileObj.jenis = data.jenis || 'GRS';
                     fileObj.document_code = data.document_code || fileObj.document_code;
+                    fileObj.original_document_code = data.original_document_code || fileObj.original_document_code || fileObj.document_code;
+                    fileObj.was_auto_renamed = Boolean(data.was_auto_renamed);
+                    fileObj.auto_rename_reason = data.auto_rename_reason || '';
                     fileObj.filename_matches_do = Boolean(data.filename_matches_do);
                     fileObj.no_grs = data.no_grs || '';
                     fileObj.no_rdtv = data.no_rdtv || '';
+                    fileObj.no_gr_103 = data.no_gr_103 || '';
                     fileObj.no_po = data.no_po || '';
                     fileObj.no_do = data.no_do || '';
                     fileObj.vendor_name = data.vendor_name || '';
@@ -1443,13 +1469,14 @@
                                         this.activityMessage = 'Memindai teks gambar (OCR): ' + fileObj.name;
                                         try {
                                             const ocrMeta = await this.runClientOcr(fileObj);
-                                            if (ocrMeta.docType || ocrMeta.role || ocrMeta.grs || ocrMeta.rdtv || ocrMeta.po || ocrMeta.lokasi) {
+                                            if (ocrMeta.docType || ocrMeta.role || ocrMeta.grs || ocrMeta.rdtv || ocrMeta.gr103 || ocrMeta.po || ocrMeta.lokasi) {
                                                 data = await this.callInspectEndpoint(fileObj, {
                                                     ocr_done: '1',
                                                     jenis: ocrMeta.docType,
                                                     role: ocrMeta.role,
                                                     no_grs: ocrMeta.grs,
                                                     no_rdtv: ocrMeta.rdtv,
+                                                    no_gr_103: ocrMeta.gr103,
                                                     no_po: ocrMeta.po,
                                                     no_do: ocrMeta.doNum,
                                                     lokasi_penerimaan: ocrMeta.lokasi,
@@ -1504,6 +1531,10 @@
                             is_resending_email: false,
                             resolved_no_po: null,
                             resolved_no_do: null,
+                            resolved_document_code: null,
+                            original_document_code: null,
+                            was_auto_renamed: false,
+                            auto_rename_reason: '',
                             commit_status: 'idle',
                             commit_message: '',
                             email_status: null,
@@ -1601,8 +1632,13 @@
                         const jenis = slip.jenis === 'RDTV' ? 'RDTV' : 'GRS';
                         const noGrs = slip.no_grs || verif?.no_grs || '';
                         const noRdtv = slip.no_rdtv || verif?.no_rdtv || '';
+                        const noGr103 = slip.no_gr_103 || verif?.no_gr_103 || '';
                         const noPo = slip.no_po || verif?.no_po || st.resolved_no_po || '';
                         const noDo = slip.no_do || verif?.no_do || st.resolved_no_do || '';
+                        const effectiveDocCode = st.resolved_document_code || slip.document_code || '';
+                        const originalDocCode = st.original_document_code || slip.original_document_code || slip.document_code || '';
+                        const wasAutoRenamed = Boolean(st.was_auto_renamed || slip.was_auto_renamed);
+                        const autoRenameReason = st.auto_rename_reason || slip.auto_rename_reason || '';
 
                         builtRows.push({
                             row_id: rowId,
@@ -1610,13 +1646,18 @@
                             jenis,
                             slipFile: slip,
                             verifFile: verif,
-                            document_code: slip.document_code || '',
+                            document_code: effectiveDocCode,
+                            original_document_code: originalDocCode,
+                            was_auto_renamed: wasAutoRenamed,
+                            auto_rename_reason: autoRenameReason,
                             no_grs: noGrs,
                             no_rdtv: noRdtv,
+                            no_gr_103: noGr103,
                             no_po: noPo,
                             no_do: noDo,
                             verif_no_grs: verif?.no_grs || '',
                             verif_no_rdtv: verif?.no_rdtv || '',
+                            verif_no_gr_103: verif?.no_gr_103 || '',
                             verif_no_po: verif?.no_po || '',
                             lokasi_penerimaan: verif?.lokasi_penerimaan || slip.lokasi_penerimaan || st.auto_location_name || '',
                             tanggal_penerimaan: slip.tanggal_penerimaan || '',
@@ -1910,10 +1951,12 @@
                             document_code: r.document_code || null,
                             no_grs: r.no_grs || null,
                             no_rdtv: r.no_rdtv || null,
+                            no_gr_103: r.no_gr_103 || null,
                             no_po: r.no_po || null,
                             no_do: r.no_do || null,
                             verif_no_grs: r.verifFile?.no_grs || null,
                             verif_no_rdtv: r.verifFile?.no_rdtv || null,
+                            verif_no_gr_103: r.verifFile?.no_gr_103 || null,
                             verif_no_po: r.verifFile?.no_po || null,
                             lokasi_penerimaan: r.lokasi_penerimaan || null,
                             tanggal_penerimaan: r.tanggal_penerimaan || null,
@@ -1948,6 +1991,14 @@
                                 st.vendor_emails = item.vendor_emails || [];
                                 st.resolved_no_po = item.resolved_no_po || null;
                                 st.resolved_no_do = item.resolved_no_do || null;
+                                if (item.resolved_document_code) {
+                                    st.resolved_document_code = item.resolved_document_code;
+                                }
+                                if (item.original_document_code) {
+                                    st.original_document_code = item.original_document_code;
+                                }
+                                st.was_auto_renamed = Boolean(item.was_auto_renamed);
+                                st.auto_rename_reason = item.auto_rename_reason || '';
 
                                 if (item.status === 'blocked') {
                                     st.selected = false;
@@ -1990,6 +2041,7 @@
                             if (row.reason) formData.append('reason', row.reason);
                             if (row.no_grs) formData.append('no_grs', row.no_grs);
                             if (row.no_rdtv) formData.append('no_rdtv', row.no_rdtv);
+                            if (row.no_gr_103) formData.append('no_gr_103', row.no_gr_103);
                             if (row.no_po) formData.append('no_po', row.no_po);
                             if (row.no_do) formData.append('no_do', row.no_do);
                             if (row.lokasi_penerimaan) formData.append('lokasi_penerimaan', row.lokasi_penerimaan);
@@ -2018,6 +2070,22 @@
                                     st.commit_message = json.message || 'Berhasil disimpan.';
                                     st.email_status = json.email_status || null;
                                     st.saved_receipt_id = json.receipt_id || st.target_receipt_id || null;
+                                    if (json.resolved_document_code) {
+                                        st.resolved_document_code = json.resolved_document_code;
+                                        row.document_code = json.resolved_document_code;
+                                    }
+                                    if (json.original_document_code) {
+                                        st.original_document_code = json.original_document_code;
+                                        row.original_document_code = json.original_document_code;
+                                    }
+                                    if (json.was_auto_renamed !== undefined) {
+                                        st.was_auto_renamed = Boolean(json.was_auto_renamed);
+                                        row.was_auto_renamed = st.was_auto_renamed;
+                                    }
+                                    if (json.auto_rename_reason) {
+                                        st.auto_rename_reason = json.auto_rename_reason;
+                                        row.auto_rename_reason = json.auto_rename_reason;
+                                    }
                                     st.selected = false;
                                 } else {
                                     st.commit_status = 'error';

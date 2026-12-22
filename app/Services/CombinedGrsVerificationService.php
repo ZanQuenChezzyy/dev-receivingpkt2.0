@@ -53,6 +53,7 @@ class CombinedGrsVerificationService
         $clientRole = trim((string) ($clientMetadata['role'] ?? ''));
         $clientNoGrs = trim((string) ($clientMetadata['no_grs'] ?? ''));
         $clientNoRdtv = trim((string) ($clientMetadata['no_rdtv'] ?? ''));
+        $clientNoGr103 = trim((string) ($clientMetadata['no_gr_103'] ?? ''));
         $clientNoPo = trim((string) ($clientMetadata['no_po'] ?? ''));
         $clientNoDo = trim((string) ($clientMetadata['no_do'] ?? ''));
         $clientLokasi = trim((string) ($clientMetadata['lokasi_penerimaan'] ?? ''));
@@ -61,7 +62,9 @@ class CombinedGrsVerificationService
         $jenis = $parsed['jenis'] ?: (in_array($clientJenis, ['GRS', 'RDTV'], true) ? $clientJenis : null);
         $noGrs = $parsed['no_grs'] ?: ($clientNoGrs !== '' ? $clientNoGrs : null);
         $noRdtv = $parsed['no_rdtv'] ?: ($clientNoRdtv !== '' ? $clientNoRdtv : null);
+        $noGr103 = ($parsed['no_gr_103'] ?? null) ?: ($clientNoGr103 !== '' ? $clientNoGr103 : null);
         $noPo = $parsed['no_po'] ?: ($clientNoPo !== '' ? $clientNoPo : null);
+        $contentNoPo = ($parsed['content_no_po'] ?? null) ?: ($clientNoPo !== '' ? $clientNoPo : null);
         $noDo = $parsed['no_do'] ?: ($clientNoDo !== '' ? $clientNoDo : null);
         $lokasi = ($parsed['lokasi_penerimaan'] ?? null) ?: ($clientLokasi !== '' ? $clientLokasi : null);
 
@@ -89,9 +92,56 @@ class CombinedGrsVerificationService
             $jenis = str_contains($role, 'rdtv') ? 'RDTV' : 'GRS';
         }
 
-        // Lengkapi info PO/DO dari DeliveryOrderReceipt jika nama file cocok dengan document_code
+        // Lengkapi info PO/DO & koreksi kode dokumen otomatis jika nama file salah / tidak ditemukan
+        $rawDocumentCode = $documentCode;
+        $resolvedDocumentCode = $documentCode !== '' ? $documentCode : null;
+        $wasAutoRenamed = false;
+        $autoRenameReason = null;
         $doVendorName = null;
-        if ($filenameMatchesDo) {
+
+        if (in_array($role, ['grs_slip', 'rdtv_slip', 'unknown'], true)) {
+            $resolution = $this->processingService->resolveDeliveryOrderForDocument(
+                rawDocumentCode: $rawDocumentCode,
+                metadata: [
+                    'no_po' => $contentNoPo,
+                    'no_do' => $noDo,
+                    'no_gr_103' => $noGr103,
+                    'tanggal_penerimaan' => $parsed['tanggal_penerimaan'] ?? null,
+                    'vendor_name' => $parsed['vendor_name'] ?? null,
+                    'material_code' => $parsed['material_code'] ?? null,
+                    'nama_barang' => $parsed['nama_barang'] ?? null,
+                    'no_grs' => $noGrs,
+                    'no_rdtv' => $noRdtv,
+                ],
+                category: $jenis,
+            );
+
+            if ($resolution['do'] instanceof DeliveryOrderReceipt) {
+                $do = $resolution['do'];
+                $resolvedDocumentCode = $resolution['resolved_document_code'];
+                $filenameMatchesDo = true;
+                $wasAutoRenamed = $resolution['was_auto_renamed'];
+                $autoRenameReason = $resolution['match_reason'];
+
+                if ($role === 'unknown') {
+                    $role = $jenis === 'RDTV' ? 'rdtv_slip' : 'grs_slip';
+                }
+
+                $firstPo = $do->deliveryOrderReceiptDetails->first()?->purchaseOrderIssued;
+                if (blank($contentNoPo) && filled($firstPo?->purchase_order_no)) {
+                    $noPo = $firstPo->purchase_order_no;
+                } elseif (filled($contentNoPo)) {
+                    $noPo = $contentNoPo;
+                }
+                $noDo ??= $do->delivery_order_no ?: null;
+                $doVendorName = $firstPo?->vendor_name;
+            } elseif ($resolution['was_mismatched_do']) {
+                $filenameMatchesDo = false;
+                if (filled($contentNoPo)) {
+                    $noPo = $contentNoPo;
+                }
+            }
+        } elseif ($filenameMatchesDo) {
             $do = DeliveryOrderReceipt::with('deliveryOrderReceiptDetails.purchaseOrderIssued')
                 ->where('document_code', $documentCode)
                 ->first();
@@ -109,12 +159,16 @@ class CombinedGrsVerificationService
 
         return [
             'original_name' => $originalName,
-            'document_code' => $documentCode !== '' ? $documentCode : null,
+            'document_code' => $resolvedDocumentCode,
+            'original_document_code' => $rawDocumentCode !== '' ? $rawDocumentCode : null,
+            'was_auto_renamed' => $wasAutoRenamed,
+            'auto_rename_reason' => $autoRenameReason,
             'filename_matches_do' => $filenameMatchesDo,
             'role' => $role,
             'jenis' => $jenis ?? 'GRS',
             'no_grs' => $noGrs,
             'no_rdtv' => $noRdtv,
+            'no_gr_103' => $noGr103,
             'no_po' => $noPo,
             'no_do' => $noDo,
             'delivery_date' => $parsed['delivery_date'],
@@ -156,10 +210,12 @@ class CombinedGrsVerificationService
             $documentCode = $this->processingService->stripStoredFilenameSuffix(trim((string) ($row['document_code'] ?? '')));
             $noGrs = trim((string) ($row['no_grs'] ?? ''));
             $noRdtv = trim((string) ($row['no_rdtv'] ?? ''));
+            $noGr103 = trim((string) ($row['no_gr_103'] ?? ''));
             $noPo = trim((string) ($row['no_po'] ?? ''));
             $noDo = trim((string) ($row['no_do'] ?? ''));
             $verifNoGrs = trim((string) ($row['verif_no_grs'] ?? ''));
             $verifNoRdtv = trim((string) ($row['verif_no_rdtv'] ?? ''));
+            $verifNoGr103 = trim((string) ($row['verif_no_gr_103'] ?? ''));
             $verifNoPo = trim((string) ($row['verif_no_po'] ?? ''));
             $rowLokasi = trim((string) ($row['lokasi_penerimaan'] ?? ''));
             $rowTanggalPenerimaan = trim((string) ($row['tanggal_penerimaan'] ?? ''));
@@ -255,13 +311,37 @@ class CombinedGrsVerificationService
             $batchDocNo = $jenis === 'RDTV'
                 ? ($noRdtv !== '' ? $noRdtv : $verifNoRdtv)
                 : ($noGrs !== '' ? $noGrs : $verifNoGrs);
-            $dupKey = strtolower($jenis.'|'.$documentCode.'|'.$batchDocNo);
+            $effectiveGr103 = $noGr103 !== '' ? $noGr103 : $verifNoGr103;
+
+            $eligibility = $this->processingService->inspectDocumentEligibility(
+                documentCode: $documentCode,
+                category: $jenis,
+                uploadedNoGrs: $jenis === 'GRS' && $noGrs !== '' ? $noGrs : null,
+                metadata: [
+                    'no_po' => $noPo !== '' ? $noPo : $verifNoPo,
+                    'no_do' => $noDo,
+                    'no_gr_103' => $effectiveGr103,
+                    'tanggal_penerimaan' => $rowTanggalPenerimaan,
+                    'vendor_name' => $rowVendorName,
+                    'material_code' => $rowMaterialCode,
+                    'nama_barang' => $rowNamaBarang,
+                    'no_grs' => $noGrs !== '' ? $noGrs : $verifNoGrs,
+                    'no_rdtv' => $noRdtv !== '' ? $noRdtv : $verifNoRdtv,
+                ],
+            );
+
+            $resolvedDocCode = (string) ($eligibility['resolved_document_code'] ?? $documentCode);
+            $originalDocCode = (string) ($eligibility['original_document_code'] ?? $documentCode);
+            $wasAutoRenamed = (bool) ($eligibility['was_auto_renamed'] ?? false);
+            $autoRenameReason = $eligibility['match_reason'] ?? null;
+
+            $dupKey = strtolower($jenis.'|'.$resolvedDocCode.'|'.$batchDocNo);
             $docNoKey = $batchDocNo !== '' ? strtolower($jenis.'|'.$batchDocNo) : null;
 
             if (isset($seenDocCodes[$dupKey]) || ($docNoKey !== null && isset($seenDocNumbers[$docNoKey]))) {
                 $dupLabel = $docNoKey !== null && isset($seenDocNumbers[$docNoKey])
                     ? "No. {$jenis} {$batchDocNo}"
-                    : "berkas {$documentCode}";
+                    : "berkas {$resolvedDocCode}";
 
                 $results[] = [
                     'row_id' => $rowId,
@@ -273,6 +353,10 @@ class CombinedGrsVerificationService
                     'vendor_emails' => [],
                     'resolved_no_po' => $noPo ?: null,
                     'resolved_no_do' => $noDo ?: null,
+                    'original_document_code' => $originalDocCode,
+                    'resolved_document_code' => $resolvedDocCode,
+                    'was_auto_renamed' => $wasAutoRenamed,
+                    'auto_rename_reason' => $autoRenameReason,
                     'has_slip' => true,
                 ];
 
@@ -282,12 +366,6 @@ class CombinedGrsVerificationService
             if ($docNoKey !== null) {
                 $seenDocNumbers[$docNoKey] = true;
             }
-
-            $eligibility = $this->processingService->inspectDocumentEligibility(
-                documentCode: $documentCode,
-                category: $jenis,
-                uploadedNoGrs: $jenis === 'GRS' && $noGrs !== '' ? $noGrs : null,
-            );
 
             $do = $eligibility['do'];
             $firstPo = $do?->deliveryOrderReceiptDetails?->first()?->purchaseOrderIssued;
@@ -381,7 +459,7 @@ class CombinedGrsVerificationService
                     $reasonCode = 'attach_slip_to_existing';
                     $messages = ["No. {$jenis} {$effectiveDocNo} sudah terdaftar pada Invoice Barang #{$existingByDocNo->id} (belum ada berkas Slip fisik). Berkas Slip akan dilampirkan tanpa membuat duplikat."];
                 }
-            } elseif ($do === null && $effectivePoNo !== '') {
+            } elseif ($do === null && $effectivePoNo !== '' && ! in_array($reasonCode, ['mismatched_document_code', 'ambiguous_do'], true)) {
                 // Jika DO belum ditemukan di Penerimaan Barang namun Nomor PO tersedia, siapkan rencana auto-create DO (+ PO Terbit jika belum ada)
                 $existingPo = PurchaseOrderIssued::query()->where('purchase_order_no', $effectivePoNo)->first();
                 $willAutoCreateDo = true;
@@ -494,6 +572,10 @@ class CombinedGrsVerificationService
                 'vendor_emails' => $vendorEmails,
                 'resolved_no_po' => $effectivePoNo !== '' ? $effectivePoNo : null,
                 'resolved_no_do' => $do?->delivery_order_no ?: ($noDo ?: null),
+                'original_document_code' => $originalDocCode,
+                'resolved_document_code' => $resolvedDocCode,
+                'was_auto_renamed' => $wasAutoRenamed,
+                'auto_rename_reason' => $autoRenameReason,
                 'has_slip' => true,
             ];
         }
@@ -520,6 +602,7 @@ class CombinedGrsVerificationService
         $reason = trim((string) ($payload['reason'] ?? ''));
         $overrideNoGrs = trim((string) ($payload['no_grs'] ?? ''));
         $overrideNoRdtv = trim((string) ($payload['no_rdtv'] ?? ''));
+        $overrideNoGr103 = trim((string) ($payload['no_gr_103'] ?? ''));
         $overrideNoPo = trim((string) ($payload['no_po'] ?? ''));
         $overrideNoDo = trim((string) ($payload['no_do'] ?? ''));
         $overrideLokasi = trim((string) ($payload['lokasi_penerimaan'] ?? ''));
@@ -561,7 +644,7 @@ class CombinedGrsVerificationService
             ];
         }
 
-        $documentCode = $this->processingService->extractDocumentCode($slipFile);
+        $rawDocumentCode = $this->processingService->extractDocumentCode($slipFile);
 
         // Ekstrak metadata Slip (dan Surat Verifikasi bila ada) untuk validasi parsial serta auto-create DO/PO/Lokasi
         $parsedSlip = [];
@@ -583,14 +666,39 @@ class CombinedGrsVerificationService
             }
         }
 
+        $verifContentPo = ($parsedVerif['no_po_from_filename'] ?? false) || ($parsedVerif['detection_source'] ?? 'none') === 'filename'
+            ? ''
+            : trim((string) ($parsedVerif['no_po'] ?? ''));
         $detectedNoGrs = $overrideNoGrs !== '' ? $overrideNoGrs : trim((string) ($parsedSlip['no_grs'] ?? ($parsedVerif['no_grs'] ?? '')));
-        $detectedNoPo = $overrideNoPo !== '' ? $overrideNoPo : trim((string) ($parsedSlip['no_po'] ?? ($parsedVerif['no_po'] ?? '')));
+        $detectedNoGr103 = $overrideNoGr103 !== ''
+            ? $overrideNoGr103
+            : trim((string) ($parsedVerif['no_gr_103'] ?? ($parsedSlip['no_gr_103'] ?? '')));
+        $detectedNoPo = $overrideNoPo !== '' ? $overrideNoPo : trim((string) ($parsedSlip['no_po'] ?? $verifContentPo));
+
+        $resolutionMeta = [
+            'no_po' => $detectedNoPo,
+            'no_do' => $overrideNoDo !== '' ? $overrideNoDo : trim((string) ($parsedSlip['no_do'] ?? ($parsedVerif['no_do'] ?? ''))),
+            'no_gr_103' => $detectedNoGr103,
+            'tanggal_penerimaan' => $overrideTanggalPenerimaan !== '' ? $overrideTanggalPenerimaan : trim((string) ($parsedSlip['tanggal_penerimaan'] ?? '')),
+            'vendor_name' => $overrideVendorName !== '' ? $overrideVendorName : trim((string) ($parsedSlip['vendor_name'] ?? ($parsedVerif['vendor_name'] ?? ''))),
+            'material_code' => $overrideMaterialCode !== '' ? $overrideMaterialCode : trim((string) ($parsedSlip['material_code'] ?? '')),
+            'nama_barang' => $overrideNamaBarang !== '' ? $overrideNamaBarang : trim((string) ($parsedSlip['nama_barang'] ?? '')),
+            'no_grs' => $detectedNoGrs,
+            'no_rdtv' => $overrideNoRdtv !== '' ? $overrideNoRdtv : trim((string) ($parsedSlip['no_rdtv'] ?? ($parsedVerif['no_rdtv'] ?? ''))),
+        ];
 
         $eligibility = $this->processingService->inspectDocumentEligibility(
-            documentCode: $documentCode,
+            documentCode: $rawDocumentCode,
             category: $jenis,
             uploadedNoGrs: $detectedNoGrs !== '' ? $detectedNoGrs : null,
+            metadata: $resolutionMeta,
         );
+
+        $documentCode = (string) ($eligibility['resolved_document_code'] ?? $rawDocumentCode);
+        $originalDocumentCode = (string) ($eligibility['original_document_code'] ?? $rawDocumentCode);
+        $wasAutoRenamed = (bool) ($eligibility['was_auto_renamed'] ?? false);
+        $autoRenameReason = $eligibility['match_reason'] ?? null;
+        $resolvedDoId = $eligibility['do']?->id;
 
         if ($eligibility['status'] === 'blocked') {
             // Khusus Mode Pasangan Lengkap: bila Slip sudah ada sebelumnya, pertahankan Slip lama (tidak ditimpa)
@@ -820,6 +928,7 @@ class CombinedGrsVerificationService
                 $slipFile,
                 $verifFile,
                 $documentCode,
+                $resolvedDoId,
                 $mode,
                 $reason,
                 $overrideNoGrs,
@@ -841,7 +950,9 @@ class CombinedGrsVerificationService
             ): array {
                 $batch = $this->processingService->findOrCreateBatch($transactionDate, $jenis, $actorId);
 
-                $do = DeliveryOrderReceipt::where('document_code', $documentCode)->first();
+                $do = $resolvedDoId !== null
+                    ? DeliveryOrderReceipt::find($resolvedDoId)
+                    : DeliveryOrderReceipt::where('document_code', $documentCode)->first();
                 $autoCreatedDo = false;
                 $autoCreatedPo = false;
                 $autoCreatedLocation = false;
@@ -1030,9 +1141,15 @@ class CombinedGrsVerificationService
                 .', Lokasi: '.($txResult['auto_location_name'] ?: '-').')';
         }
 
+        $autoRenameNote = '';
+        if ($wasAutoRenamed && $txResult['do_matched']) {
+            $autoRenameNote = " (Kode dokumen disesuaikan otomatis dari '{$originalDocumentCode}' menjadi '{$documentCode}'"
+                .($autoRenameReason ? " — {$autoRenameReason}" : '').')';
+        }
+
         if ($mode === 'pair') {
             $statusLabel = $receipt?->status ?: 'Terverifikasi';
-            $baseMsg = "Berhasil menyimpan {$jenis} & Verifikasi untuk PO ".($receipt?->no_po ?: '-')." (Status: {$statusLabel}){$autoNote}.";
+            $baseMsg = "Berhasil menyimpan {$jenis} & Verifikasi untuk PO ".($receipt?->no_po ?: '-')." (Status: {$statusLabel}){$autoNote}{$autoRenameNote}.";
             $suffix = match ($emailStatus) {
                 'sent' => ' '.$emailMessage,
                 'skipped' => ' Email ditahan: '.$emailMessage,
@@ -1040,7 +1157,7 @@ class CombinedGrsVerificationService
                 default => '',
             };
         } elseif ($txResult['do_matched'] && $receipt) {
-            $baseMsg = "Slip {$jenis} tersimpan & Invoice Barang PO {$receipt->no_po} dibuat (Status: Menunggu Verifikasi){$autoNote}.";
+            $baseMsg = "Slip {$jenis} tersimpan & Invoice Barang PO {$receipt->no_po} dibuat (Status: Menunggu Verifikasi){$autoNote}{$autoRenameNote}.";
             $suffix = '';
         } else {
             $baseMsg = "Slip {$jenis} ({$documentCode}) tersimpan sebagai Not Found (DO belum terdaftar di sistem).";
@@ -1061,6 +1178,10 @@ class CombinedGrsVerificationService
             'no_rdtv' => $receipt?->no_rdtv,
             'delivery_date' => $receipt?->delivery_date?->format('Y-m-d'),
             'status' => $receipt?->status ?? ($txResult['do_matched'] ? 'Menunggu Verifikasi' : 'Not Found'),
+            'original_document_code' => $originalDocumentCode,
+            'resolved_document_code' => $documentCode,
+            'was_auto_renamed' => $wasAutoRenamed,
+            'auto_rename_reason' => $autoRenameReason,
             'auto_created_do' => $txResult['auto_created_do'],
             'auto_created_po' => $txResult['auto_created_po'],
             'auto_created_location' => $txResult['auto_created_location'],
