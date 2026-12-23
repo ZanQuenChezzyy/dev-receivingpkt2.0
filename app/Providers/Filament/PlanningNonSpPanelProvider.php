@@ -9,6 +9,7 @@ use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\MemberProfile;
 use App\Filament\PlanningNonSp\GlobalSearch\PlanningGlobalSearchProvider;
 use App\Filament\PlanningNonSp\Pages\PlanningDashboard;
+use App\Filament\Resources\CalendarNotes\CalendarNoteResource;
 use App\Filament\Resources\Permissions\PermissionResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
@@ -155,6 +156,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             )
             ->discoverResources(in: app_path('Filament/PlanningNonSp/Resources'), for: 'App\\Filament\\PlanningNonSp\\Resources')
             ->resources([
+                CalendarNoteResource::class,
                 UserResource::class,
                 RoleResource::class,
                 PermissionResource::class,

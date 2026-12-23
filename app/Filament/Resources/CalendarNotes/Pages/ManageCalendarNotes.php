@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\CalendarNotes\Pages;
 
 use App\Filament\Resources\CalendarNotes\CalendarNoteResource;
+use App\Models\CalendarNote;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Support\Icons\Heroicon;
@@ -19,9 +20,10 @@ class ManageCalendarNotes extends ManageRecords
                 ->label('Tambah Catatan Kalender')
                 ->icon(Heroicon::PlusCircle)
                 ->modalHeading('Tambah Catatan Kalender')
-                ->modalDescription('Catatan akan tampil pada kalender Halaman Utama untuk seluruh pengguna.')
+                ->modalDescription('Catatan akan tampil pada kalender Dashboard khusus untuk unit ini.')
                 ->modalWidth('lg')
                 ->mutateDataUsing(function (array $data): array {
+                    $data['unit_scope'] = CalendarNote::resolveCurrentUnitScope();
                     $data['created_by'] = Auth::id();
 
                     return $data;

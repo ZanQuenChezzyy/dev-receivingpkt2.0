@@ -131,7 +131,10 @@
 
             {{-- Kolom Kanan (4 kol): Kalender & Waktu WITA (Identik dengan Receiving) --}}
             <div class="lg:col-span-4 h-full [&>div]:h-full">
-                @livewire(\App\Filament\Widgets\DashboardCalendarClockWidget::class, ['showPeriodBadge' => false])
+                @livewire(\App\Filament\Widgets\DashboardCalendarClockWidget::class, [
+                    'showPeriodBadge' => false,
+                    'unitScope' => \App\Models\CalendarNote::UNIT_PERENCANAAN,
+                ])
             </div>
         </div>
 

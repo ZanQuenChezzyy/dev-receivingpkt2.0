@@ -507,11 +507,13 @@ class DashboardWelcomeBentoWidget extends Widget
                 $endOfMonth = now()->setDate($year, $month, 1)->endOfMonth()->toDateString();
 
                 $monthCount = CalendarNote::query()
+                    ->forUnit(CalendarNote::UNIT_RECEIVING)
                     ->whereDate('start_date', '<=', $endOfMonth)
                     ->whereDate('end_date', '>=', $startOfMonth)
                     ->count();
 
                 $activeToday = CalendarNote::query()
+                    ->forUnit(CalendarNote::UNIT_RECEIVING)
                     ->whereDate('start_date', '<=', $todayDate)
                     ->whereDate('end_date', '>=', $todayDate)
                     ->count();

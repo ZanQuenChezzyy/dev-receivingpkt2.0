@@ -6,6 +6,7 @@ use App\Filament\Livewire\LeftIconRail;
 use App\Filament\Livewire\MegaMenuTopbar;
 use App\Filament\Pages\EditProfile;
 use App\Filament\Pages\MemberProfile;
+use App\Filament\Resources\CalendarNotes\CalendarNoteResource;
 use App\Filament\Resources\Permissions\PermissionResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
@@ -154,6 +155,7 @@ class SparepartWarehousePanelProvider extends PanelProvider
             )
             ->discoverResources(in: app_path('Filament/SparepartWarehouse/Resources'), for: 'App\\Filament\\SparepartWarehouse\\Resources')
             ->resources([
+                CalendarNoteResource::class,
                 UserResource::class,
                 RoleResource::class,
                 PermissionResource::class,

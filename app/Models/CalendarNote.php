@@ -2,11 +2,16 @@
 
 namespace App\Models;
 
+use App\Services\PortalAccessService;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 #[Fillable([
+    'unit_scope',
     'user_id',
     'title',
     'category',
@@ -17,6 +22,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class CalendarNote extends Model
 {
+    public const UNIT_RECEIVING = PortalAccessService::PANEL_RECEIVING;
+
+    public const UNIT_PERGUDANGAN = PortalAccessService::PANEL_WAREHOUSE_SPAREPART;
+
+    public const UNIT_PERENCANAAN = PortalAccessService::PANEL_PLANNING_NON_SP;
+
     public const CATEGORY_DINAS = 'dinas';
 
     public const CATEGORY_CUTI = 'cuti';
@@ -26,14 +37,53 @@ class CalendarNote extends Model
     public const CATEGORY_CATATAN = 'catatan';
 
     /**
-     * Role yang diizinkan menambah, mengubah, dan menghapus catatan pada kalender Halaman Utama.
+     * Role lintas unit yang diizinkan menambah, mengubah, dan menghapus catatan kalender.
      *
      * @var list<string>
      */
     public const MANAGER_ROLES = [
         'Sekretaris',
         'Developer',
+        PortalAccessService::ROLE_VP_PPP,
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    public static function unitOptions(): array
+    {
+        return [
+            self::UNIT_RECEIVING => 'Unit Receiving',
+            self::UNIT_PERGUDANGAN => 'Unit Pergudangan Sparepart',
+            self::UNIT_PERENCANAAN => 'Unit Perencanaan Non-SP & Jasa',
+        ];
+    }
+
+    /**
+     * Menentukan kode unit aktif berdasarkan parameter eksplisit atau panel Filament yang sedang dibuka.
+     */
+    public static function resolveCurrentUnitScope(?string $panelId = null): string
+    {
+        $resolved = $panelId ?: Filament::getCurrentPanel()?->getId();
+
+        return match ($resolved) {
+            self::UNIT_PERGUDANGAN => self::UNIT_PERGUDANGAN,
+            self::UNIT_PERENCANAAN => self::UNIT_PERENCANAAN,
+            default => self::UNIT_RECEIVING,
+        };
+    }
+
+    /**
+     * Membatasi query catatan kalender khusus untuk satu unit kerja tertentu.
+     */
+    public function scopeForUnit(Builder $query, ?string $unitScope = null): Builder
+    {
+        if (! Schema::hasColumn($this->getTable(), 'unit_scope')) {
+            return $query;
+        }
+
+        return $query->where($this->qualifyColumn('unit_scope'), self::resolveCurrentUnitScope($unitScope));
+    }
 
     /**
      * @return array<string, string>
@@ -49,16 +99,32 @@ class CalendarNote extends Model
     }
 
     /**
-     * Memeriksa apakah pengguna berhak mengelola catatan kalender (khusus Sekretaris dan Developer).
+     * Memeriksa apakah pengguna berhak mengelola catatan kalender pada unit tertentu.
      */
-    public static function canUserManage(?User $user): bool
+    public static function canUserManage(?User $user, ?string $unitScope = null): bool
     {
         if (! $user) {
             return false;
         }
 
+        $scope = self::resolveCurrentUnitScope($unitScope);
+        $allowedRoles = self::MANAGER_ROLES;
+
+        if ($scope === self::UNIT_PERGUDANGAN) {
+            $allowedRoles = [
+                ...$allowedRoles,
+                PortalAccessService::ROLE_AVP_GUDANG_SP,
+                PortalAccessService::ROLE_ADMIN_GUDANG_SP,
+            ];
+        } elseif ($scope === self::UNIT_PERENCANAAN) {
+            $allowedRoles = [
+                ...$allowedRoles,
+                PortalAccessService::ROLE_REVIEWER_NON_SP,
+            ];
+        }
+
         try {
-            return $user->hasAnyRole(self::MANAGER_ROLES);
+            return $user->hasAnyRole($allowedRoles);
         } catch (\Throwable) {
             return false;
         }

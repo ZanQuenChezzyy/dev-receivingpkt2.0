@@ -25,6 +25,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
@@ -57,12 +58,17 @@ class CalendarNoteResource extends Resource
         return 'Catatan Kalender';
     }
 
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->forUnit();
+    }
+
     public static function canAccess(): bool
     {
         /** @var ?User $user */
         $user = Auth::user();
 
-        return CalendarNote::canUserManage($user);
+        return CalendarNote::canUserManage($user, CalendarNote::resolveCurrentUnitScope());
     }
 
     public static function canViewAny(): bool

@@ -48,11 +48,19 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
 
     public bool $showPeriodBadge = true;
 
+    public ?string $unitScope = null;
+
     public function mount(): void
     {
         $now = now()->timezone(config('app.timezone', 'Asia/Makassar'));
         $this->viewYear = (int) $now->year;
         $this->viewMonth = (int) $now->month;
+        $this->unitScope = CalendarNote::resolveCurrentUnitScope($this->unitScope);
+    }
+
+    protected function resolveUnitScope(): string
+    {
+        return CalendarNote::resolveCurrentUnitScope($this->unitScope);
     }
 
     public function previousMonth(): void
@@ -122,7 +130,7 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
             ->fillForm(function (array $arguments): array {
                 $noteId = (int) ($arguments['noteId'] ?? 0);
                 $note = ($noteId > 0 && Schema::hasTable('calendar_notes'))
-                    ? CalendarNote::query()->find($noteId)
+                    ? CalendarNote::query()->forUnit($this->resolveUnitScope())->find($noteId)
                     : null;
 
                 if (! $note) {
@@ -145,7 +153,7 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
                 }
 
                 $noteId = (int) ($arguments['noteId'] ?? 0);
-                $note = CalendarNote::query()->find($noteId);
+                $note = CalendarNote::query()->forUnit($this->resolveUnitScope())->find($noteId);
                 if (! $note) {
                     return;
                 }
@@ -187,7 +195,7 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
                 }
 
                 $noteId = (int) ($arguments['noteId'] ?? 0);
-                $note = CalendarNote::query()->find($noteId);
+                $note = CalendarNote::query()->forUnit($this->resolveUnitScope())->find($noteId);
                 if (! $note) {
                     return;
                 }
@@ -206,7 +214,7 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
         /** @var ?User $user */
         $user = Auth::user();
 
-        return CalendarNote::canUserManage($user);
+        return CalendarNote::canUserManage($user, $this->resolveUnitScope());
     }
 
     /**
@@ -250,6 +258,7 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
         try {
             if (Schema::hasTable('calendar_notes')) {
                 $monthNotes = CalendarNote::query()
+                    ->forUnit($this->resolveUnitScope())
                     ->with(['user:id,name,npk'])
                     ->whereDate('start_date', '<=', $monthEnd->toDateString())
                     ->whereDate('end_date', '>=', $monthStart->toDateString())

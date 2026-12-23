@@ -6,6 +6,7 @@ use App\Filament\Widgets\DashboardCalendarClockWidget;
 use App\Models\CalendarNote;
 use App\Models\User;
 use App\Services\IndonesianHolidayService;
+use App\Services\PortalAccessService;
 use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Auth;
@@ -40,6 +41,7 @@ beforeEach(function (): void {
     if (! Schema::hasTable('calendar_notes')) {
         Schema::create('calendar_notes', function (Blueprint $table): void {
             $table->id();
+            $table->string('unit_scope', 40)->default('admin')->index();
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('title', 140);
             $table->string('category', 30)->default('dinas');
@@ -225,4 +227,135 @@ test('Sekretaris manages calendar notes via native Filament modal actions and Da
         ->callAction('deleteNote', arguments: ['noteId' => $saved->id]);
 
     expect(CalendarNote::query()->count())->toBe(0);
+});
+
+test('Calendar notes are strictly isolated per unit across Receiving, Pergudangan Sparepart, and Perencanaan Non-SP', function (): void {
+    Http::fake(['*' => Http::response([], 200)]);
+
+    Role::firstOrCreate(['name' => PortalAccessService::ROLE_AVP_GUDANG_SP, 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => PortalAccessService::ROLE_STAFF_GUDANG_SP_1, 'guard_name' => 'web']);
+    Role::firstOrCreate(['name' => PortalAccessService::ROLE_REVIEWER_NON_SP, 'guard_name' => 'web']);
+
+    $developer = User::query()->create([
+        'name' => 'Dev Multi Unit',
+        'npk' => '2100701',
+        'email' => 'dev.iso@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => true,
+    ]);
+    $developer->assignRole('Developer');
+
+    $avpGudang = User::query()->create([
+        'name' => 'AVP Gudang',
+        'npk' => '2100702',
+        'email' => 'avp.gudang@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => true,
+    ]);
+    $avpGudang->assignRole(PortalAccessService::ROLE_AVP_GUDANG_SP);
+
+    $staffGudang = User::query()->create([
+        'name' => 'Staff Gudang 1',
+        'npk' => '2100703',
+        'email' => 'staff.gudang1@pupukkaltim.com',
+        'password' => bcrypt('password'),
+        'is_active' => true,
+    ]);
+    $staffGudang->assignRole(PortalAccessService::ROLE_STAFF_GUDANG_SP_1);
+
+    $receivingNote = CalendarNote::query()->create([
+        'unit_scope' => CalendarNote::UNIT_RECEIVING,
+        'title' => 'Jadwal Inspeksi Receiving',
+        'category' => CalendarNote::CATEGORY_KEGIATAN,
+        'start_date' => '2026-12-10',
+        'end_date' => '2026-12-10',
+        'created_by' => $developer->id,
+    ]);
+
+    CalendarNote::query()->create([
+        'unit_scope' => CalendarNote::UNIT_PERGUDANGAN,
+        'title' => 'Stock Opname Gudang 3B01',
+        'category' => CalendarNote::CATEGORY_CATATAN,
+        'start_date' => '2026-12-12',
+        'end_date' => '2026-12-12',
+        'created_by' => $avpGudang->id,
+    ]);
+
+    CalendarNote::query()->create([
+        'unit_scope' => CalendarNote::UNIT_PERENCANAAN,
+        'title' => 'Rapat OE Bahan Kimia',
+        'category' => CalendarNote::CATEGORY_KEGIATAN,
+        'start_date' => '2026-12-15',
+        'end_date' => '2026-12-15',
+        'created_by' => $developer->id,
+    ]);
+
+    // 1. Role management check per unit
+    expect(CalendarNote::canUserManage($avpGudang, CalendarNote::UNIT_PERGUDANGAN))->toBeTrue()
+        ->and(CalendarNote::canUserManage($avpGudang, CalendarNote::UNIT_RECEIVING))->toBeFalse()
+        ->and(CalendarNote::canUserManage($staffGudang, CalendarNote::UNIT_PERGUDANGAN))->toBeFalse();
+
+    // 2. Receiving widget & resource only show Receiving notes
+    Auth::login($developer);
+    Filament::setCurrentPanel(Filament::getPanel(CalendarNote::UNIT_RECEIVING));
+    expect(CalendarNoteResource::getEloquentQuery()->pluck('title')->all())->toBe(['Jadwal Inspeksi Receiving']);
+
+    Livewire::test(DashboardCalendarClockWidget::class, ['unitScope' => CalendarNote::UNIT_RECEIVING])
+        ->set('viewYear', 2026)
+        ->set('viewMonth', 12)
+        ->assertSee('Jadwal Inspeksi Receiving')
+        ->assertDontSee('Stock Opname Gudang 3B01')
+        ->assertDontSee('Rapat OE Bahan Kimia');
+
+    // 3. Pergudangan widget & resource only show Pergudangan notes
+    Auth::login($avpGudang);
+    Filament::setCurrentPanel(Filament::getPanel(CalendarNote::UNIT_PERGUDANGAN));
+    expect(CalendarNoteResource::getEloquentQuery()->pluck('title')->all())->toBe(['Stock Opname Gudang 3B01']);
+
+    $whWidget = Livewire::test(DashboardCalendarClockWidget::class, ['unitScope' => CalendarNote::UNIT_PERGUDANGAN])
+        ->set('viewYear', 2026)
+        ->set('viewMonth', 12)
+        ->assertSee('Stock Opname Gudang 3B01')
+        ->assertDontSee('Jadwal Inspeksi Receiving')
+        ->assertDontSee('Rapat OE Bahan Kimia');
+
+    // Cross-unit delete/edit attempt with Receiving noteId MUST NOT affect Receiving note
+    $whWidget->callAction('editNote', data: [
+        'user_id' => null,
+        'category' => CalendarNote::CATEGORY_DINAS,
+        'title' => 'Hacked Title',
+        'start_date' => '2026-12-10',
+        'end_date' => '2026-12-10',
+        'notes' => null,
+    ], arguments: ['noteId' => $receivingNote->id])
+        ->callAction('deleteNote', arguments: ['noteId' => $receivingNote->id]);
+
+    expect($receivingNote->fresh()?->title)->toBe('Jadwal Inspeksi Receiving');
+
+    // 4. Perencanaan widget & resource only show Perencanaan notes
+    Auth::login($developer);
+    Filament::setCurrentPanel(Filament::getPanel(CalendarNote::UNIT_PERENCANAAN));
+    expect(CalendarNoteResource::getEloquentQuery()->pluck('title')->all())->toBe(['Rapat OE Bahan Kimia']);
+
+    Livewire::test(DashboardCalendarClockWidget::class, ['unitScope' => CalendarNote::UNIT_PERENCANAAN])
+        ->set('viewYear', 2026)
+        ->set('viewMonth', 12)
+        ->assertSee('Rapat OE Bahan Kimia')
+        ->assertDontSee('Jadwal Inspeksi Receiving')
+        ->assertDontSee('Stock Opname Gudang 3B01');
+
+    // 5. Creating via ManageCalendarNotes on Perencanaan automatically assigns unit_scope = planning_non_sp
+    Livewire::test(ManageCalendarNotes::class)
+        ->callAction('create', data: [
+            'user_id' => null,
+            'category' => CalendarNote::CATEGORY_CATATAN,
+            'title' => 'Batas Kirim PR PI',
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-20',
+            'notes' => null,
+        ])
+        ->assertHasNoActionErrors();
+
+    expect(CalendarNote::query()->where('title', 'Batas Kirim PR PI')->value('unit_scope'))
+        ->toBe(CalendarNote::UNIT_PERENCANAAN);
 });
