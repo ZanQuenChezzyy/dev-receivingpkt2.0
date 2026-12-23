@@ -12,15 +12,12 @@ use App\Services\SparepartStockLedgerService;
 use App\Services\SparepartWarehouseAccessService;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -459,57 +456,16 @@ class SparepartStockResource extends Resource
                     ->query(fn (Builder $query): Builder => $query->where('qty_boh', '<=', 0)),
             ])
             ->recordActions([
-                ActionGroup::make([
-                    Action::make('print_label')
-                        ->label('Cetak 1 Label Barcode')
-                        ->icon(Heroicon::OutlinedTag)
-                        ->url(fn (SparepartStock $record): string => route('filament.sparepart-warehouse.resources.sparepart-stocks.print_label', [
-                            'sparepartStock' => $record->id,
-                        ]))
-                        ->openUrlInNewTab(),
-
-                    Action::make('print_label_with_boh')
-                        ->label('Cetak Label + Saldo BOH')
-                        ->icon(Heroicon::OutlinedDocumentText)
-                        ->url(fn (SparepartStock $record): string => route('filament.sparepart-warehouse.resources.sparepart-stocks.print_label', [
-                            'sparepartStock' => $record->id,
-                            'show_boh' => 1,
-                        ]))
-                        ->openUrlInNewTab(),
-
-                    Action::make('print_label_custom')
-                        ->label('Atur Jumlah Salinan...')
-                        ->icon(Heroicon::OutlinedDocumentDuplicate)
-                        ->modalHeading('Cetak Label Barcode Material')
-                        ->modalDescription(fn (SparepartStock $record): string => "{$record->material_code_sap} — {$record->description}")
-                        ->modalSubmitActionLabel('Cetak Label')
-                        ->schema([
-                            TextInput::make('copies')
-                                ->label('Jumlah Salinan Label')
-                                ->numeric()
-                                ->integer()
-                                ->minValue(1)
-                                ->maxValue(50)
-                                ->default(1)
-                                ->required(),
-
-                            Toggle::make('show_boh')
-                                ->label('Tampilkan Saldo BOH pada Label')
-                                ->default(false)
-                                ->helperText('Aktifkan jika label digunakan untuk pencatatan stock opname.'),
-                        ])
-                        ->action(function (SparepartStock $record, array $data): mixed {
-                            return redirect()->to(route('filament.sparepart-warehouse.resources.sparepart-stocks.print_label', [
-                                'sparepartStock' => $record->id,
-                                'copies' => max(1, min(50, (int) ($data['copies'] ?? 1))),
-                                'show_boh' => ! empty($data['show_boh']) ? 1 : 0,
-                            ]));
-                        }),
-                ])
-                    ->label('Cetak')
+                Action::make('print_label')
+                    ->label('Cetak Label Material')
                     ->icon(Heroicon::OutlinedPrinter)
                     ->color('info')
-                    ->button(),
+                    ->button()
+                    ->url(fn (SparepartStock $record): string => route('filament.sparepart-warehouse.resources.sparepart-stocks.print_label', [
+                        'sparepartStock' => $record->id,
+                        'show_boh' => 1,
+                    ]))
+                    ->openUrlInNewTab(),
 
                 Action::make('adjust_stock')
                     ->label('Sesuaikan BOH')
@@ -568,54 +524,15 @@ class SparepartStockResource extends Resource
                     ->visible(fn (SparepartStock $record): bool => static::canEdit($record)),
             ])
             ->toolbarActions([
-                BulkActionGroup::make([
-                    BulkAction::make('bulk_print_label')
-                        ->label('Cetak Label Barcode')
-                        ->icon(Heroicon::OutlinedTag)
-                        ->color('info')
-                        ->action(fn (Collection $records): mixed => redirect()->to(route('filament.sparepart-warehouse.resources.sparepart-stocks.bulk_print_label', [
-                            'ids' => $records->pluck('id')->join(','),
-                        ])))
-                        ->deselectRecordsAfterCompletion(),
-
-                    BulkAction::make('bulk_print_label_with_boh')
-                        ->label('Cetak Label + Saldo BOH')
-                        ->icon(Heroicon::OutlinedDocumentText)
-                        ->color('gray')
-                        ->action(fn (Collection $records): mixed => redirect()->to(route('filament.sparepart-warehouse.resources.sparepart-stocks.bulk_print_label', [
-                            'ids' => $records->pluck('id')->join(','),
-                            'show_boh' => 1,
-                        ])))
-                        ->deselectRecordsAfterCompletion(),
-
-                    BulkAction::make('bulk_print_label_custom')
-                        ->label('Atur Salinan Massal...')
-                        ->icon(Heroicon::OutlinedDocumentDuplicate)
-                        ->modalHeading('Cetak Label Barcode Massal')
-                        ->modalSubmitActionLabel('Cetak Semua Dipilih')
-                        ->schema([
-                            TextInput::make('copies')
-                                ->label('Jumlah Salinan per Material')
-                                ->numeric()
-                                ->integer()
-                                ->minValue(1)
-                                ->maxValue(50)
-                                ->default(1)
-                                ->required(),
-
-                            Toggle::make('show_boh')
-                                ->label('Tampilkan Saldo BOH pada Label')
-                                ->default(false),
-                        ])
-                        ->action(fn (Collection $records, array $data): mixed => redirect()->to(route('filament.sparepart-warehouse.resources.sparepart-stocks.bulk_print_label', [
-                            'ids' => $records->pluck('id')->join(','),
-                            'copies' => max(1, min(50, (int) ($data['copies'] ?? 1))),
-                            'show_boh' => ! empty($data['show_boh']) ? 1 : 0,
-                        ])))
-                        ->deselectRecordsAfterCompletion(),
-                ])
-                    ->label('Cetak Dipilih')
-                    ->icon(Heroicon::Printer),
+                BulkAction::make('bulk_print_label')
+                    ->label('Cetak Label Material')
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('info')
+                    ->action(fn (Collection $records): mixed => redirect()->to(route('filament.sparepart-warehouse.resources.sparepart-stocks.bulk_print_label', [
+                        'ids' => $records->pluck('id')->join(','),
+                        'show_boh' => 1,
+                    ])))
+                    ->deselectRecordsAfterCompletion(),
             ]);
     }
 

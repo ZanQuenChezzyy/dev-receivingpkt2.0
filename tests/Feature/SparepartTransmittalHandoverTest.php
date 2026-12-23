@@ -343,7 +343,15 @@ test('Staff Gudang Sparepart 1 is forbidden from confirming transmittal receipt 
 
     $this->get('/pergudangan-sparepart/sparepart-receipts')
         ->assertOk()
-        ->assertSee('Daftar Penerimaan Barang');
+        ->assertSee('Daftar Penerimaan Barang')
+        ->assertDontSee('Atur Jumlah Salinan')
+        ->assertDontSee('Cetak 1 Label Barcode');
+
+    $this->get('/pergudangan-sparepart/sparepart-stocks')
+        ->assertOk()
+        ->assertSee('Stok Barang per Gudang')
+        ->assertDontSee('Atur Jumlah Salinan')
+        ->assertDontSee('Cetak 1 Label Barcode');
 });
 
 test('Scan HP per Kode 105 loads only that 105 item, supports partial receipt, shortage reduction, and notifies Receiving', function (): void {
@@ -894,18 +902,27 @@ test('Scan Terima Transmittal shows MIR info, qty taken, requester, hides WhatsA
     $this->actingAs($staff1);
     Filament::setCurrentPanel(Filament::getPanel(PortalAccessService::PANEL_WAREHOUSE_SPAREPART));
 
-    // Scan Kode 105 tanpa reservasi -> tampil tombol Lihat MIR (tab baru), Cetak Label, WhatsApp & aksi penyesuaian Qty MIR bekerja
-    Livewire::test(ScanReceiveTransmittal::class)
+    // Scan Kode 105 tanpa reservasi -> tampil tombol Lihat MIR (tab baru), Cetak Label Material, WhatsApp & aksi penyesuaian Qty MIR bekerja
+    $scanComponent = Livewire::test(ScanReceiveTransmittal::class)
         ->call('processScan', '5009333333')
         ->assertSee('MIR/202612/0111')
         ->assertSee('Hendra Wijaya')
         ->assertSee('Belum Ada Nomor Reservasi')
         ->assertSee('Lihat MIR')
-        ->assertSee('Cetak Label')
-        ->assertSee('Cetak Semua Label')
+        ->assertSee('Cetak Label Material')
+        ->assertSee('Submit Penerimaan Material')
         ->assertSee('target="_blank"', false)
         ->assertSee('Hubungi via WhatsApp')
-        ->assertSee('https://wa.me/6281234567890?text=', false)
+        ->assertSee('https://wa.me/6281234567890?text=', false);
+
+    // Pastikan floating mobile bar hanya memiliki 2 tombol: "Scan Lain" dan "Submit Penerimaan Material" (tanpa Cetak Label)
+    $renderedHtml = $scanComponent->html();
+    preg_match('/<div class="sp-sticky-mobile-bar[^"]*">.*?<\/div>\s*<\/div>/s', $renderedHtml, $stickyMatch);
+    expect($stickyMatch[0] ?? '')->toContain('Scan Lain')
+        ->and($stickyMatch[0] ?? '')->toContain('Submit Penerimaan Material')
+        ->and($stickyMatch[0] ?? '')->not->toContain('Cetak Label');
+
+    $scanComponent
         ->call('applyMirShortageQty', $itemNoRes->id)
         ->assertSet("itemInputs.{$itemNoRes->id}.qty_received", '7');
 

@@ -387,4 +387,15 @@ it('streams single and bulk pdf labels for sparepart receipts and transmittal it
     $this->actingAs($scannerUser)
         ->get(route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', ['ids' => '']))
         ->assertUnprocessable();
+
+    // Pastikan default show_boh pada controller adalah true (selalu menampilkan Saldo BOH)
+    $controllerSource = file_get_contents(app_path('Http/Controllers/SparepartStockLabelController.php'));
+    expect($controllerSource)->not->toContain("\$request->boolean('show_boh', false)")
+        ->and(substr_count($controllerSource, "\$request->boolean('show_boh', true)"))->toBe(6);
+
+    // Panggilan tanpa parameter show_boh tetap menghasilkan PDF valid
+    $defaultBohResponse = $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.sparepart-receipts.print_label', $receiptWithStock));
+    $defaultBohResponse->assertOk();
+    expect($defaultBohResponse->headers->get('content-type'))->toContain('application/pdf');
 });

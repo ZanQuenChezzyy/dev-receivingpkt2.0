@@ -564,6 +564,7 @@ class ScanReceiveTransmittal extends Page
             ? route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', array_filter([
                 'ids' => $activeItems->pluck('id')->join(','),
                 'warehouse_id' => $this->targetWarehouseId,
+                'show_boh' => 1,
             ]))
             : null;
 

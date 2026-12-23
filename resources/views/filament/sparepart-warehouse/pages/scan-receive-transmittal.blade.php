@@ -225,7 +225,7 @@
                             <li>Scan barcode <strong class="sp-heading">Kode 105</strong> yang dikirim Receiving.</li>
                             <li>Cocokkan <strong class="sp-heading">Qty Fisik</strong> dengan <strong class="sp-heading">Qty Kirim</strong>.</li>
                             <li>Bila ada <strong class="sp-heading">MIR</strong>, tekan <strong class="sp-heading">Lihat MIR</strong> untuk membuka dokumen di tab baru.</li>
-                            <li>Tekan <strong class="sp-heading">Cetak Label</strong> bila stiker barcode material diperlukan, lalu submit penerimaan.</li>
+                            <li>Tekan <strong class="sp-heading">Cetak Label Material</strong> bila stiker barcode material diperlukan, lalu submit penerimaan.</li>
                         </ol>
                     </details>
                 </div>
@@ -242,6 +242,7 @@
                                         ? route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', array_filter([
                                             'ids' => implode(',', $hist['item_ids']),
                                             'warehouse_id' => $hist['warehouse_id'] ?? null,
+                                            'show_boh' => 1,
                                         ]))
                                         : null;
                                 @endphp
@@ -422,7 +423,7 @@
                                 class="sp-btn sp-btn-info sp-btn-touch w-full sm:w-auto shrink-0"
                             >
                                 <x-heroicon-m-printer class="w-4 h-4" />
-                                <span>Cetak Semua Label ({{ $activeItems->count() }})</span>
+                                <span>Cetak Label Material ({{ $activeItems->count() }})</span>
                             </a>
                         @endif
                     </div>
@@ -483,6 +484,7 @@
                                 'warehouseTransmittalItem' => $item->id,
                                 'warehouse_id' => $targetWarehouseId,
                                 'bin_lokasi' => $itemBinInput !== '' ? $itemBinInput : null,
+                                'show_boh' => 1,
                             ]));
                         @endphp
 
@@ -534,7 +536,7 @@
                                         class="sp-btn sp-btn-info sp-btn-sm w-full sm:w-auto"
                                     >
                                         <x-heroicon-m-tag class="w-4 h-4" />
-                                        <span>Cetak Label</span>
+                                        <span>Cetak Label Material</span>
                                     </a>
                                 </div>
                             </div>
@@ -820,7 +822,7 @@
                                 class="sp-btn sp-btn-info sp-btn-touch px-4"
                             >
                                 <x-heroicon-m-printer class="w-4 h-4" />
-                                <span>Cetak Semua Label</span>
+                                <span>Cetak Label Material</span>
                             </a>
                         @endif
 
@@ -839,7 +841,7 @@
                                     <span>Submit &amp; Info Kekurangan ke Receiving</span>
                                 @else
                                     <x-heroicon-m-check-circle class="w-4 h-4" />
-                                    <span>Submit Penerimaan Kode 105</span>
+                                    <span>Submit Penerimaan Material</span>
                                 @endif
                             </button>
                         @endif
@@ -850,26 +852,13 @@
             {{-- Sticky Bottom Bar Khusus Mobile / Tablet (< lg) --}}
             <div class="sp-sticky-mobile-bar lg:hidden">
                 <div class="sp-sticky-mobile-inner">
-                    <div class="flex items-center gap-2">
-                        <button
-                            type="button"
-                            wire:click="clearActiveScan"
-                            class="sp-btn sp-btn-ghost sp-btn-touch flex-1"
-                        >
-                            <span>Scan Lain</span>
-                        </button>
-                        @if ($activeLabelBulkUrl)
-                            <a
-                                href="{{ $activeLabelBulkUrl }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="sp-btn sp-btn-info sp-btn-touch flex-1"
-                            >
-                                <x-heroicon-m-printer class="w-4 h-4" />
-                                <span>Cetak Label</span>
-                            </a>
-                        @endif
-                    </div>
+                    <button
+                        type="button"
+                        wire:click="clearActiveScan"
+                        class="sp-btn sp-btn-ghost sp-btn-touch {{ $hasPendingActiveItems ? 'shrink-0 px-4' : 'w-full' }}"
+                    >
+                        <span>Scan Lain</span>
+                    </button>
 
                     @if ($hasPendingActiveItems)
                         <button
@@ -877,7 +866,7 @@
                             wire:click="confirmReceipt"
                             wire:loading.attr="disabled"
                             @disabled(! $canManageSelected)
-                            class="sp-btn sp-btn-submit-mobile w-full {{ ! $canManageSelected ? 'sp-btn-disabled' : ($hasAnyShortageInput ? 'sp-btn-rose' : 'sp-btn-emerald') }}"
+                            class="sp-btn sp-btn-submit-mobile flex-1 min-w-0 {{ ! $canManageSelected ? 'sp-btn-disabled' : ($hasAnyShortageInput ? 'sp-btn-rose' : 'sp-btn-emerald') }}"
                         >
                             @if (! $canManageSelected)
                                 <span>Hanya Baca (Di Luar Grup Gudang Anda)</span>
@@ -886,7 +875,7 @@
                                 <span>Submit &amp; Info Kekurangan</span>
                             @else
                                 <x-heroicon-m-check-circle class="w-4 h-4 shrink-0" />
-                                <span>Submit Penerimaan Kode 105</span>
+                                <span>Submit Penerimaan Material</span>
                             @endif
                         </button>
                     @endif
@@ -1051,7 +1040,7 @@
         }
 
         .sp-has-sticky-bar {
-            padding-bottom: 8.5rem;
+            padding-bottom: 5.5rem;
         }
 
         @media (min-width: 1024px) {
@@ -1730,8 +1719,8 @@
         }
         .sp-sticky-mobile-inner {
             display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
+            align-items: stretch;
+            gap: 0.55rem;
             max-width: 42rem;
             margin: 0 auto;
         }

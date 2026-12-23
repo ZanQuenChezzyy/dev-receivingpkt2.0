@@ -29,7 +29,7 @@ class SparepartStockLabelController extends Controller
 
         $sparepartStock->loadMissing('warehouse');
         $copies = $this->normalizeCopies($request->integer('copies', 1));
-        $showBoh = $request->boolean('show_boh', false);
+        $showBoh = $request->boolean('show_boh', true);
 
         $labels = $this->buildLabelPayloads(collect([$sparepartStock]), $copies);
 
@@ -56,7 +56,7 @@ class SparepartStockLabelController extends Controller
         }
 
         $copies = $this->normalizeCopies($request->integer('copies', 1));
-        $showBoh = $request->boolean('show_boh', false);
+        $showBoh = $request->boolean('show_boh', true);
 
         $stocks = SparepartStock::query()
             ->with('warehouse')
@@ -85,7 +85,7 @@ class SparepartStockLabelController extends Controller
 
         $sparepartReceipt->loadMissing('warehouse');
         $copies = $this->normalizeCopies($request->integer('copies', 1));
-        $showBoh = $request->boolean('show_boh', false);
+        $showBoh = $request->boolean('show_boh', true);
 
         $labels = $this->buildReceiptLabelPayloads(collect([$sparepartReceipt]), $copies);
 
@@ -106,7 +106,7 @@ class SparepartStockLabelController extends Controller
         }
 
         $copies = $this->normalizeCopies($request->integer('copies', 1));
-        $showBoh = $request->boolean('show_boh', false);
+        $showBoh = $request->boolean('show_boh', true);
 
         $receipts = SparepartReceipt::query()
             ->with('warehouse')
@@ -140,7 +140,7 @@ class SparepartStockLabelController extends Controller
         ]);
 
         $copies = $this->normalizeCopies($request->integer('copies', 1));
-        $showBoh = $request->boolean('show_boh', false);
+        $showBoh = $request->boolean('show_boh', true);
         $overrideWarehouse = $this->findWarehouseOverride($request);
         $overrideBin = trim((string) $request->query('bin_lokasi', ''));
 
@@ -170,7 +170,7 @@ class SparepartStockLabelController extends Controller
         }
 
         $copies = $this->normalizeCopies($request->integer('copies', 1));
-        $showBoh = $request->boolean('show_boh', false);
+        $showBoh = $request->boolean('show_boh', true);
         $overrideWarehouse = $this->findWarehouseOverride($request);
 
         $items = WarehouseTransmittalItem::query()
