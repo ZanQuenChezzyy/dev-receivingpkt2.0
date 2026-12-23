@@ -28,6 +28,8 @@ class CalendarNote extends Model
 
     public const UNIT_PERENCANAAN = PortalAccessService::PANEL_PLANNING_NON_SP;
 
+    public const UNIT_PERENCANAAN_SPAREPART = PortalAccessService::PANEL_PLANNING_SPAREPART;
+
     public const CATEGORY_DINAS = 'dinas';
 
     public const CATEGORY_CUTI = 'cuti';
@@ -56,6 +58,7 @@ class CalendarNote extends Model
             self::UNIT_RECEIVING => 'Unit Receiving',
             self::UNIT_PERGUDANGAN => 'Unit Pergudangan Sparepart',
             self::UNIT_PERENCANAAN => 'Unit Perencanaan Non-SP & Jasa',
+            self::UNIT_PERENCANAAN_SPAREPART => 'Unit Perencanaan Sparepart',
         ];
     }
 
@@ -69,6 +72,7 @@ class CalendarNote extends Model
         return match ($resolved) {
             self::UNIT_PERGUDANGAN => self::UNIT_PERGUDANGAN,
             self::UNIT_PERENCANAAN => self::UNIT_PERENCANAAN,
+            self::UNIT_PERENCANAAN_SPAREPART => self::UNIT_PERENCANAAN_SPAREPART,
             default => self::UNIT_RECEIVING,
         };
     }
@@ -120,6 +124,12 @@ class CalendarNote extends Model
             $allowedRoles = [
                 ...$allowedRoles,
                 PortalAccessService::ROLE_REVIEWER_NON_SP,
+            ];
+        } elseif ($scope === self::UNIT_PERENCANAAN_SPAREPART) {
+            $allowedRoles = [
+                ...$allowedRoles,
+                PortalAccessService::ROLE_AVP_PERENCANAAN_SP,
+                PortalAccessService::ROLE_ADMIN_PERENCANAAN_SP,
             ];
         }
 

@@ -20,6 +20,18 @@ use App\Filament\PlanningNonSp\Resources\PlanningPoReferences\PlanningPoReferenc
 use App\Filament\PlanningNonSp\Resources\PlanningPurchaseRequisitions\PlanningPurchaseRequisitionResource;
 use App\Filament\PlanningNonSp\Resources\PlanningUnitPemintas\PlanningUnitPemintaResource;
 use App\Filament\PlanningNonSp\Resources\PlanningVendors\PlanningVendorResource;
+use App\Filament\PlanningSparepart\Pages\InvestmentRecapPage;
+use App\Filament\PlanningSparepart\Pages\PicProgressPage;
+use App\Filament\PlanningSparepart\Pages\PlanningSparepartDashboard;
+use App\Filament\PlanningSparepart\Pages\SparepartInventoryOverviewPage;
+use App\Filament\PlanningSparepart\Resources\AssetNumbers\AssetNumberResource;
+use App\Filament\PlanningSparepart\Resources\InvestmentItems\InvestmentItemResource;
+use App\Filament\PlanningSparepart\Resources\MmmRequests\MmmRequestResource;
+use App\Filament\PlanningSparepart\Resources\RamonSnapshots\RamonSnapshotResource;
+use App\Filament\PlanningSparepart\Resources\RolItems\RolItemResource;
+use App\Filament\PlanningSparepart\Resources\RolPeriods\RolPeriodResource;
+use App\Filament\PlanningSparepart\Resources\RotorEvaluations\RotorEvaluationResource;
+use App\Filament\PlanningSparepart\Resources\ScpFunds\ScpFundResource;
 use App\Filament\Resources\CalendarNotes\CalendarNoteResource;
 use App\Filament\Resources\CashierTransmittals\CashierTransmittalResource;
 use App\Filament\Resources\DeliveryOrderReceiptDetails\DeliveryOrderReceiptDetailResource;
@@ -78,6 +90,36 @@ class LeftRailMenuService
             ];
         }
 
+        if ($this->isPlanningSparepartPanel()) {
+            return [
+                'sp_plan_rol_items',
+                'sp_plan_mmm_requests',
+                'sp_plan_pic_progress',
+                'sp_plan_investments',
+                'sp_plan_investment_recap',
+                'sp_plan_ramon_snapshots',
+                'sp_plan_users',
+            ];
+        }
+
+        if ($this->isPlanningSparepartPanel()) {
+            $url = (string) (Filament::getHomeUrl() ?: url('/perencanaan-sparepart'));
+            try {
+                if (class_exists(PlanningSparepartDashboard::class)) {
+                    $url = (string) PlanningSparepartDashboard::getUrl();
+                }
+            } catch (\Throwable) {
+                // Fallback ke Filament::getHomeUrl()
+            }
+
+            return [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'url' => $url,
+                'icon' => 'heroicon-o-home',
+            ];
+        }
+
         if ($this->isSparepartWarehousePanel()) {
             return [
                 'sparepart_scan_receive',
@@ -118,6 +160,28 @@ class LeftRailMenuService
     {
         if ($this->isPlanningNonSpPanel()) {
             return $this->planningNonSpCatalog();
+        }
+
+        if ($this->isPlanningSparepartPanel()) {
+            return $this->planningSparepartCatalog();
+        }
+
+        if ($this->isPlanningSparepartPanel()) {
+            $url = (string) (Filament::getHomeUrl() ?: url('/perencanaan-sparepart'));
+            try {
+                if (class_exists(PlanningSparepartDashboard::class)) {
+                    $url = (string) PlanningSparepartDashboard::getUrl();
+                }
+            } catch (\Throwable) {
+                // Fallback ke Filament::getHomeUrl()
+            }
+
+            return [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'url' => $url,
+                'icon' => 'heroicon-o-home',
+            ];
         }
 
         if ($this->isSparepartWarehousePanel()) {
@@ -609,6 +673,19 @@ class LeftRailMenuService
             'sparepart_warehouses' => __('Gudang'),
             'sparepart_calendar_notes' => __('Kalender'),
             'planning_calendar_notes' => __('Kalender'),
+            'sp_plan_rol_items' => __('ROL'),
+            'sp_plan_mmm_requests' => __('MMM'),
+            'sp_plan_pic_progress' => __('PIC'),
+            'sp_plan_rotor' => __('Rotor'),
+            'sp_plan_assets' => __('Asset'),
+            'sp_plan_investments' => __('Invest'),
+            'sp_plan_investment_recap' => __('Rekap'),
+            'sp_plan_ramon_snapshots' => __('Ramon'),
+            'sp_plan_periods' => __('Periode'),
+            'sp_plan_funds' => __('Fund'),
+            'sp_plan_inventory' => __('Stok'),
+            'sp_plan_calendar_notes' => __('Kalender'),
+            'sp_plan_users' => __('Pengguna'),
             'sparepart_users' => __('Pengguna'),
             default => str($fallbackLabel)->before(' ')->limit(10, '')->toString(),
         };
@@ -624,6 +701,24 @@ class LeftRailMenuService
             try {
                 if (class_exists(PlanningDashboard::class)) {
                     $url = (string) PlanningDashboard::getUrl();
+                }
+            } catch (\Throwable) {
+                // Fallback ke Filament::getHomeUrl()
+            }
+
+            return [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'url' => $url,
+                'icon' => 'heroicon-o-home',
+            ];
+        }
+
+        if ($this->isPlanningSparepartPanel()) {
+            $url = (string) (Filament::getHomeUrl() ?: url('/perencanaan-sparepart'));
+            try {
+                if (class_exists(PlanningSparepartDashboard::class)) {
+                    $url = (string) PlanningSparepartDashboard::getUrl();
                 }
             } catch (\Throwable) {
                 // Fallback ke Filament::getHomeUrl()
@@ -675,6 +770,11 @@ class LeftRailMenuService
     protected function isPlanningNonSpPanel(): bool
     {
         return Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_NON_SP;
+    }
+
+    protected function isPlanningSparepartPanel(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_SPAREPART;
     }
 
     protected function isSparepartWarehousePanel(): bool
@@ -808,6 +908,158 @@ class LeftRailMenuService
             ],
             [
                 'key' => 'sparepart_users',
+                'label' => __('Daftar Pengguna'),
+                'group' => __('Pengguna & Profil'),
+                'class' => UserResource::class,
+                'icon' => 'heroicon-o-user-group',
+                'exact' => false,
+                'locked' => false,
+            ],
+        ];
+
+        $indexed = [];
+        foreach ($items as $item) {
+            $indexed[$item['key']] = $item;
+        }
+
+        return $indexed;
+    }
+
+    /**
+     * Katalog pintasan Navigasi Kiri khusus Portal Unit Perencanaan Sparepart.
+     *
+     * @return array<string, array{
+     *     key: string,
+     *     label: string,
+     *     group: string,
+     *     class: class-string,
+     *     icon: string,
+     *     exact: bool,
+     *     locked: bool
+     * }>
+     */
+    protected function planningSparepartCatalog(): array
+    {
+        $items = [
+            [
+                'key' => self::DASHBOARD_KEY,
+                'label' => __('Dashboard'),
+                'group' => __('Ringkasan'),
+                'class' => PlanningSparepartDashboard::class,
+                'icon' => 'heroicon-o-home',
+                'exact' => true,
+                'locked' => true,
+            ],
+            [
+                'key' => 'sp_plan_rol_items',
+                'label' => __('ROL Sparepart'),
+                'group' => __('Operasional Mingguan'),
+                'class' => RolItemResource::class,
+                'icon' => 'heroicon-o-wrench-screwdriver',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_mmm_requests',
+                'label' => __('Pengajuan MMM (WO)'),
+                'group' => __('Operasional Mingguan'),
+                'class' => MmmRequestResource::class,
+                'icon' => 'heroicon-o-clipboard-document-check',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_pic_progress',
+                'label' => __('Laporan Progress PIC'),
+                'group' => __('Operasional Mingguan'),
+                'class' => PicProgressPage::class,
+                'icon' => 'heroicon-o-chart-bar',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_rotor',
+                'label' => __('Evaluasi Tim Rotor'),
+                'group' => __('Kontrol & Cross-Check'),
+                'class' => RotorEvaluationResource::class,
+                'icon' => 'heroicon-o-cog-6-tooth',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_assets',
+                'label' => __('Nomor Asset & Fund (ABC-D)'),
+                'group' => __('Kontrol & Cross-Check'),
+                'class' => AssetNumberResource::class,
+                'icon' => 'heroicon-o-identification',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_investments',
+                'label' => __('Monitoring Investasi Rutin'),
+                'group' => __('Investasi Rutin'),
+                'class' => InvestmentItemResource::class,
+                'icon' => 'heroicon-o-banknotes',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_investment_recap',
+                'label' => __('Rekap UKPA & Progress'),
+                'group' => __('Investasi Rutin'),
+                'class' => InvestmentRecapPage::class,
+                'icon' => 'heroicon-o-table-cells',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_ramon_snapshots',
+                'label' => __('Snapshot Bulanan Ramon D3'),
+                'group' => __('Ramon D3'),
+                'class' => RamonSnapshotResource::class,
+                'icon' => 'heroicon-o-presentation-chart-bar',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_periods',
+                'label' => __('Periode Snapshot ROL'),
+                'group' => __('Data Master'),
+                'class' => RolPeriodResource::class,
+                'icon' => 'heroicon-o-clock',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_funds',
+                'label' => __('Master Fund SCP'),
+                'group' => __('Data Master'),
+                'class' => ScpFundResource::class,
+                'icon' => 'heroicon-o-key',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_inventory',
+                'label' => __('Stok Gudang 6 SLoc (Read-Only)'),
+                'group' => __('Data Master'),
+                'class' => SparepartInventoryOverviewPage::class,
+                'icon' => 'heroicon-o-archive-box',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_calendar_notes',
+                'label' => __('Catatan Kalender'),
+                'group' => __('Data Master'),
+                'class' => CalendarNoteResource::class,
+                'icon' => 'heroicon-o-calendar-days',
+                'exact' => false,
+                'locked' => false,
+            ],
+            [
+                'key' => 'sp_plan_users',
                 'label' => __('Daftar Pengguna'),
                 'group' => __('Pengguna & Profil'),
                 'class' => UserResource::class,

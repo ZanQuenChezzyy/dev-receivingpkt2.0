@@ -60,6 +60,7 @@ class SparepartWarehousePanelProvider extends PanelProvider
                 url('/portal/login'),
                 url('/receiving'),
                 url('/perencanaan-non-sp'),
+                url('/perencanaan-sparepart'),
                 route('filament.admin.impersonate.leave'),
             ])
             ->font('Plus Jakarta Sans')
@@ -109,6 +110,13 @@ class SparepartWarehousePanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_PLANNING_NON_SP))
                     ->sort(3),
+                'switch_planning_sparepart' => Action::make('switch_planning_sparepart')
+                    ->label(__('Portal Perencanaan Sparepart'))
+                    ->url(fn (): string => url('/perencanaan-sparepart'))
+                    ->icon(Heroicon::OutlinedWrenchScrewdriver)
+                    ->visible(fn (): bool => auth()->user() instanceof User
+                        && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_PLANNING_SPAREPART))
+                    ->sort(4),
                 'member_directory' => Action::make('member_directory')
                     ->label(__('Daftar Pengguna'))
                     ->url(fn (): string => UserResource::getUrl('index'))

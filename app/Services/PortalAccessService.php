@@ -14,11 +14,15 @@ class PortalAccessService
 
     public const PANEL_PLANNING_NON_SP = 'planning_non_sp';
 
+    public const PANEL_PLANNING_SPAREPART = 'planning_sparepart';
+
     public const PANEL_WAREHOUSE_SPAREPART = 'warehouse_sparepart';
 
     public const PERM_ACCESS_RECEIVING = 'Access Portal Receiving';
 
     public const PERM_ACCESS_PLANNING_NON_SP = 'Access Portal Planning Non Sp';
+
+    public const PERM_ACCESS_PLANNING_SPAREPART = 'Access Portal Planning Sparepart';
 
     public const PERM_ACCESS_WAREHOUSE_SPAREPART = 'Access Portal Warehouse Sparepart';
 
@@ -37,6 +41,14 @@ class PortalAccessService
     public const ROLE_ADMIN_SURAT = 'Admin Surat Perencanaan';
 
     public const ROLE_USER_DEPARTEMEN = 'User Departemen';
+
+    public const ROLE_AVP_PERENCANAAN_SP = 'AVP Perencanaan Sparepart';
+
+    public const ROLE_ADMIN_PERENCANAAN_SP = 'Admin Perencanaan Sparepart';
+
+    public const ROLE_PLANNER_PERENCANAAN_SP = 'Planner Perencanaan Sparepart';
+
+    public const ROLE_DRAFTER_PERENCANAAN_SP = 'Drafter Perencanaan Sparepart';
 
     public const ROLE_AVP_GUDANG_SP = 'AVP Pergudangan Spareparts';
 
@@ -61,6 +73,20 @@ class PortalAccessService
         self::ROLE_DRAFTER_NON_SP,
         self::ROLE_PPBJ,
         self::ROLE_ADMIN_SURAT,
+    ];
+
+    /**
+     * Daftar role yang berhak mengakses Portal Perencanaan Sparepart.
+     *
+     * @var list<string>
+     */
+    public const PLANNING_SPAREPART_ROLES = [
+        self::ROLE_DEVELOPER,
+        self::ROLE_VP_PPP,
+        self::ROLE_AVP_PERENCANAAN_SP,
+        self::ROLE_ADMIN_PERENCANAAN_SP,
+        self::ROLE_PLANNER_PERENCANAAN_SP,
+        self::ROLE_DRAFTER_PERENCANAAN_SP,
     ];
 
     /**
@@ -90,6 +116,10 @@ class PortalAccessService
         self::ROLE_PPBJ,
         self::ROLE_ADMIN_SURAT,
         self::ROLE_USER_DEPARTEMEN,
+        self::ROLE_AVP_PERENCANAAN_SP,
+        self::ROLE_ADMIN_PERENCANAAN_SP,
+        self::ROLE_PLANNER_PERENCANAAN_SP,
+        self::ROLE_DRAFTER_PERENCANAAN_SP,
         self::ROLE_AVP_GUDANG_SP,
         self::ROLE_ADMIN_GUDANG_SP,
         self::ROLE_STAFF_GUDANG_SP_1,
@@ -118,6 +148,11 @@ class PortalAccessService
             if ($panelId === self::PANEL_PLANNING_NON_SP) {
                 return $this->hasDirectOrRolePermission($user, self::PERM_ACCESS_PLANNING_NON_SP)
                     || $user->hasAnyRole(self::PLANNING_NON_SP_ROLES);
+            }
+
+            if ($panelId === self::PANEL_PLANNING_SPAREPART) {
+                return $this->hasDirectOrRolePermission($user, self::PERM_ACCESS_PLANNING_SPAREPART)
+                    || $user->hasAnyRole(self::PLANNING_SPAREPART_ROLES);
             }
 
             if ($panelId === self::PANEL_WAREHOUSE_SPAREPART) {
@@ -189,6 +224,16 @@ class PortalAccessService
                 'pending_badge' => $this->resolvePlanningPendingBadge($user),
             ],
             [
+                'id' => self::PANEL_PLANNING_SPAREPART,
+                'key' => 'planning_sparepart',
+                'label' => 'Perencanaan Sparepart',
+                'short_label' => 'Perencanaan SP',
+                'description' => 'ROL Mingguan, MMM, Investasi Rutin & Dashboard Ramon D3',
+                'url' => url('/perencanaan-sparepart'),
+                'icon' => 'heroicon-o-wrench-screwdriver',
+                'pending_badge' => $this->resolvePlanningSparepartPendingBadge(),
+            ],
+            [
                 'id' => self::PANEL_WAREHOUSE_SPAREPART,
                 'key' => 'warehouse_sparepart',
                 'label' => 'Pergudangan Sparepart',
@@ -244,23 +289,32 @@ class PortalAccessService
     {
         $canReceiving = $this->canAccessPanel($user, self::PANEL_RECEIVING);
         $canPlanning = $this->canAccessPanel($user, self::PANEL_PLANNING_NON_SP);
+        $canPlanningSp = $this->canAccessPanel($user, self::PANEL_PLANNING_SPAREPART);
         $canWarehouse = $this->canAccessPanel($user, self::PANEL_WAREHOUSE_SPAREPART);
 
-        if ($canPlanning && ! $canReceiving && ! $canWarehouse) {
+        if ($canPlanning && ! $canReceiving && ! $canWarehouse && ! $canPlanningSp) {
             return 'planning_non_sp';
         }
 
-        if ($canWarehouse && ! $canReceiving && ! $canPlanning) {
+        if ($canPlanningSp && ! $canReceiving && ! $canWarehouse && ! $canPlanning) {
+            return 'planning_sparepart';
+        }
+
+        if ($canWarehouse && ! $canReceiving && ! $canPlanning && ! $canPlanningSp) {
             return 'warehouse_sparepart';
         }
 
-        if ($canReceiving && ! $canPlanning && ! $canWarehouse) {
+        if ($canReceiving && ! $canPlanning && ! $canWarehouse && ! $canPlanningSp) {
             return 'receiving';
         }
 
         $panelId = $activePanelId ?? Filament::getCurrentPanel()?->getId();
         if ($panelId === self::PANEL_PLANNING_NON_SP && $canPlanning) {
             return 'planning_non_sp';
+        }
+
+        if ($panelId === self::PANEL_PLANNING_SPAREPART && $canPlanningSp) {
+            return 'planning_sparepart';
         }
 
         if ($panelId === self::PANEL_WAREHOUSE_SPAREPART && $canWarehouse) {
@@ -273,6 +327,10 @@ class PortalAccessService
 
         if ($canPlanning) {
             return 'planning_non_sp';
+        }
+
+        if ($canPlanningSp) {
+            return 'planning_sparepart';
         }
 
         if ($canWarehouse) {
@@ -346,8 +404,17 @@ class PortalAccessService
             $this->canAccessPanel($target, self::PANEL_PLANNING_NON_SP)
             && ! $this->canAccessPanel($target, self::PANEL_RECEIVING)
             && ! $this->canAccessPanel($target, self::PANEL_WAREHOUSE_SPAREPART)
+            && ! $this->canAccessPanel($target, self::PANEL_PLANNING_SPAREPART)
         ) {
             return url('/perencanaan-non-sp');
+        }
+
+        if (
+            $this->canAccessPanel($target, self::PANEL_PLANNING_SPAREPART)
+            && ! $this->canAccessPanel($target, self::PANEL_RECEIVING)
+            && ! $this->canAccessPanel($target, self::PANEL_WAREHOUSE_SPAREPART)
+        ) {
+            return url('/perencanaan-sparepart');
         }
 
         if (
@@ -376,7 +443,7 @@ class PortalAccessService
             return false;
         }
 
-        $allowedPrefixes = ['/receiving', '/perencanaan-non-sp', '/pergudangan-sparepart', '/admin'];
+        $allowedPrefixes = ['/receiving', '/perencanaan-non-sp', '/perencanaan-sparepart', '/pergudangan-sparepart', '/admin'];
 
         foreach ($allowedPrefixes as $prefix) {
             if ($trimmed === $prefix || Str::startsWith($trimmed, $prefix.'/') || Str::startsWith($trimmed, $prefix.'?')) {
@@ -411,6 +478,10 @@ class PortalAccessService
 
         if (Str::startsWith($path, '/perencanaan-non-sp')) {
             return $this->canAccessPanel($user, self::PANEL_PLANNING_NON_SP);
+        }
+
+        if (Str::startsWith($path, '/perencanaan-sparepart')) {
+            return $this->canAccessPanel($user, self::PANEL_PLANNING_SPAREPART);
         }
 
         if (Str::startsWith($path, '/pergudangan-sparepart')) {
@@ -453,6 +524,37 @@ class PortalAccessService
         }
 
         return null;
+    }
+
+    protected function resolvePlanningSparepartPendingBadge(): ?int
+    {
+        try {
+            if (! Schema::hasTable('sp_plan_rol_periods') || ! Schema::hasTable('sp_plan_rol_items')) {
+                return null;
+            }
+
+            $activePeriodId = DB::table('sp_plan_rol_periods')
+                ->where('is_active', true)
+                ->value('id');
+
+            if (! $activePeriodId) {
+                return null;
+            }
+
+            $count = DB::table('sp_plan_rol_items')
+                ->where('period_id', $activePeriodId)
+                ->where('priority', 1)
+                ->where('is_critical', true)
+                ->where(function ($query): void {
+                    $query->whereNull('created_pr_number')
+                        ->orWhere('created_pr_number', '');
+                })
+                ->count();
+
+            return $count > 0 ? $count : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     protected function resolveWarehousePendingBadge(): ?int
