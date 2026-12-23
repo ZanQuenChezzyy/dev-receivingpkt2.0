@@ -11,6 +11,7 @@ use App\Services\PlanningMrSrService;
 use Database\Seeders\PlanningRolePermissionSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
@@ -63,6 +64,7 @@ beforeEach(function (): void {
     }
 
     $this->seed(PlanningRolePermissionSeeder::class);
+    Http::fake(['*' => Http::response([], 200)]);
 });
 
 test('PPBJ registers MR/SR intake with automatic round-robin routine SR Drafter assignment, Folder 01 PR & MR attachment, and linked PI/PKT Draft PR', function (): void {
@@ -194,6 +196,10 @@ test('PlanningDashboardService populates role-specific Tugas Saya, 5 KPI drilldo
         ->assertSee('pkt-topbar-ctn', false)
         ->assertSee('pkt-left-rail', false)
         ->assertSee('pkt-bento-card', false)
+        ->assertSee('Dashboard')
+        ->assertSee('Kalender & Waktu')
+        ->assertSee('Pintasan Cepat')
+        ->assertSee('Master & Sistem')
         ->assertSee('Perencanaan')
         ->assertSee('PP&amp;P', false);
 

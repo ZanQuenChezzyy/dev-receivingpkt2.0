@@ -55,6 +55,7 @@ class SparepartLoanReceiptResource extends Resource
         return $schema
             ->components([
                 Section::make('Detail Serah Terima Peminjaman User (Receiving → Pergudangan)')
+                    ->icon('heroicon-o-arrows-right-left')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -280,7 +281,10 @@ class SparepartLoanReceiptResource extends Resource
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (SparepartLoanReceipt $record): bool => static::canEdit($record)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada data peminjaman user')
+            ->emptyStateDescription('Data serah terima peminjaman material dari Receiving ke Pergudangan akan tampil di sini.')
+            ->emptyStateIcon('heroicon-o-arrows-right-left');
     }
 
     public static function getPages(): array

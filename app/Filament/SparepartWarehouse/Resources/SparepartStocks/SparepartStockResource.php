@@ -533,7 +533,10 @@ class SparepartStockResource extends Resource
                         'show_boh' => 1,
                     ])))
                     ->deselectRecordsAfterCompletion(),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada data stok barang')
+            ->emptyStateDescription('Data stok material untuk 6 SLoc (3B01–3C02) akan tampil di sini setelah impor atau penerimaan.')
+            ->emptyStateIcon('heroicon-o-archive-box');
     }
 
     public static function getPages(): array

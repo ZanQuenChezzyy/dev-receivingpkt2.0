@@ -54,6 +54,7 @@ class SparepartReceiptResource extends Resource
         return $schema
             ->components([
                 Section::make('Detail Penerimaan Material Gudang')
+                    ->icon('heroicon-o-inbox-arrow-down')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -212,7 +213,10 @@ class SparepartReceiptResource extends Resource
                         'show_boh' => 1,
                     ])))
                     ->deselectRecordsAfterCompletion(),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada data penerimaan barang')
+            ->emptyStateDescription('Data penerimaan dari Scan Terima Transmittal atau input manual akan muncul di sini.')
+            ->emptyStateIcon('heroicon-o-inbox-arrow-down');
     }
 
     public static function getPages(): array

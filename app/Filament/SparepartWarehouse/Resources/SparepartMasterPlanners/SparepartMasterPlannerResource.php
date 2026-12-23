@@ -44,6 +44,7 @@ class SparepartMasterPlannerResource extends Resource
         return $schema
             ->components([
                 Section::make('Data Referensi Planner')
+                    ->icon('heroicon-o-user-circle')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -76,7 +77,10 @@ class SparepartMasterPlannerResource extends Resource
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (SparepartMasterPlanner $record): bool => static::canEdit($record)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada master planner')
+            ->emptyStateDescription('Tambahkan daftar planner untuk digunakan pada formulir pengambilan material (MIR).')
+            ->emptyStateIcon('heroicon-o-user-circle');
     }
 
     public static function getPages(): array

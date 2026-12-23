@@ -132,7 +132,10 @@ class PlanningVendorResource extends Resource
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (Vendor $record): bool => static::canEdit($record)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada data rekanan / vendor')
+            ->emptyStateDescription('Data rekanan yang terdaftar pada sistem akan tampil di sini.')
+            ->emptyStateIcon('heroicon-o-building-storefront');
     }
 
     public static function getPages(): array

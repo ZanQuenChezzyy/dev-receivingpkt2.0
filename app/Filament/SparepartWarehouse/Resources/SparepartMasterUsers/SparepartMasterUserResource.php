@@ -44,6 +44,7 @@ class SparepartMasterUserResource extends Resource
         return $schema
             ->components([
                 Section::make('Data Referensi Pemohon / User Pengambil')
+                    ->icon('heroicon-o-identification')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -84,7 +85,10 @@ class SparepartMasterUserResource extends Resource
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (SparepartMasterUser $record): bool => static::canEdit($record)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada master user (NPK)')
+            ->emptyStateDescription('Tambahkan data pemohon berdasarkan NPK agar dapat dipilih pada pengambilan material.')
+            ->emptyStateIcon('heroicon-o-identification');
     }
 
     public static function getPages(): array

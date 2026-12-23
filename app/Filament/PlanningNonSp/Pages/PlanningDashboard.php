@@ -3,16 +3,20 @@
 namespace App\Filament\PlanningNonSp\Pages;
 
 use App\Models\User;
+use App\Services\LeftRailMenuService;
 use App\Services\PlanningDashboardService;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\On;
 use UnitEnum;
 
 class PlanningDashboard extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
+
+    protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::Home;
 
     protected static string|UnitEnum|null $navigationGroup = 'Ringkasan';
 
@@ -28,12 +32,18 @@ class PlanningDashboard extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Halaman Utama');
+        return __('Dashboard');
     }
 
     public function getTitle(): string
     {
-        return __('Halaman Utama');
+        return __('Dashboard');
+    }
+
+    #[On('left-rail-shortcuts-updated')]
+    public function refreshShortcuts(): void
+    {
+        // Memicu render ulang agar Pintasan Cepat langsung sinkron.
     }
 
     public function selectCommodity(string $commodity): void
@@ -66,9 +76,30 @@ class PlanningDashboard extends Page
         $user = Auth::user();
         $currentUser = $user instanceof User ? $user : null;
 
+        // 3 Pintasan Cepat sesuai hak akses & pilihan pribadi pengguna
+        $shortcuts = [];
+        try {
+            $menuService = app(LeftRailMenuService::class);
+            $catalog = $menuService->catalog();
+            $railLinks = $menuService->resolveRailLinks($currentUser, url()->current());
+            $filtered = array_values(array_filter(
+                $railLinks,
+                static fn (array $item): bool => ($item['key'] ?? '') !== LeftRailMenuService::DASHBOARD_KEY,
+            ));
+
+            foreach (array_slice($filtered, 0, 3) as $item) {
+                $key = (string) ($item['key'] ?? '');
+                $item['group'] = (string) ($catalog[$key]['group'] ?? 'Pintasan');
+                $shortcuts[] = $item;
+            }
+        } catch (\Throwable) {
+            $shortcuts = [];
+        }
+
         if (class_exists(PlanningDashboardService::class)) {
             return [
                 'greeting' => $this->resolveGreeting(),
+                'shortcuts' => $shortcuts,
                 ...app(PlanningDashboardService::class)->buildDashboardData(
                     user: $currentUser,
                     commodity: $this->selectedCommodity,
@@ -79,6 +110,7 @@ class PlanningDashboard extends Page
 
         return [
             'greeting' => $this->resolveGreeting(),
+            'shortcuts' => $shortcuts,
             'currentUser' => $currentUser,
             'roleSummary' => $currentUser?->getRoleNames()->implode(', ') ?: '-',
             'myTasks' => [],

@@ -177,7 +177,7 @@ test('Developer can manage Users and Roles directly inside /perencanaan-non-sp w
         ->assertOk()
         ->assertSee('Daftar Pengguna')
         ->assertSee('Tabel Kelola')
-        ->assertSee('Master & Pengguna');
+        ->assertSee('Master & Sistem');
 
     $this->actingAs($developer)
         ->get('/perencanaan-non-sp/users/create')

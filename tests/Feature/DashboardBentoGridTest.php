@@ -52,6 +52,8 @@ test('Dashboard configures 12-column Bento Grid with Welcome, Calendar, and all 
         'default' => 1,
         'lg' => 12,
     ])
+        ->and(Dashboard::getNavigationLabel())->toBe('Dashboard')
+        ->and($dashboard->getTitle())->toBe('Dashboard')
         ->and($dashboard->getWidgets())->toBe([
             DashboardWelcomeBentoWidget::class,
             DashboardCalendarClockWidget::class,

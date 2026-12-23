@@ -9,6 +9,7 @@ use Database\Seeders\SparepartWarehouseRolesSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -67,6 +68,7 @@ beforeEach(function (): void {
     Role::firstOrCreate(['name' => 'Staff Invoice', 'guard_name' => 'web']);
     $this->seed(PlanningRolePermissionSeeder::class);
     $this->seed(SparepartWarehouseRolesSeeder::class);
+    Http::fake(['*' => Http::response([], 200)]);
 });
 
 test('Sparepart Warehouse panel is registered at /pergudangan-sparepart and redirects guests to /portal/login', function (): void {
@@ -129,12 +131,21 @@ test('Staff Gudang Sparepart 1/2/3 are isolated to /pergudangan-sparepart and wr
     expect(fn () => $access->assertCanManageWarehouse($staff1, 'GS2'))
         ->toThrow(AuthorizationException::class);
 
-    // Dashboard accessible for Staff Gudang Sparepart 1
+    // Dashboard accessible for Staff Gudang Sparepart 1 with unified Liquid Glass Bento + Calendar + Shortcuts
     $this->actingAs($staff1)
         ->get('/pergudangan-sparepart')
         ->assertOk()
+        ->assertSee('Dashboard')
+        ->assertSee('Kalender & Waktu')
+        ->assertSee('Pintasan Cepat')
+        ->assertSee('Prakiraan Cuaca Area PKT')
         ->assertSee('Pergudangan')
         ->assertSee('PP&P');
+
+    $warehousePanelColors = $warehousePanel->getColors();
+    expect($warehousePanelColors['primary'][500] ?? null)->not->toBeNull();
+    $providerSource = file_get_contents(app_path('Providers/Filament/SparepartWarehousePanelProvider.php'));
+    expect($providerSource)->toContain("'primary' => Color::hex('#F47920')");
 
     $this->actingAs($staff1)
         ->get('/receiving')

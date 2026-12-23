@@ -62,35 +62,35 @@
     </div>
 
     <div class="relative z-10 grid grid-cols-2 md:grid-cols-5 gap-2.5">
-        <div class="rounded-2xl p-3 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">
+        <div class="pkt-glass-subcard rounded-2xl p-3">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">BOH (Gudang)</div>
             <div class="mt-1 text-base font-extrabold text-[#10141A] dark:text-white tabular-nums">
                 {{ number_format($boh, 0, ',', '.') }} <span class="text-[11px] font-semibold text-slate-500">{{ $uom }}</span>
             </div>
         </div>
 
-        <div class="rounded-2xl p-3 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">
+        <div class="pkt-glass-subcard rounded-2xl p-3">
             <div class="text-[10px] font-bold uppercase tracking-wider text-[#0054A6] dark:text-[#83A2DB]">BOOH (BOH + BOO)</div>
             <div class="mt-1 text-base font-extrabold text-[#10141A] dark:text-white tabular-nums">
                 {{ number_format($booh, 0, ',', '.') }} <span class="text-[11px] font-semibold text-slate-500">{{ $uom }}</span>
             </div>
         </div>
 
-        <div class="rounded-2xl p-3 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">
+        <div class="pkt-glass-subcard rounded-2xl p-3">
             <div class="text-[10px] font-bold uppercase tracking-wider text-[#F47920]">Batas ROP</div>
             <div class="mt-1 text-base font-extrabold text-[#10141A] dark:text-white tabular-nums">
                 {{ number_format($rop, 0, ',', '.') }} <span class="text-[11px] font-semibold text-slate-500">{{ $uom }}</span>
             </div>
         </div>
 
-        <div class="rounded-2xl p-3 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">
+        <div class="pkt-glass-subcard rounded-2xl p-3">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Est. Habis (BOH)</div>
             <div class="mt-1 text-sm font-extrabold text-[#10141A] dark:text-white">
                 {{ $bohDate }}
             </div>
         </div>
 
-        <div class="rounded-2xl p-3 bg-slate-50/90 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07]">
+        <div class="pkt-glass-subcard rounded-2xl p-3">
             <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Est. Habis (BOOH)</div>
             <div class="mt-1 text-sm font-extrabold text-[#10141A] dark:text-white">
                 {{ $boohDate }}

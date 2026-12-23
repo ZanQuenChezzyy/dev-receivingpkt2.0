@@ -80,7 +80,7 @@ class SparepartWarehousePanelProvider extends PanelProvider
                 'danger' => Color::hex('#CE6969'),
                 'gray' => Color::Slate,
                 'info' => Color::hex('#0054A6'),
-                'primary' => Color::hex('#059669'),
+                'primary' => Color::hex('#F47920'),
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
             ])
@@ -95,7 +95,7 @@ class SparepartWarehousePanelProvider extends PanelProvider
                     ->alpineClickHandler("document.getElementById('pkt-leave-impersonation-form')?.submit()")
                     ->sort(-10),
                 'switch_receiving' => Action::make('switch_receiving')
-                    ->label(__('Buka Portal Receiving'))
+                    ->label(__('Portal Receiving'))
                     ->url(fn (): string => url('/receiving'))
                     ->icon(Heroicon::OutlinedInboxArrowDown)
                     ->visible(fn (): bool => auth()->user() instanceof User
@@ -180,7 +180,7 @@ class SparepartWarehousePanelProvider extends PanelProvider
             ->plugins([
                 EasyFooterPlugin::make()
                     ->withBorder()
-                    ->withSentence('Unit Pergudangan Sparepart • Departemen PP&P PKT.')
+                    ->withSentence('Unit Pergudangan Sparepart • Departemen PP&P PT Pupuk Kalimantan Timur.')
                     ->hiddenFromPages(['portal/login', 'pergudangan-sparepart/login', 'pergudangan-sparepart/register', 'pergudangan-sparepart/forgot-password'])
                     ->hiddenFromPagesEnabled(),
             ])

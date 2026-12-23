@@ -1,148 +1,137 @@
 <x-filament-panels::page>
     <div class="space-y-5">
-        {{-- 1. PKT Bento Welcome Card + Tugas Saya (Konsisten dengan DashboardWelcomeBentoWidget Receiving) --}}
-        <div class="pkt-bento-card pkt-bento-welcome relative rounded-[24px] bg-white dark:bg-[#151B24] border border-black/[0.06] dark:border-white/[0.08] shadow-xs overflow-hidden p-5 sm:p-6 flex flex-col gap-5">
-            {{-- Subtle PKT Corporate Ambient Glow & Pattern Watermark --}}
-            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.08),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.09),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.20),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.16),transparent_50%)]"></div>
-            <div class="pointer-events-none absolute -top-10 -right-10 w-48 h-48 select-none overflow-hidden">
-                <img src="{{ asset('images/pattern/pkt-pattern-dark.png') }}" alt="" class="w-full h-full object-contain dark:hidden opacity-[0.065]" />
-                <img src="{{ asset('images/pattern/pkt-pattern-white.png') }}" alt="" class="w-full h-full object-contain hidden dark:block opacity-[0.055]" />
-            </div>
-
-            {{-- Row 1: Sapaan PKT + Cuaca Bontang --}}
-            <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div class="flex flex-col min-w-0 gap-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
-                            Perencanaan Non-SP &amp; Jasa &bull; PP&amp;P PKT
-                        </span>
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/12 text-[#F47920] dark:text-orange-300 border border-[#F47920]/25">
-                            {{ $roleSummary }}
-                        </span>
+        {{-- 1. Bento Grid 12 Kolom (8 Welcome Liquid Glass + 4 Kalender & Jam WITA, identik dengan Receiving) --}}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div class="lg:col-span-8">
+                <div class="pkt-bento-card pkt-bento-welcome relative h-full rounded-[24px] overflow-hidden p-4 sm:p-5 flex flex-col gap-4">
+                    {{-- Subtle PKT Corporate Ambient Glow & Pattern Watermark --}}
+                    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.08),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.09),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.20),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.16),transparent_50%)]"></div>
+                    <div class="pointer-events-none absolute -top-10 -right-10 w-48 h-48 select-none overflow-hidden">
+                        <img src="{{ asset('images/pattern/pkt-pattern-dark.png') }}" alt="" class="w-full h-full object-contain dark:hidden opacity-[0.065]" />
+                        <img src="{{ asset('images/pattern/pkt-pattern-white.png') }}" alt="" class="w-full h-full object-contain hidden dark:block opacity-[0.055]" />
                     </div>
 
-                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white leading-snug">
-                        {{ $greeting ?? 'Selamat Datang' }}, {{ $currentUser?->name ?? 'Pengguna' }}
-                    </h2>
-
-                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        Pantau antrean tugas PR, evaluasi stok 6 komoditas terhadap ROP, MR/SR, serta klarifikasi user hari ini.
-                    </p>
-                </div>
-
-                {{-- Prakiraan Cuaca Area PKT Bontang (Identik dengan Receiving) --}}
-                <div
-                    x-data="{
-                        temp: null,
-                        humidity: null,
-                        wind: null,
-                        label: 'Bontang, Kaltim',
-                        icon: 'partly-cloudy',
-                        loaded: false,
-                        init() {
-                            const cacheKey = 'pkt_weather_bontang_v1';
-                            try {
-                                const raw = localStorage.getItem(cacheKey);
-                                if (raw) {
-                                    const parsed = JSON.parse(raw);
-                                    if (parsed && parsed.ts && (Date.now() - parsed.ts) < 1800000) {
-                                        this.apply(parsed.data);
-                                        return;
-                                    }
-                                }
-                            } catch (e) {}
-
-                            fetch('https://api.open-meteo.com/v1/forecast?latitude=0.1333&longitude=117.5000&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FMakassar')
-                                .then((res) => res.ok ? res.json() : null)
-                                .then((json) => {
-                                    if (!json || !json.current) return;
-                                    const data = {
-                                        temp: Math.round(json.current.temperature_2m),
-                                        humidity: Math.round(json.current.relative_humidity_2m),
-                                        wind: Math.round(json.current.wind_speed_10m),
-                                        code: Number(json.current.weather_code),
-                                    };
-                                    this.apply(data);
-                                    try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch (e) {}
-                                })
-                                .catch(() => {});
-                        },
-                        apply(data) {
-                            this.temp = data.temp;
-                            this.humidity = data.humidity;
-                            this.wind = data.wind;
-                            this.loaded = true;
-                            const code = data.code;
-                            if (code === 0) { this.label = 'Cerah'; this.icon = 'sun'; }
-                            else if (code >= 1 && code <= 2) { this.label = 'Cerah Berawan'; this.icon = 'partly-cloudy'; }
-                            else if (code === 3 || (code >= 45 && code <= 48)) { this.label = 'Berawan'; this.icon = 'cloud'; }
-                            else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) { this.label = code >= 63 ? 'Hujan' : 'Hujan Ringan'; this.icon = 'rain'; }
-                            else if (code >= 95) { this.label = 'Hujan Petir'; this.icon = 'storm'; }
-                            else { this.label = 'Berawan'; this.icon = 'partly-cloudy'; }
-                        }
-                    }"
-                    class="w-full md:w-auto md:min-w-[230px] shrink-0 rounded-2xl px-3.5 py-2.5 bg-slate-50/95 dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08] flex items-center gap-3"
-                >
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#0054A6]/12 to-[#F47920]/14 dark:from-[#0054A6]/25 dark:to-[#F47920]/20 flex items-center justify-center shrink-0 text-[#F47920]">
-                        <x-heroicon-o-sun class="w-6 h-6" />
-                    </div>
-                    <div class="flex flex-col min-w-0 leading-tight">
-                        <div class="flex items-baseline gap-1.5">
-                            <span class="text-lg font-extrabold tracking-tight text-[#10141A] dark:text-white tabular-nums" x-text="loaded ? (temp + '°C') : 'Bontang'">Bontang</span>
-                            <span class="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate" x-text="loaded ? label : 'WITA (UTC+8)'">WITA (UTC+8)</span>
-                        </div>
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" x-show="loaded" x-cloak>
-                            Bontang &bull; Lembap <span class="font-semibold tabular-nums" x-text="humidity + '%'"></span> &bull; <span class="tabular-nums" x-text="wind + ' km/j'"></span>
-                        </div>
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate" x-show="!loaded">
-                            Prakiraan Cuaca Area PKT
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Row 2: Tugas Saya (Sesuai Role & PIC) --}}
-            <div class="relative z-10 flex flex-col gap-2.5 pt-1 border-t border-black/[0.05] dark:border-white/[0.06]">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-                        Tugas Saya
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] tabular-nums">
-                        {{ count($myTasks) }} menunggu tindakan
-                    </span>
-                </div>
-
-                @if (empty($myTasks))
-                    <div class="rounded-2xl bg-slate-50/80 dark:bg-white/[0.03] border border-black/[0.05] dark:border-white/[0.07] px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                        Tidak ada item yang sedang menunggu tindakan langsung Anda saat ini.
-                    </div>
-                @else
-                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                        @foreach ($myTasks as $task)
-                            <a
-                                href="{{ $task['url'] ?? '#' }}"
-                                wire:navigate
-                                class="group flex flex-col justify-between p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.035] border border-black/[0.06] dark:border-white/[0.08] hover:border-[#F47920]/60 dark:hover:border-[#F47920]/50 hover:bg-white dark:hover:bg-white/[0.06] hover:-translate-y-0.5 hover:shadow-sm transition-all duration-200"
-                            >
-                                <div>
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#F47920] dark:text-orange-400 truncate">
-                                            {{ $task['tag'] }}
-                                        </span>
-                                        <x-heroicon-m-arrow-right class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#F47920] group-hover:translate-x-0.5 transition-all shrink-0" />
-                                    </div>
-                                    <strong class="text-sm font-bold text-[#10141A] dark:text-white block mt-1 leading-snug line-clamp-2">
-                                        {{ $task['title'] }}
-                                    </strong>
-                                </div>
-                                <span class="text-[11.5px] text-slate-500 dark:text-slate-400 block mt-2 truncate">
-                                    {{ $task['subtitle'] }}
+                    {{-- Row 1: Sapaan PKT + Cuaca Bontang --}}
+                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex flex-col min-w-0 gap-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                                    Perencanaan Non-SP &amp; Jasa &bull; Departemen PP&amp;P
                                 </span>
-                            </a>
-                        @endforeach
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/12 text-[#F47920] dark:text-orange-300 border border-[#F47920]/25">
+                                    {{ $roleSummary }}
+                                </span>
+                            </div>
+
+                            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white leading-snug">
+                                {{ $greeting ?? 'Selamat Datang' }}, {{ $currentUser?->name ?? 'Pengguna' }}
+                            </h2>
+
+                            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                Pantau antrean tugas PR, evaluasi stok 6 komoditas terhadap ROP, MR/SR, serta klarifikasi user hari ini.
+                            </p>
+                        </div>
+
+                        {{-- Prakiraan Cuaca Area PKT Bontang (Komponen Bersama) --}}
+                        @include('filament.components.bontang-weather-pill')
                     </div>
-                @endif
+
+                    {{-- Row 2: Tugas Saya (Sesuai Role & PIC) --}}
+                    <div class="relative z-10 flex flex-col gap-2.5 pt-1 border-t border-black/[0.05] dark:border-white/[0.06] flex-1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                                Tugas Saya
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] tabular-nums">
+                                {{ count($myTasks) }} menunggu tindakan
+                            </span>
+                        </div>
+
+                        @if (empty($myTasks))
+                            <div class="pkt-glass-subcard rounded-2xl px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                                Tidak ada item yang sedang menunggu tindakan langsung Anda saat ini.
+                            </div>
+                        @else
+                            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                                @foreach ($myTasks as $task)
+                                    <a
+                                        href="{{ $task['url'] ?? '#' }}"
+                                        wire:navigate
+                                        class="pkt-glass-subcard group flex flex-col justify-between p-3 rounded-2xl hover:border-[#F47920]/60 dark:hover:border-[#F47920]/50 hover:-translate-y-0.5 transition-all duration-200"
+                                    >
+                                        <div>
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#F47920] dark:text-orange-400 truncate">
+                                                    {{ $task['tag'] }}
+                                                </span>
+                                                <x-heroicon-m-arrow-right class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#F47920] group-hover:translate-x-0.5 transition-all shrink-0" />
+                                            </div>
+                                            <strong class="text-xs sm:text-sm font-bold text-[#10141A] dark:text-white block mt-1 leading-snug line-clamp-2">
+                                                {{ $task['title'] }}
+                                            </strong>
+                                        </div>
+                                        <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-1.5 truncate">
+                                            {{ $task['subtitle'] }}
+                                        </span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- Row 3: 3 Pintasan Cepat (Sinkron dengan Left Rail) --}}
+                    <div class="relative z-10 mt-auto pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-col gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                                Pintasan Cepat
+                            </span>
+
+                            <button
+                                type="button"
+                                x-on:click="$dispatch('open-left-rail-settings')"
+                                class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-[#F47920] dark:text-slate-400 dark:hover:text-orange-300 transition-colors cursor-pointer"
+                            >
+                                <x-heroicon-m-adjustments-horizontal class="w-3.5 h-3.5" />
+                                Atur Pintasan
+                            </button>
+                        </div>
+
+                        @if (! empty($shortcuts))
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                @foreach ($shortcuts as $item)
+                                    <a
+                                        href="{{ $item['url'] }}"
+                                        wire:navigate
+                                        class="pkt-bento-shortcut pkt-glass-subcard group flex items-center gap-2.5 p-2.5 rounded-2xl hover:border-[#F47920]/45 transition-all duration-200"
+                                    >
+                                        <span class="w-8 h-8 rounded-xl bg-[#0054A6]/10 dark:bg-[#83A2DB]/15 text-[#0054A6] dark:text-[#93C5FD] group-hover:bg-[#F47920] group-hover:text-white inline-flex items-center justify-center shrink-0 transition-colors duration-200">
+                                            <x-filament::icon :icon="$item['icon']" class="w-4 h-4" />
+                                        </span>
+                                        <div class="flex flex-col min-w-0 flex-1 leading-tight">
+                                            <span class="text-xs font-bold text-[#10141A] dark:text-white truncate group-hover:text-[#F47920] dark:group-hover:text-orange-300 transition-colors">
+                                                {{ $item['label'] }}
+                                            </span>
+                                            <span class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                                {{ $item['group'] ?? 'Pintasan' }}
+                                            </span>
+                                        </div>
+                                        <x-heroicon-m-chevron-right class="w-3.5 h-3.5 text-slate-300 dark:text-slate-600 group-hover:text-[#F47920] group-hover:translate-x-0.5 transition-all shrink-0" />
+                                    </a>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="pkt-glass-subcard rounded-2xl p-3 border-dashed text-xs text-slate-500 dark:text-slate-400">
+                                Belum ada pintasan yang diatur. Klik tombol <strong>Atur Pintasan</strong> untuk memilih menu favorit Anda.
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            {{-- Kolom Kanan (4 kol): Kalender & Waktu WITA (Identik dengan Receiving) --}}
+            <div class="lg:col-span-4 h-full [&>div]:h-full">
+                @livewire(\App\Filament\Widgets\DashboardCalendarClockWidget::class, ['showPeriodBadge' => false])
             </div>
         </div>
 

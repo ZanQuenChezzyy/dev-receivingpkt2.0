@@ -1007,33 +1007,33 @@
            Theme-safe surfaces & contrast (Light + Dark mode)
            ========================================================= */
         .sp-scan-root {
-            --sp-surface: rgba(255, 255, 255, 0.94);
-            --sp-surface-sub: #f8fafc;
-            --sp-surface-elevated: #ffffff;
-            --sp-border: rgba(15, 23, 42, 0.11);
+            --sp-surface: linear-gradient(145deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.58) 100%);
+            --sp-surface-sub: rgba(255, 255, 255, 0.56);
+            --sp-surface-elevated: rgba(255, 255, 255, 0.78);
+            --sp-border: rgba(255, 255, 255, 0.82);
             --sp-border-soft: rgba(15, 23, 42, 0.08);
-            --sp-heading: #0f172a;
+            --sp-heading: #10141A;
             --sp-body: #334155;
             --sp-label: #475569;
             --sp-muted: #64748b;
-            --sp-input-bg: #ffffff;
-            --sp-input-border: rgba(15, 23, 42, 0.18);
-            --sp-input-text: #0f172a;
+            --sp-input-bg: rgba(255, 255, 255, 0.82);
+            --sp-input-border: rgba(15, 23, 42, 0.16);
+            --sp-input-text: #10141A;
             --sp-input-placeholder: #94a3b8;
             overflow-x: clip;
         }
 
         html.dark .sp-scan-root {
-            --sp-surface: rgba(15, 23, 42, 0.82);
-            --sp-surface-sub: rgba(2, 6, 23, 0.54);
-            --sp-surface-elevated: rgba(15, 23, 42, 0.94);
-            --sp-border: rgba(255, 255, 255, 0.11);
+            --sp-surface: linear-gradient(145deg, rgba(16, 30, 52, 0.66) 0%, rgba(10, 20, 36, 0.54) 100%);
+            --sp-surface-sub: rgba(255, 255, 255, 0.04);
+            --sp-surface-elevated: rgba(16, 30, 52, 0.78);
+            --sp-border: rgba(255, 255, 255, 0.12);
             --sp-border-soft: rgba(255, 255, 255, 0.08);
             --sp-heading: #f8fafc;
             --sp-body: #cbd5e1;
             --sp-label: #cbd5e1;
             --sp-muted: #94a3b8;
-            --sp-input-bg: rgba(2, 6, 23, 0.72);
+            --sp-input-bg: rgba(2, 6, 23, 0.62);
             --sp-input-border: rgba(148, 163, 184, 0.24);
             --sp-input-text: #f8fafc;
             --sp-input-placeholder: #64748b;
@@ -1052,10 +1052,20 @@
         .sp-panel {
             background: var(--sp-surface);
             border: 1px solid var(--sp-border);
-            border-radius: 1rem;
-            box-shadow: 0 2px 12px -2px rgba(15, 23, 42, 0.08);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
+            border-radius: 1.25rem;
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.92),
+                inset 0 -1px 0 rgba(10, 79, 134, 0.04),
+                0 10px 32px -10px rgba(10, 79, 134, 0.11),
+                0 2px 8px -2px rgba(15, 23, 42, 0.05);
+            backdrop-filter: blur(22px) saturate(180%);
+            -webkit-backdrop-filter: blur(22px) saturate(180%);
+        }
+        html.dark .sp-panel {
+            border-top-color: rgba(255, 255, 255, 0.20);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.14),
+                0 14px 36px -10px rgba(0, 0, 0, 0.55);
         }
 
         .sp-active-panel.sp-active-ok {
@@ -1496,8 +1506,8 @@
         }
         .sp-step-input:focus {
             outline: none;
-            border-color: #10b981;
-            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+            border-color: #F47920;
+            box-shadow: 0 0 0 2px rgba(244, 121, 32, 0.24);
         }
         .sp-step-input-shortage {
             border-color: rgba(244, 63, 94, 0.65);
@@ -1569,8 +1579,8 @@
         }
         .sp-input:focus {
             outline: none;
-            border-color: #10b981;
-            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+            border-color: #F47920;
+            box-shadow: 0 0 0 2px rgba(244, 121, 32, 0.22);
         }
         .sp-input:disabled {
             opacity: 0.55;

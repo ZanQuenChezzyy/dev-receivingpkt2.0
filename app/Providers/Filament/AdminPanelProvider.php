@@ -180,7 +180,7 @@ class AdminPanelProvider extends PanelProvider
             ->plugins([
                 EasyFooterPlugin::make()
                     ->withBorder()
-                    ->withSentence('Receiving PKT v2.0 By Andereyan Muhammat. All rights reserved.')
+                    ->withSentence('Unit Receiving • Departemen PP&P PT Pupuk Kalimantan Timur.')
                     ->hiddenFromPages(['portal/login', 'receiving/login', 'receiving/register', 'receiving/forgot-password'])
                     ->hiddenFromPagesEnabled(),
             ])

@@ -96,7 +96,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
                     ->alpineClickHandler("document.getElementById('pkt-leave-impersonation-form')?.submit()")
                     ->sort(-10),
                 'switch_receiving' => Action::make('switch_receiving')
-                    ->label(__('Buka Portal Receiving'))
+                    ->label(__('Portal Receiving'))
                     ->url(fn (): string => url('/receiving'))
                     ->icon(Heroicon::OutlinedInboxArrowDown)
                     ->visible(fn (): bool => auth()->user() instanceof User
@@ -181,7 +181,7 @@ class PlanningNonSpPanelProvider extends PanelProvider
             ->plugins([
                 EasyFooterPlugin::make()
                     ->withBorder()
-                    ->withSentence('Perencanaan Non-SP & Jasa • Departemen PP&P PKT.')
+                    ->withSentence('Unit Perencanaan Non-SP & Jasa • Departemen PP&P PT Pupuk Kalimantan Timur.')
                     ->hiddenFromPages(['portal/login', 'perencanaan-non-sp/login', 'perencanaan-non-sp/register', 'perencanaan-non-sp/forgot-password'])
                     ->hiddenFromPagesEnabled(),
             ])

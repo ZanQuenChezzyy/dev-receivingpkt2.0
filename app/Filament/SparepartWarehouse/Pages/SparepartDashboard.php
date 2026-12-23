@@ -12,6 +12,7 @@ use App\Models\SparepartStock;
 use App\Models\SparepartWarehouse;
 use App\Models\User;
 use App\Models\WarehouseTransmittal;
+use App\Services\LeftRailMenuService;
 use App\Services\SparepartWarehouseAccessService;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -19,11 +20,14 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Livewire\Attributes\On;
 use UnitEnum;
 
 class SparepartDashboard extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
+
+    protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::Home;
 
     protected static string|UnitEnum|null $navigationGroup = 'Ringkasan';
 
@@ -35,12 +39,18 @@ class SparepartDashboard extends Page
 
     public static function getNavigationLabel(): string
     {
-        return __('Dashboard Pergudangan');
+        return __('Dashboard');
     }
 
     public function getTitle(): string
     {
-        return __('Dashboard Pergudangan Sparepart');
+        return __('Dashboard');
+    }
+
+    #[On('left-rail-shortcuts-updated')]
+    public function refreshShortcuts(): void
+    {
+        // Memicu render ulang agar Pintasan Cepat langsung sinkron.
     }
 
     protected function resolveGreeting(): string
@@ -124,8 +134,33 @@ class SparepartDashboard extends Page
                     'neg_count' => (int) ($agg->neg_count ?? 0),
                     'open_mir' => (int) ($iAgg->open_mir ?? 0),
                     'can_manage' => $currentUser ? $accessService->canManageWarehouse($currentUser, $wh) : false,
+                    'stock_url' => SparepartStockResource::getUrl('index', [
+                        'filters' => [
+                            'sparepart_warehouse_id' => ['value' => $wh->id],
+                        ],
+                    ]),
                 ];
             }
+        }
+
+        // 3 Pintasan Cepat sesuai hak akses & pilihan pribadi pengguna
+        $shortcuts = [];
+        try {
+            $menuService = app(LeftRailMenuService::class);
+            $catalog = $menuService->catalog();
+            $railLinks = $menuService->resolveRailLinks($currentUser, url()->current());
+            $filtered = array_values(array_filter(
+                $railLinks,
+                static fn (array $item): bool => ($item['key'] ?? '') !== LeftRailMenuService::DASHBOARD_KEY,
+            ));
+
+            foreach (array_slice($filtered, 0, 3) as $item) {
+                $key = (string) ($item['key'] ?? '');
+                $item['group'] = (string) ($catalog[$key]['group'] ?? 'Pintasan');
+                $shortcuts[] = $item;
+            }
+        } catch (\Throwable) {
+            $shortcuts = [];
         }
 
         return [
@@ -134,6 +169,7 @@ class SparepartDashboard extends Page
             'roleSummary' => $currentUser?->getRoleNames()->implode(', ') ?: '-',
             'canManageAll' => $currentUser ? $accessService->canManageAllWarehouses($currentUser) : false,
             'assignedGroupLabel' => $accessService->groupLabel($defaultGroup),
+            'shortcuts' => $shortcuts,
             'kpis' => [
                 'total_sku' => $totalSku,
                 'negative_boh' => $negativeBohCount,

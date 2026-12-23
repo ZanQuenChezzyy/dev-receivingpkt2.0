@@ -46,6 +46,8 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
 
     public string $agendaTab = 'all';
 
+    public bool $showPeriodBadge = true;
+
     public function mount(): void
     {
         $now = now()->timezone(config('app.timezone', 'Asia/Makassar'));
@@ -398,6 +400,7 @@ class DashboardCalendarClockWidget extends Widget implements HasActions, HasSche
             'selectedDateLabel' => $selectedDateLabel,
             'canManageNotes' => $canManage,
             'manageUrl' => $manageUrl,
+            'showPeriodBadge' => $this->showPeriodBadge,
         ];
     }
 }

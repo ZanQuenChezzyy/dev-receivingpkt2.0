@@ -131,7 +131,10 @@ class SparepartStockCardResource extends Resource
                 Filter::make('negative_only')
                     ->label('Mutasi BOH Negatif')
                     ->query(fn (Builder $query): Builder => $query->where('is_negative_stock', true)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada riwayat mutasi kartu stok')
+            ->emptyStateDescription('Setiap penerimaan, pengeluaran MIR, peminjaman, dan penyesuaian BOH akan tercatat otomatis di sini.')
+            ->emptyStateIcon('heroicon-o-clipboard-document-list');
     }
 
     public static function getPages(): array

@@ -546,7 +546,7 @@ class MegaMenuTopbar extends Topbar
         if ($masterColumns !== []) {
             $menu[] = [
                 'key' => 'master',
-                'label' => __('Master & Pengguna'),
+                'label' => __('Master & Sistem'),
                 'type' => 'mega',
                 'is_active' => $masterActive,
                 'icon' => 'heroicon-o-squares-2x2',
@@ -722,7 +722,7 @@ class MegaMenuTopbar extends Topbar
         if ($masterColumns !== []) {
             $menu[] = [
                 'key' => 'master',
-                'label' => __('Master & Pengguna'),
+                'label' => __('Master & Sistem'),
                 'type' => 'mega',
                 'is_active' => $masterActive,
                 'icon' => 'heroicon-o-squares-2x2',

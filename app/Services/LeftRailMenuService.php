@@ -130,7 +130,7 @@ class LeftRailMenuService
                 'label' => __('Dashboard'),
                 'group' => __('Utama'),
                 'class' => Dashboard::class,
-                'icon' => 'heroicon-o-squares-2x2',
+                'icon' => 'heroicon-o-home',
                 'exact' => true,
                 'locked' => true,
             ],
@@ -631,7 +631,7 @@ class LeftRailMenuService
                 'key' => self::DASHBOARD_KEY,
                 'label' => __('Dashboard'),
                 'url' => $url,
-                'icon' => 'heroicon-o-squares-2x2',
+                'icon' => 'heroicon-o-home',
             ];
         }
 
@@ -649,7 +649,7 @@ class LeftRailMenuService
                 'key' => self::DASHBOARD_KEY,
                 'label' => __('Dashboard'),
                 'url' => $url,
-                'icon' => 'heroicon-o-squares-2x2',
+                'icon' => 'heroicon-o-home',
             ];
         }
 
@@ -666,7 +666,7 @@ class LeftRailMenuService
             'key' => self::DASHBOARD_KEY,
             'label' => __('Dashboard'),
             'url' => $url,
-            'icon' => 'heroicon-o-squares-2x2',
+            'icon' => 'heroicon-o-home',
         ];
     }
 
@@ -701,7 +701,7 @@ class LeftRailMenuService
                 'label' => __('Dashboard'),
                 'group' => __('Ringkasan'),
                 'class' => SparepartDashboard::class,
-                'icon' => 'heroicon-o-squares-2x2',
+                'icon' => 'heroicon-o-home',
                 'exact' => true,
                 'locked' => true,
             ],
@@ -835,7 +835,7 @@ class LeftRailMenuService
                 'label' => __('Dashboard'),
                 'group' => __('Ringkasan'),
                 'class' => PlanningDashboard::class,
-                'icon' => 'heroicon-o-squares-2x2',
+                'icon' => 'heroicon-o-home',
                 'exact' => true,
                 'locked' => true,
             ],

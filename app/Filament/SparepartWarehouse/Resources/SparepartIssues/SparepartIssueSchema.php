@@ -35,6 +35,7 @@ class SparepartIssueSchema
             ->components([
                 Section::make('Informasi Pengambilan Material (MIR)')
                     ->description('Pengambilan saat saldo BOH tidak mencukupi tetap diizinkan dengan peringatan visual merah dan penanda audit.')
+                    ->icon('heroicon-o-arrow-right-start-on-rectangle')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -135,6 +136,7 @@ class SparepartIssueSchema
                     ]),
 
                 Section::make('Daftar Material Diambil')
+                    ->icon('heroicon-o-cube')
                     ->columnSpanFull()
                     ->visible(fn (string $operation): bool => $operation === 'create')
                     ->schema([
@@ -336,6 +338,11 @@ class SparepartIssueSchema
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (SparepartIssue $record): bool => ! $isHistory && auth()->user()?->can('update', $record) === true),
-            ]);
+            ])
+            ->emptyStateHeading($isHistory ? 'Belum ada riwayat issued MIR' : 'Belum ada pengambilan material aktif')
+            ->emptyStateDescription($isHistory
+                ? 'Dokumen MIR yang telah selesai diperiksa Reservasi & CI akan tersimpan di sini.'
+                : 'Pengambilan material rutin atau TA yang sedang berjalan akan tampil di sini.')
+            ->emptyStateIcon('heroicon-o-clipboard-document-list');
     }
 }

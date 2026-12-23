@@ -30,12 +30,12 @@ class Dashboard extends BaseDashboard
 
     public static function getNavigationLabel(): string
     {
-        return __('Halaman Utama');
+        return __('Dashboard');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('Halaman Utama');
+        return __('Dashboard');
     }
 
     protected function getHeaderActions(): array
@@ -45,8 +45,8 @@ class Dashboard extends BaseDashboard
                 ->label('Filter')
                 ->modalIcon(Heroicon::OutlinedFunnel)
                 ->modalIconColor('primary')
-                ->modalHeading('Filter Halaman Utama')
-                ->modalDescription('Pilih bulan dan tahun untuk menyaring data statistik pada Halaman Utama.')
+                ->modalHeading('Filter Dashboard')
+                ->modalDescription('Pilih bulan dan tahun untuk menyaring data statistik pada Dashboard.')
                 ->schema([
                     Grid::make(12)
                         ->schema([

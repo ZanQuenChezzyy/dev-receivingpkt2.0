@@ -44,6 +44,7 @@ class SparepartMasterPlantAreaResource extends Resource
         return $schema
             ->components([
                 Section::make('Data Referensi Pabrik & Area')
+                    ->icon('heroicon-o-map-pin')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -65,6 +66,7 @@ class SparepartMasterPlantAreaResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->deferLoading()
             ->defaultSort('pabrik')
             ->columns([
                 TextColumn::make('pabrik')->label('Pabrik')->badge()->color('info')->searchable()->sortable(),
@@ -75,7 +77,10 @@ class SparepartMasterPlantAreaResource extends Resource
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (SparepartMasterPlantArea $record): bool => static::canEdit($record)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada master pabrik & area')
+            ->emptyStateDescription('Tambahkan referensi pabrik dan area untuk pencatatan lokasi pemakaian MIR.')
+            ->emptyStateIcon('heroicon-o-map-pin');
     }
 
     public static function getPages(): array

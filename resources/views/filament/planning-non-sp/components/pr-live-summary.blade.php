@@ -58,11 +58,11 @@
             </div>
 
             <div class="grid grid-cols-2 gap-2 pt-1">
-                <div class="rounded-xl bg-slate-50/90 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.07] px-3 py-2">
+                <div class="pkt-glass-subcard rounded-xl px-3 py-2">
                     <div class="text-[10.5px] text-slate-500 dark:text-slate-400">Item Material</div>
                     <div class="text-base font-extrabold text-[#10141A] dark:text-white tabular-nums">{{ $itemCount }}</div>
                 </div>
-                <div class="rounded-xl bg-slate-50/90 dark:bg-white/[0.04] border border-black/[0.05] dark:border-white/[0.07] px-3 py-2">
+                <div class="pkt-glass-subcard rounded-xl px-3 py-2">
                     <div class="text-[10.5px] text-slate-500 dark:text-slate-400">PO Terkait</div>
                     <div class="text-base font-extrabold text-[#0054A6] dark:text-[#83A2DB] tabular-nums">{{ $poCount }}</div>
                 </div>
@@ -128,7 +128,7 @@
             </span>
             <div class="space-y-1.5">
                 @foreach ($documents as $doc)
-                    <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50/90 dark:bg-white/[0.035] border border-black/[0.05] dark:border-white/[0.07] px-3 py-2 text-xs">
+                    <div class="pkt-glass-subcard flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs">
                         <div class="min-w-0">
                             <span class="font-bold text-[#10141A] dark:text-white block truncate">{{ $doc['doc_type'] }}</span>
                             <span class="text-[10.5px] text-slate-500 dark:text-slate-400 block truncate">{{ $doc['file_name'] }}</span>

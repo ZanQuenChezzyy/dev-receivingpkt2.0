@@ -47,6 +47,7 @@ class SparepartWarehouseResource extends Resource
         return $schema
             ->components([
                 Section::make('Konfigurasi Storage Location (SLoc) & Pemetaan Receiving')
+                    ->icon('heroicon-o-building-storefront')
                     ->columnSpanFull()
                     ->columns(2)
                     ->schema([
@@ -97,6 +98,7 @@ class SparepartWarehouseResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->deferLoading()
             ->defaultSort('storage_location')
             ->columns([
                 TextColumn::make('group_code')
@@ -138,7 +140,10 @@ class SparepartWarehouseResource extends Resource
                 EditAction::make()
                     ->label('Ubah')
                     ->visible(fn (SparepartWarehouse $record): bool => static::canEdit($record)),
-            ]);
+            ])
+            ->emptyStateHeading('Belum ada master gudang terdaftar')
+            ->emptyStateDescription('Tambahkan Storage Location (3B01–3C02) untuk mulai memetakan stok dan penerimaan gudang.')
+            ->emptyStateIcon('heroicon-o-building-storefront');
     }
 
     public static function getPages(): array

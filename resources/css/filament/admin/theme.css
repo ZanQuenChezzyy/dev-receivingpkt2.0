@@ -3359,8 +3359,10 @@ html.dark body {
     max-width: min(440px, calc(100vw - 2rem));
     padding: 1.125rem;
     border-radius: 1.5rem;
-    background: #FFFFFF;
-    border: 1px solid rgba(16, 20, 26, 0.07);
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 251, 255, 0.82) 100%);
+    backdrop-filter: blur(24px) saturate(185%);
+    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.86);
     box-shadow:
         0 24px 64px -16px rgba(16, 20, 26, 0.18),
         0 6px 18px -6px rgba(16, 20, 26, 0.06);
@@ -3390,8 +3392,8 @@ html.dark body {
 }
 
 .dark .pkt-mega-panel {
-    background: #151B24;
-    border-color: rgba(255, 255, 255, 0.09);
+    background: linear-gradient(145deg, rgba(16, 30, 52, 0.88) 0%, rgba(10, 20, 36, 0.82) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
         0 28px 68px -14px rgba(0, 0, 0, 0.72),
         0 0 0 1px rgba(255, 255, 255, 0.04);
@@ -8110,7 +8112,59 @@ html.pkt-curtain-lock body {
 
 /* =========================================================
    H5. DASHBOARD BENTO GRID COHESION & EQUAL-HEIGHT CARDS
+       Unified Luminous Liquid Glass Material (All 3 Units)
    ========================================================= */
+.pkt-bento-card,
+.pkt-glass-card {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.58) 100%) !important;
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.82) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.94),
+        inset 0 -1px 0 rgba(10, 79, 134, 0.04),
+        0 10px 32px -10px rgba(10, 79, 134, 0.11),
+        0 2px 8px -2px rgba(15, 23, 42, 0.05) !important;
+}
+
+.dark .pkt-bento-card,
+.dark .pkt-glass-card {
+    background: linear-gradient(145deg, rgba(16, 30, 52, 0.66) 0%, rgba(10, 20, 36, 0.54) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-top-color: rgba(255, 255, 255, 0.20) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 14px 36px -10px rgba(0, 0, 0, 0.55) !important;
+}
+
+.pkt-glass-subcard {
+    background: rgba(255, 255, 255, 0.54);
+    border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.dark .pkt-glass-subcard {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pkt-glass-popover {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.90) 0%, rgba(248, 251, 255, 0.82) 100%);
+    backdrop-filter: blur(24px) saturate(185%);
+    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+        0 24px 64px -16px rgba(16, 20, 26, 0.18),
+        0 6px 18px -6px rgba(16, 20, 26, 0.06);
+}
+
+.dark .pkt-glass-popover {
+    background: linear-gradient(145deg, rgba(16, 30, 52, 0.88) 0%, rgba(10, 20, 36, 0.82) 100%);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+        0 28px 68px -14px rgba(0, 0, 0, 0.72),
+        0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
 .fi-wi-widget:has(.pkt-bento-card),
 .fi-wi-widget:has(.pkt-bento-card) > div {
     height: 100%;
