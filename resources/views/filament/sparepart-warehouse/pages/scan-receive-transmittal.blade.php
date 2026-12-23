@@ -1040,7 +1040,7 @@
         }
 
         .sp-has-sticky-bar {
-            padding-bottom: 5.5rem;
+            padding-bottom: 10.5rem;
         }
 
         @media (min-width: 1024px) {
@@ -1622,8 +1622,8 @@
             justify-content: center;
         }
         .sp-btn-submit-mobile {
-            min-height: 3rem;
-            font-size: 13.5px;
+            min-height: 2.75rem;
+            font-size: 13px;
         }
         .sp-btn:active:not(:disabled) {
             transform: scale(0.98);
@@ -1698,31 +1698,42 @@
             opacity: 0.72;
         }
 
-        /* Sticky Mobile Confirm Bar */
+        /* Sticky Mobile Confirm Bar — mengambang rapi di atas .pkt-mobile-dock (z-index: 39) */
         .sp-sticky-mobile-bar {
             position: fixed;
             left: 0;
             right: 0;
-            bottom: 0;
-            z-index: 40;
-            padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom));
-            background: rgba(255, 255, 255, 0.94);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
-            border-top: 1px solid rgba(15, 23, 42, 0.12);
-            box-shadow: 0 -8px 24px -10px rgba(15, 23, 42, 0.22);
+            bottom: calc(5.65rem + env(safe-area-inset-bottom));
+            z-index: 36;
+            padding-inline: 0.75rem;
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease;
         }
-        html.dark .sp-sticky-mobile-bar {
-            background: rgba(15, 23, 42, 0.94);
-            border-top-color: rgba(255, 255, 255, 0.12);
-            box-shadow: 0 -10px 28px -10px rgba(0, 0, 0, 0.68);
+        body.has-filament-modal-open .sp-sticky-mobile-bar {
+            opacity: 0;
+            transform: translateY(1rem);
+            pointer-events: none;
         }
         .sp-sticky-mobile-inner {
+            pointer-events: auto;
             display: flex;
             align-items: stretch;
-            gap: 0.55rem;
-            max-width: 42rem;
+            gap: 0.5rem;
+            width: 100%;
+            max-width: 26rem;
             margin: 0 auto;
+            padding: 0.45rem;
+            border-radius: 1.25rem;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(15, 23, 42, 0.12);
+            box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.25);
+        }
+        html.dark .sp-sticky-mobile-inner {
+            background: rgba(21, 27, 36, 0.95);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.72);
         }
 
         /* Mobile Queue Cards */

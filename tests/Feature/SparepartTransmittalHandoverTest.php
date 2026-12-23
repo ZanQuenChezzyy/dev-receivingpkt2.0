@@ -916,11 +916,14 @@ test('Scan Terima Transmittal shows MIR info, qty taken, requester, hides WhatsA
         ->assertSee('https://wa.me/6281234567890?text=', false);
 
     // Pastikan floating mobile bar hanya memiliki 2 tombol: "Scan Lain" dan "Submit Penerimaan Material" (tanpa Cetak Label)
+    // dan mengambang di atas .pkt-mobile-dock (z-index: 39) agar menu floating tidak tertutup
     $renderedHtml = $scanComponent->html();
     preg_match('/<div class="sp-sticky-mobile-bar[^"]*">.*?<\/div>\s*<\/div>/s', $renderedHtml, $stickyMatch);
     expect($stickyMatch[0] ?? '')->toContain('Scan Lain')
         ->and($stickyMatch[0] ?? '')->toContain('Submit Penerimaan Material')
-        ->and($stickyMatch[0] ?? '')->not->toContain('Cetak Label');
+        ->and($stickyMatch[0] ?? '')->not->toContain('Cetak Label')
+        ->and($renderedHtml)->toContain('bottom: calc(5.65rem + env(safe-area-inset-bottom))')
+        ->and($renderedHtml)->toContain('z-index: 36;');
 
     $scanComponent
         ->call('applyMirShortageQty', $itemNoRes->id)
