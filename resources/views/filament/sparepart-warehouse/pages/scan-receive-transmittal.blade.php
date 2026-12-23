@@ -76,11 +76,11 @@
             },
             initHtml5Qr() {
                 const qrBoxFunction = function(viewfinderWidth, viewfinderHeight) {
-                    const width = Math.min(Math.floor(viewfinderWidth * 0.85), 340);
-                    const height = Math.min(Math.floor(viewfinderHeight * 0.65), 240);
+                    const width = Math.min(Math.floor(viewfinderWidth * 0.86), 340);
+                    const height = Math.min(Math.floor(viewfinderHeight * 0.62), 220);
                     return {
-                        width: Math.max(width, 220),
-                        height: Math.max(height, 160)
+                        width: Math.max(width, 200),
+                        height: Math.max(height, 140)
                     };
                 };
 
@@ -152,33 +152,160 @@
         @play-error-sound.window="playError()"
         @focus-scanner-input.window="if (!isCameraOpen) { setTimeout(() => { document.getElementById('manual-105-input')?.focus(); }, 100); }"
         @scroll-to-scanned-card.window="setTimeout(() => { document.getElementById('scanned-105-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 150)"
-        class="sp-scan-root space-y-6 pb-16"
+        class="sp-scan-root space-y-4 sm:space-y-5 {{ $activeItems->isNotEmpty() ? 'sp-has-sticky-bar' : 'pb-12' }}"
     >
-        {{-- Bagian 1: Pemindai Kamera HP & Input Manual Kode 105 --}}
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            {{-- Kiri: Pemindai Kamera HP --}}
-            <div class="lg:col-span-7 sp-panel p-5 flex flex-col justify-between space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <div class="sp-icon-box sp-icon-emerald">
-                            <x-heroicon-o-camera class="w-5 h-5" />
+        {{-- Bagian 1: Pemindai Kamera HP & Input Cepat Kode 105 --}}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+            {{-- Panel Input Manual Cepat (Tampil dulu di mobile agar langsung siap scan/ketik) --}}
+            <div class="order-1 lg:order-2 lg:col-span-5 sp-panel p-4 sm:p-5 flex flex-col justify-between gap-4">
+                <div class="space-y-3.5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="sp-icon-box sp-icon-blue">
+                                <x-heroicon-o-magnifying-glass class="w-5 h-5" />
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="text-sm font-bold sp-heading leading-tight">
+                                    Input Manual / Scanner
+                                </h3>
+                                <p class="text-[11px] sm:text-xs sp-muted truncate">
+                                    Kode 105 (10 atau 14 digit)
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h3 class="text-sm font-bold sp-heading">
-                                Pemindai Kamera HP (Per Kode 105)
-                            </h3>
-                            <p class="text-xs sp-muted">
-                                Arahkan kamera HP ke barcode / QR Kode 105 pada lembar GRS dari Receiving.
-                            </p>
-                        </div>
-                    </div>
 
-                    <div>
                         <button
                             type="button"
                             x-show="!isCameraOpen"
                             x-on:click="startCamera()"
-                            class="sp-btn sp-btn-emerald"
+                            class="sp-btn sp-btn-emerald lg:hidden shrink-0"
+                        >
+                            <x-heroicon-m-camera class="w-4 h-4" />
+                            <span>Kamera</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            x-show="isCameraOpen"
+                            style="display: none;"
+                            x-on:click="stopCamera()"
+                            class="sp-btn sp-btn-rose lg:hidden shrink-0"
+                        >
+                            <x-heroicon-m-video-camera-slash class="w-4 h-4" />
+                            <span>Tutup</span>
+                        </button>
+                    </div>
+
+                    <form wire:submit="submitManualScan" class="sp-quick-form">
+                        <input
+                            id="manual-105-input"
+                            type="text"
+                            inputmode="numeric"
+                            wire:model="scanCode"
+                            placeholder="Contoh: 5007477274"
+                            autocomplete="off"
+                            class="sp-input sp-input-touch font-mono flex-1 min-w-0"
+                        />
+                        <button
+                            type="submit"
+                            class="sp-btn sp-btn-emerald sp-btn-touch shrink-0 px-4"
+                        >
+                            <x-heroicon-m-qr-code class="w-4 h-4" />
+                            <span>Cari</span>
+                        </button>
+                    </form>
+
+                    {{-- Panduan ringkas: dapat dilipat di mobile agar hemat ruang layar --}}
+                    <details class="sp-guide-box group" x-data="{ open: window.innerWidth >= 1024 }" :open="open" @toggle="open = $el.open">
+                        <summary class="sp-guide-summary">
+                            <span class="font-bold sp-heading text-xs">Alur Penerimaan Per Kode 105</span>
+                            <x-heroicon-m-chevron-down class="w-4 h-4 sp-muted transition-transform group-open:rotate-180" />
+                        </summary>
+                        <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed sp-muted px-3.5 pb-3 pt-1">
+                            <li>Scan barcode <strong class="sp-heading">Kode 105</strong> yang dikirim Receiving.</li>
+                            <li>Cocokkan <strong class="sp-heading">Qty Fisik</strong> dengan <strong class="sp-heading">Qty Kirim</strong>.</li>
+                            <li>Bila ada <strong class="sp-heading">MIR</strong>, tekan <strong class="sp-heading">Lihat MIR</strong> untuk membuka dokumen di tab baru.</li>
+                            <li>Tekan <strong class="sp-heading">Cetak Label</strong> bila stiker barcode material diperlukan, lalu submit penerimaan.</li>
+                        </ol>
+                    </details>
+                </div>
+
+                @if ($recentScannedHistory !== [])
+                    <div class="pt-3 sp-divider-top space-y-2">
+                        <div class="text-[11px] font-bold uppercase tracking-wider sp-muted">
+                            Baru Diterima Sesi Ini
+                        </div>
+                        <div class="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                            @foreach ($recentScannedHistory as $hist)
+                                @php
+                                    $histLabelUrl = ! empty($hist['item_ids'])
+                                        ? route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', array_filter([
+                                            'ids' => implode(',', $hist['item_ids']),
+                                            'warehouse_id' => $hist['warehouse_id'] ?? null,
+                                        ]))
+                                        : null;
+                                @endphp
+                                <div class="sp-history-row">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-mono font-bold sp-heading">{{ $hist['mat_doc_105'] }}</span>
+                                            <span class="sp-muted text-[10px]">{{ $hist['warehouse'] }}</span>
+                                            <span class="font-mono text-[10px] sp-muted">{{ $hist['time'] }}</span>
+                                        </div>
+                                        <div class="mt-0.5 flex items-center gap-1.5">
+                                            @if ($hist['discrepancies'] > 0)
+                                                <span class="sp-pill sp-pill-rose sp-pill-xs">
+                                                    Kurang ({{ $hist['discrepancies'] }})
+                                                </span>
+                                            @else
+                                                <span class="sp-pill sp-pill-emerald sp-pill-xs">
+                                                    Cocok ({{ $hist['matched'] }})
+                                                </span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    @if ($histLabelUrl)
+                                        <a
+                                            href="{{ $histLabelUrl }}"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="sp-btn-mini-print shrink-0"
+                                            title="Cetak label barcode Kode 105 ini"
+                                        >
+                                            <x-heroicon-m-printer class="w-3.5 h-3.5" />
+                                            <span>Label</span>
+                                        </a>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+
+            {{-- Panel Pemindai Kamera HP --}}
+            <div class="order-2 lg:order-1 lg:col-span-7 sp-panel p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="sp-icon-box sp-icon-emerald">
+                            <x-heroicon-o-camera class="w-5 h-5" />
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="text-sm font-bold sp-heading leading-tight">
+                                Pemindai Kamera HP (Per Kode 105)
+                            </h3>
+                            <p class="text-[11px] sm:text-xs sp-muted">
+                                Arahkan kamera ke barcode atau QR Kode 105 pada lembar GRS.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="w-full sm:w-auto hidden lg:block">
+                        <button
+                            type="button"
+                            x-show="!isCameraOpen"
+                            x-on:click="startCamera()"
+                            class="sp-btn sp-btn-emerald sp-btn-touch"
                         >
                             <x-heroicon-m-video-camera class="w-4 h-4" />
                             <span>Buka Kamera</span>
@@ -189,7 +316,7 @@
                             x-show="isCameraOpen"
                             style="display: none;"
                             x-on:click="stopCamera()"
-                            class="sp-btn sp-btn-rose"
+                            class="sp-btn sp-btn-rose sp-btn-touch"
                         >
                             <x-heroicon-m-video-camera-slash class="w-4 h-4" />
                             <span>Tutup Kamera</span>
@@ -197,24 +324,43 @@
                     </div>
                 </div>
 
-                <div wire:ignore class="relative w-full overflow-hidden rounded-xl bg-slate-950 min-h-[240px] sm:min-h-[270px] flex items-center justify-center border border-slate-800">
-                    <div x-show="!isCameraOpen" class="flex flex-col items-center justify-center p-6 text-center text-slate-400">
-                        <div class="w-14 h-14 rounded-full bg-slate-900 flex items-center justify-center mb-3 text-slate-500">
-                            <x-heroicon-o-qr-code class="w-8 h-8" />
-                        </div>
-                        <p class="text-sm font-semibold text-slate-200">Kamera Belum Aktif</p>
-                        <p class="text-xs text-slate-400 mt-1 max-w-xs">
-                            Tekan tombol <strong>Buka Kamera</strong> lalu arahkan ke barcode Kode 105 untuk memverifikasi jumlah barang yang diterima.
-                        </p>
+                <div
+                    wire:ignore
+                    class="relative w-full overflow-hidden rounded-xl bg-slate-950 flex items-center justify-center border border-slate-800 transition-all duration-200"
+                    :class="isCameraOpen ? 'min-h-[260px] sm:min-h-[300px]' : 'min-h-[124px] sm:min-h-[210px] lg:min-h-[260px]'"
+                >
+                    <div x-show="!isCameraOpen" class="flex flex-col items-center justify-center p-4 sm:p-6 text-center text-slate-400 w-full">
+                        <button
+                            type="button"
+                            x-on:click="startCamera()"
+                            class="sp-camera-idle-trigger"
+                        >
+                            <span class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                                <x-heroicon-o-qr-code class="w-6 h-6 sm:w-8 sm:h-8" />
+                            </span>
+                            <span class="text-left sm:text-center">
+                                <span class="block text-sm font-bold text-slate-100">Ketuk untuk Membuka Kamera</span>
+                                <span class="block text-[11px] text-slate-400 mt-0.5">Mendukung Barcode 1D &amp; QR Code 105</span>
+                            </span>
+                        </button>
                         <p x-show="cameraError" x-text="cameraError" class="text-xs text-rose-400 font-medium mt-3 max-w-sm"></p>
                     </div>
 
                     <div x-show="isCameraOpen" style="display: none;" class="w-full h-full relative">
                         <div id="qr-reader-warehouse" wire:ignore class="w-full"></div>
 
-                        <div x-show="isProcessing" style="display: none;" class="absolute inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-20">
-                            <span class="inline-flex items-center gap-2.5 px-4 py-2.5 bg-black/85 text-white rounded-full text-xs font-bold shadow-lg border border-white/10">
-                                <svg class="animate-spin h-4 w-4 text-emerald-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <button
+                            type="button"
+                            x-on:click="stopCamera()"
+                            class="lg:hidden absolute top-2.5 right-2.5 z-30 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-600/90 text-white text-xs font-bold shadow-md backdrop-blur-xs"
+                        >
+                            <x-heroicon-m-x-mark class="w-4 h-4" />
+                            <span>Tutup</span>
+                        </button>
+
+                        <div x-show="isProcessing" style="display: none;" class="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center z-20 px-4">
+                            <span class="inline-flex items-center gap-2.5 px-4 py-2.5 bg-black/90 text-white rounded-full text-xs font-bold shadow-lg border border-white/10">
+                                <svg class="animate-spin h-4 w-4 text-emerald-400 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                                 </svg>
@@ -224,91 +370,13 @@
                     </div>
                 </div>
 
-                <div class="pt-2.5 sp-divider-top flex items-center justify-between text-[11px] sp-muted">
+                <div class="pt-2.5 sp-divider-top flex flex-wrap items-center justify-between gap-2 text-[11px] sp-muted">
                     <span class="flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full" :class="isCameraOpen ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'"></span>
-                        <span x-text="isCameraOpen ? 'Kamera aktif: Barcode 1D & QR Code 105' : 'Siap memindai Kode 105'"></span>
+                        <span x-text="isCameraOpen ? 'Kamera aktif memindai Kode 105' : 'Siap memindai Kode 105'"></span>
                     </span>
-                    <span>Mode Terima Per Kode 105</span>
+                    <span class="font-medium">Gunakan browser HTTPS di HP</span>
                 </div>
-            </div>
-
-            {{-- Kanan: Input Manual / Scanner Tembak --}}
-            <div class="lg:col-span-5 sp-panel p-5 flex flex-col justify-between space-y-4">
-                <div class="space-y-4">
-                    <div class="flex items-center gap-3">
-                        <div class="sp-icon-box sp-icon-blue">
-                            <x-heroicon-o-magnifying-glass class="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h3 class="text-sm font-bold sp-heading">
-                                Input Manual / Scanner Tembak
-                            </h3>
-                            <p class="text-xs sp-muted">
-                                Ketik atau tembak Kode 105 (10 atau 14 digit) lalu tekan Enter.
-                            </p>
-                        </div>
-                    </div>
-
-                    <form wire:submit="submitManualScan" class="space-y-3">
-                        <input
-                            id="manual-105-input"
-                            type="text"
-                            wire:model="scanCode"
-                            placeholder="Contoh: 5007477274 atau 50074772742026"
-                            autocomplete="off"
-                            class="sp-input font-mono text-sm py-2.5 px-3.5"
-                        />
-                        <button
-                            type="submit"
-                            class="sp-btn sp-btn-emerald w-full py-2.5 text-sm"
-                        >
-                            <x-heroicon-m-qr-code class="w-4 h-4" />
-                            <span>Cari Kode 105</span>
-                        </button>
-                    </form>
-
-                    <div class="sp-guide-box p-3.5 text-xs space-y-1.5">
-                        <div class="font-bold sp-heading">Alur Penerimaan Per Kode 105:</div>
-                        <ol class="list-decimal list-inside space-y-1 text-[11px] leading-relaxed sp-muted">
-                            <li>Scan barcode <strong class="sp-heading">Kode 105</strong> yang telah dikirim Receiving melalui Transmittal Gudang.</li>
-                            <li>Cocokkan <strong class="sp-heading">Qty Fisik</strong> yang diterima dengan <strong class="sp-heading">Qty Kirim</strong>.</li>
-                            <li>Jika sesuai, langsung tekan <strong class="sp-heading">Submit Penerimaan</strong>.</li>
-                            <li>Jika kurang, kurangi angka <strong class="sp-heading">Qty Diterima</strong> lalu submit agar Receiving langsung menerima informasi kekurangan.</li>
-                        </ol>
-                    </div>
-                </div>
-
-                @if ($recentScannedHistory !== [])
-                    <div class="pt-3 sp-divider-top space-y-2">
-                        <div class="text-[11px] font-bold uppercase tracking-wider sp-muted">
-                            Baru Diterima Sesi Ini
-                        </div>
-                        <div class="space-y-1.5 max-h-32 overflow-y-auto pr-1">
-                            @foreach ($recentScannedHistory as $hist)
-                                <div class="sp-history-row">
-                                    <div class="min-w-0 truncate">
-                                        <span class="font-mono font-bold sp-heading">{{ $hist['mat_doc_105'] }}</span>
-                                        <span class="sp-muted mx-1">&middot;</span>
-                                        <span class="sp-muted">{{ $hist['warehouse'] }}</span>
-                                    </div>
-                                    <div class="shrink-0 flex items-center gap-1.5">
-                                        @if ($hist['discrepancies'] > 0)
-                                            <span class="sp-pill sp-pill-rose">
-                                                Kurang ({{ $hist['discrepancies'] }})
-                                            </span>
-                                        @else
-                                            <span class="sp-pill sp-pill-emerald">
-                                                Cocok ({{ $hist['matched'] }})
-                                            </span>
-                                        @endif
-                                        <span class="font-mono text-[10px] sp-muted">{{ $hist['time'] }}</span>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
             </div>
         </div>
 
@@ -316,40 +384,57 @@
         @if ($activeItems->isNotEmpty())
             <div
                 id="scanned-105-card"
-                class="sp-panel sp-active-panel {{ $hasAnyShortageInput ? 'sp-active-shortage' : 'sp-active-ok' }} p-5 space-y-5"
+                class="sp-panel sp-active-panel {{ $hasAnyShortageInput ? 'sp-active-shortage' : 'sp-active-ok' }} p-4 sm:p-5 space-y-4 sm:space-y-5"
             >
-                {{-- Header Kode 105 & Pemilih Gudang --}}
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 sp-divider-bottom">
-                    <div class="space-y-2">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="sp-code-badge">
-                                <x-heroicon-m-document-text class="w-4 h-4" />
-                                <span>Kode 105: {{ $activeMatDoc105 }}</span>
-                            </span>
-                            @if ($activeTransmittal)
-                                <span class="sp-pill sp-pill-neutral font-mono">
-                                    {{ $activeTransmittal->transmittal_no }}
+                {{-- Header Kode 105, Tombol Cetak Semua Label & Pemilih Gudang --}}
+                <div class="flex flex-col gap-3.5 pb-4 sp-divider-bottom">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-2 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="sp-code-badge">
+                                    <x-heroicon-m-document-text class="w-4 h-4 shrink-0" />
+                                    <span>105: {{ $activeMatDoc105 }}</span>
                                 </span>
+                                @if ($activeTransmittal)
+                                    <span class="sp-pill sp-pill-neutral font-mono">
+                                        {{ $activeTransmittal->transmittal_no }}
+                                    </span>
+                                @endif
+                                <span class="sp-pill sp-pill-blue">
+                                    {{ $activeItems->count() }} Material
+                                </span>
+                            </div>
+
+                            @if ($activeTransmittal)
+                                <p class="text-xs sp-muted leading-relaxed">
+                                    Tujuan: <strong class="sp-heading">{{ $activeTransmittal->destination?->name ?? '-' }}</strong>
+                                    &middot; {{ $activeTransmittal->tanggal?->format('d/m/Y') ?? '-' }}
+                                    &middot; {{ $activeTransmittal->createdBy?->name ?? '-' }}
+                                </p>
                             @endif
-                            <span class="sp-pill sp-pill-blue">
-                                {{ $activeItems->count() }} Baris Material
-                            </span>
                         </div>
 
-                        @if ($activeTransmittal)
-                            <p class="text-xs sp-muted">
-                                Tujuan: <strong class="sp-heading">{{ $activeTransmittal->destination?->name ?? '-' }}</strong>
-                                &middot; Tanggal: {{ $activeTransmittal->tanggal?->format('d/m/Y') ?? '-' }}
-                                &middot; Pengirim Receiving: {{ $activeTransmittal->createdBy?->name ?? '-' }}
-                            </p>
+                        @if ($activeLabelBulkUrl)
+                            <a
+                                href="{{ $activeLabelBulkUrl }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="sp-btn sp-btn-info sp-btn-touch w-full sm:w-auto shrink-0"
+                            >
+                                <x-heroicon-m-printer class="w-4 h-4" />
+                                <span>Cetak Semua Label ({{ $activeItems->count() }})</span>
+                            </a>
                         @endif
                     </div>
 
-                    <div class="flex flex-col sm:flex-row sm:items-center gap-2 shrink-0">
-                        <label class="text-xs font-semibold sp-label whitespace-nowrap">Gudang / SLoc Penerima:</label>
+                    <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
+                        <label for="target-warehouse-select" class="text-xs font-bold sp-label whitespace-nowrap">
+                            Gudang / SLoc Penerima:
+                        </label>
                         <select
+                            id="target-warehouse-select"
                             wire:model.live="targetWarehouseId"
-                            class="sp-input sp-select text-xs font-semibold py-2 px-3"
+                            class="sp-input sp-select sp-input-touch text-xs font-semibold"
                         >
                             <option value="">-- Pilih SLoc Gudang --</option>
                             @foreach ($allActiveWarehouses as $wh)
@@ -392,80 +477,92 @@
                             $totalMirQty = (float) ($mirInfo['total_mir_qty'] ?? 0);
                             $fmtMirTotal = rtrim(rtrim(number_format($totalMirQty, 3, ',', '.'), '0'), ',');
                             $isShortageOrDiscrepancy = $isShortage || $item->receive_status === 'discrepancy';
+
+                            $itemBinInput = trim((string) ($itemInputs[$item->id]['bin_lokasi'] ?? ''));
+                            $itemLabelUrl = route('filament.sparepart-warehouse.resources.transmittal-items.print_label', array_filter([
+                                'warehouseTransmittalItem' => $item->id,
+                                'warehouse_id' => $targetWarehouseId,
+                                'bin_lokasi' => $itemBinInput !== '' ? $itemBinInput : null,
+                            ]));
                         @endphp
 
                         <div class="sp-item-card {{ $cardStateClass }}">
-                            {{-- Baris Atas: Identitas Material + Badge Status --}}
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="space-y-1 min-w-0 flex-1">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <span class="font-mono text-sm font-extrabold sp-heading">{{ $matCode }}</span>
-                                        <span class="sp-pill sp-pill-neutral font-mono">PO {{ $poNo }} · Item {{ $itemNo }}</span>
+                            {{-- Baris Atas: Identitas Material + Badge Status + Cetak Label --}}
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                                <div class="space-y-1.5 min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-mono text-base sm:text-sm font-extrabold sp-heading">{{ $matCode }}</span>
+                                        @if ($item->receive_status === 'matched')
+                                            <span class="sp-pill sp-pill-emerald">
+                                                <x-heroicon-m-check-circle class="w-3.5 h-3.5" />
+                                                <span>Diterima</span>
+                                            </span>
+                                        @elseif ($item->receive_status === 'discrepancy')
+                                            <span class="sp-pill sp-pill-rose">
+                                                <x-heroicon-m-exclamation-triangle class="w-3.5 h-3.5" />
+                                                <span>Kurang {{ rtrim(rtrim(number_format(abs((float) $item->qty_discrepancy), 3, ',', '.'), '0'), ',') }} {{ $uom }}</span>
+                                            </span>
+                                        @else
+                                            <span class="sp-pill sp-pill-blue">Menunggu</span>
+                                        @endif
+                                    </div>
+
+                                    <p class="text-xs sm:text-[13px] sp-body-text leading-snug break-words">{{ $desc }}</p>
+
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="sp-pill sp-pill-neutral font-mono sp-pill-xs">PO {{ $poNo }} · {{ $itemNo }}</span>
                                         @if ($sloc !== '-')
-                                            <span class="sp-pill sp-pill-blue font-mono">SLoc {{ $sloc }}</span>
+                                            <span class="sp-pill sp-pill-blue font-mono sp-pill-xs">SLoc {{ $sloc }}</span>
                                         @endif
                                         @if ($hasMir)
-                                            <span class="sp-pill {{ ! empty($mirInfo['has_missing_reservation']) ? 'sp-pill-amber' : 'sp-pill-emerald' }}">
-                                                <x-heroicon-m-clipboard-document-list class="w-3.5 h-3.5" />
+                                            <span class="sp-pill sp-pill-xs {{ ! empty($mirInfo['has_missing_reservation']) ? 'sp-pill-amber' : 'sp-pill-emerald' }}">
+                                                <x-heroicon-m-clipboard-document-list class="w-3 h-3" />
                                                 <span>
-                                                    Ada MIR{{ $totalMirQty > 0 ? " ({$fmtMirTotal} {$uom})" : '' }}
-                                                    @if (! empty($mirInfo['has_missing_reservation']))
-                                                        &middot; Belum Ada Reservasi
-                                                    @else
-                                                        &middot; Reservasi Lengkap
-                                                    @endif
+                                                    MIR{{ $totalMirQty > 0 ? " ({$fmtMirTotal} {$uom})" : '' }}
+                                                    &middot; {{ ! empty($mirInfo['has_missing_reservation']) ? 'Tanpa Reservasi' : 'Ada Reservasi' }}
                                                 </span>
                                             </span>
                                         @endif
                                     </div>
-                                    <p class="text-xs sp-body-text leading-snug">{{ $desc }}</p>
                                 </div>
 
-                                <div class="shrink-0">
-                                    @if ($item->receive_status === 'matched')
-                                        <span class="sp-pill sp-pill-emerald">
-                                            <x-heroicon-m-check-circle class="w-3.5 h-3.5" />
-                                            <span>Diterima (Sesuai)</span>
-                                        </span>
-                                    @elseif ($item->receive_status === 'discrepancy')
-                                        <span class="sp-pill sp-pill-rose">
-                                            <x-heroicon-m-exclamation-triangle class="w-3.5 h-3.5" />
-                                            <span>Tercatat Kurang ({{ rtrim(rtrim(number_format(abs((float) $item->qty_discrepancy), 3, ',', '.'), '0'), ',') }} {{ $uom }})</span>
-                                        </span>
-                                    @else
-                                        <span class="sp-pill sp-pill-blue">
-                                            <span>Menunggu Verifikasi</span>
-                                        </span>
-                                    @endif
+                                <div class="shrink-0 w-full sm:w-auto">
+                                    <a
+                                        href="{{ $itemLabelUrl }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="sp-btn sp-btn-info sp-btn-sm w-full sm:w-auto"
+                                    >
+                                        <x-heroicon-m-tag class="w-4 h-4" />
+                                        <span>Cetak Label</span>
+                                    </a>
                                 </div>
                             </div>
 
-                            {{-- Baris Tengah: Pencocokan Qty Kirim vs Qty Diterima (Proporsional di Desktop & Mobile) --}}
-                            <div class="sp-qty-bar">
-                                {{-- Qty Kirim Receiving --}}
+                            {{-- Baris Tengah: Grid Qty Kirim vs Qty Diterima Ramah Sentuh HP --}}
+                            <div class="sp-qty-grid">
                                 <div class="sp-qty-sent-box">
                                     <div class="text-[10px] font-bold uppercase tracking-wider sp-muted">
-                                        Qty Kirim (Receiving)
+                                        Qty Kirim
                                     </div>
-                                    <div class="mt-0.5 flex items-baseline gap-1.5">
-                                        <span class="text-xl font-mono font-extrabold sp-heading">{{ $fmtSent }}</span>
-                                        <span class="text-xs font-semibold sp-muted">{{ $uom }}</span>
+                                    <div class="mt-1 flex items-baseline gap-1.5">
+                                        <span class="text-2xl sm:text-xl font-mono font-extrabold sp-heading tabular-nums">{{ $fmtSent }}</span>
+                                        <span class="text-xs font-bold sp-muted">{{ $uom }}</span>
                                     </div>
                                 </div>
 
-                                {{-- Qty Diterima Fisik dengan Stepper Kompak --}}
                                 <div class="sp-qty-stepper-wrap">
                                     <div class="flex items-center justify-between gap-2 mb-1">
                                         <label class="text-[10px] font-bold uppercase tracking-wider sp-label">
-                                            Qty Diterima (Fisik)
+                                            Qty Diterima
                                         </label>
                                         @if (! $isLocked && $isShortage)
                                             <button
                                                 type="button"
                                                 wire:click="setFullQty({{ $item->id }})"
-                                                class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                                                class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
                                             >
-                                                Samakan ({{ $fmtSent }})
+                                                Samakan
                                             </button>
                                         @endif
                                     </div>
@@ -504,20 +601,19 @@
                                     </div>
                                 </div>
 
-                                {{-- Status Live Pencocokan --}}
                                 <div class="sp-qty-status-wrap">
                                     @if ($isShortage)
-                                        <div class="sp-status-banner sp-status-shortage">
+                                        <div class="sp-status-banner sp-status-shortage w-full sm:w-auto">
                                             <x-heroicon-m-exclamation-triangle class="w-4 h-4 shrink-0" />
                                             <span>Kurang {{ $fmtShortage }} {{ $uom }} &mdash; akan diinfokan ke Receiving</span>
                                         </div>
                                     @elseif ($isExcess)
-                                        <div class="sp-status-banner sp-status-excess">
+                                        <div class="sp-status-banner sp-status-excess w-full sm:w-auto">
                                             <x-heroicon-m-exclamation-circle class="w-4 h-4 shrink-0" />
                                             <span>Melebihi Qty Kirim (maks. {{ $fmtSent }} {{ $uom }})</span>
                                         </div>
                                     @else
-                                        <div class="sp-status-banner sp-status-ok">
+                                        <div class="sp-status-banner sp-status-ok w-full sm:w-auto">
                                             <x-heroicon-m-check-circle class="w-4 h-4 shrink-0" />
                                             <span>Qty Cocok ({{ $fmtSent }} {{ $uom }})</span>
                                         </div>
@@ -525,22 +621,22 @@
                                 </div>
                             </div>
 
-                            {{-- Panel Info MIR Receiving & Status Reservasi (terutama saat ada kekurangan GRS) --}}
+                            {{-- Panel Info MIR Receiving, Tombol Lihat MIR (Tab Baru) & WhatsApp Penagihan Reservasi --}}
                             @if ($hasMir)
                                 <div class="sp-mir-panel {{ $isShortageOrDiscrepancy ? 'sp-mir-panel-alert' : 'sp-mir-panel-info' }}">
                                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 sp-divider-bottom">
-                                        <div class="flex items-center gap-2 min-w-0">
-                                            <x-heroicon-m-clipboard-document-check class="w-4 h-4 shrink-0 {{ $isShortageOrDiscrepancy ? 'sp-text-amber' : 'sp-text-blue' }}" />
-                                            <div class="text-xs font-bold sp-heading">
+                                        <div class="flex items-start gap-2 min-w-0">
+                                            <x-heroicon-m-clipboard-document-check class="w-4 h-4 mt-0.5 shrink-0 {{ $isShortageOrDiscrepancy ? 'sp-text-amber' : 'sp-text-blue' }}" />
+                                            <div class="text-xs font-bold sp-heading leading-snug">
                                                 @if ($isShortageOrDiscrepancy)
-                                                    Material pada GRS / Kode 105 ini memiliki MIR di Receiving
+                                                    Material pada Kode 105 ini memiliki MIR di Receiving
                                                     @if ($totalMirQty > 0)
-                                                        (Total Diambil: {{ $fmtMirTotal }} {{ $uom }})
+                                                        (Diambil: {{ $fmtMirTotal }} {{ $uom }})
                                                     @endif
                                                 @else
-                                                    Informasi MIR Terkait pada Material Ini
+                                                    MIR Terkait pada Material Ini
                                                     @if ($totalMirQty > 0)
-                                                        (Diambil di MIR: {{ $fmtMirTotal }} {{ $uom }})
+                                                        (Diambil: {{ $fmtMirTotal }} {{ $uom }})
                                                     @endif
                                                 @endif
                                             </div>
@@ -550,9 +646,9 @@
                                             <button
                                                 type="button"
                                                 wire:click="applyMirShortageQty({{ $item->id }})"
-                                                class="sp-btn-mir-adjust"
+                                                class="sp-btn-mir-adjust w-full sm:w-auto justify-center"
                                             >
-                                                Sesuaikan Qty Fisik (&minus;{{ $fmtMirTotal }} {{ $uom }} MIR)
+                                                Kurangi Qty Sesuai MIR (&minus;{{ $fmtMirTotal }} {{ $uom }})
                                             </button>
                                         @endif
                                     </div>
@@ -565,25 +661,25 @@
                                                     : 'Lihat dokumen MIR';
                                             @endphp
                                             <div class="sp-mir-row">
-                                                <div class="space-y-1.5 min-w-0 flex-1">
-                                                    <div class="flex flex-wrap items-center gap-2">
+                                                <div class="space-y-1.5 min-w-0 flex-1 w-full">
+                                                    <div class="flex flex-wrap items-center gap-1.5">
                                                         <span class="font-mono text-xs font-extrabold sp-heading">{{ $mirRec['mir_number'] }}</span>
-                                                        <span class="sp-pill sp-pill-neutral">Tgl: {{ $mirRec['tanggal'] }}</span>
-                                                        <span class="sp-pill sp-pill-blue">Qty Diambil: {{ $fmtMirQty }}</span>
+                                                        <span class="sp-pill sp-pill-neutral sp-pill-xs">{{ $mirRec['tanggal'] }}</span>
+                                                        <span class="sp-pill sp-pill-blue sp-pill-xs">Qty: {{ $fmtMirQty }}</span>
                                                         @if ($mirRec['has_reservation'])
-                                                            <span class="sp-pill sp-pill-emerald">
-                                                                <x-heroicon-m-check-circle class="w-3.5 h-3.5" />
+                                                            <span class="sp-pill sp-pill-emerald sp-pill-xs">
+                                                                <x-heroicon-m-check-circle class="w-3 h-3" />
                                                                 <span>Reservasi: {{ $mirRec['no_reservasi'] }}</span>
                                                             </span>
                                                         @else
-                                                            <span class="sp-pill sp-pill-rose">
-                                                                <x-heroicon-m-exclamation-triangle class="w-3.5 h-3.5" />
+                                                            <span class="sp-pill sp-pill-rose sp-pill-xs">
+                                                                <x-heroicon-m-exclamation-triangle class="w-3 h-3" />
                                                                 <span>Belum Ada Nomor Reservasi</span>
                                                             </span>
                                                         @endif
                                                     </div>
 
-                                                    <div class="text-xs sp-body-text">
+                                                    <div class="text-xs sp-body-text leading-relaxed">
                                                         Pengambil: <strong class="sp-heading">{{ $mirRec['requester_name'] }}</strong>
                                                         @if ($mirRec['requester_npk'])
                                                             <span class="font-mono sp-muted">(NPK {{ $mirRec['requester_npk'] }})</span>
@@ -592,32 +688,45 @@
                                                             <span class="sp-muted">&middot; {{ $mirRec['unit_kerja'] }}</span>
                                                         @endif
                                                         @if ($mirRec['raw_phone'])
-                                                            <span class="font-mono sp-muted">&middot; HP: {{ $mirRec['raw_phone'] }}</span>
+                                                            <span class="font-mono sp-muted block sm:inline">
+                                                                <span class="hidden sm:inline">&middot; </span>HP: {{ $mirRec['raw_phone'] }}
+                                                            </span>
                                                         @endif
                                                     </div>
 
                                                     @if ($mirRec['has_reservation'])
                                                         <p class="text-[11px] sp-text-emerald font-medium">
-                                                            Nomor reservasi sudah tercantum pada MIR &mdash; petugas gudang tidak perlu menghubungi user.
+                                                            Nomor reservasi sudah tercantum pada MIR. Petugas gudang tidak perlu menghubungi user.
                                                         </p>
                                                     @else
                                                         <p class="text-[11px] sp-text-amber font-medium">
-                                                            Nomor reservasi belum terisi pada MIR. Silakan hubungi user pengambil untuk menagih nomor Reservasi.
+                                                            Nomor reservasi belum terisi pada MIR. Hubungi user pengambil untuk menagih nomor Reservasi.
                                                         </p>
                                                     @endif
                                                 </div>
 
-                                                @if (! $mirRec['has_reservation'])
-                                                    <div
-                                                        x-data="{ copied: false }"
-                                                        class="flex flex-wrap items-center gap-2 shrink-0"
+                                                {{-- Aksi MIR: Lihat MIR selalu tersedia di tab baru --}}
+                                                <div
+                                                    x-data="{ copied: false }"
+                                                    class="sp-mir-actions"
+                                                >
+                                                    <a
+                                                        href="{{ $mirRec['view_url'] }}"
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        class="sp-btn sp-btn-blue sp-btn-touch"
                                                     >
+                                                        <x-heroicon-m-arrow-top-right-on-square class="w-4 h-4 shrink-0" />
+                                                        <span>Lihat MIR</span>
+                                                    </a>
+
+                                                    @if (! $mirRec['has_reservation'])
                                                         @if ($mirRec['whatsapp_url'])
                                                             <a
                                                                 href="{{ $mirRec['whatsapp_url'] }}"
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                class="sp-btn sp-btn-wa text-xs py-2 px-3.5"
+                                                                class="sp-btn sp-btn-wa sp-btn-touch"
                                                             >
                                                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                                                     <path d="M12.031 2C6.51 2 2.02 6.49 2.02 12.011c0 1.763.46 3.485 1.335 5.002L2 22l5.127-1.344a9.97 9.97 0 004.904 1.288h.004c5.52 0 10.011-4.49 10.011-10.011C22.046 6.412 17.552 2 12.031 2zm5.826 14.132c-.245.69-1.43 1.318-1.976 1.4-.502.075-1.154.107-1.862-.118-.43-.136-.98-.318-1.686-.623-2.967-1.281-4.905-4.267-5.053-4.464-.148-.197-1.208-1.608-1.208-3.068 0-1.46.765-2.178 1.036-2.474.271-.296.592-.37.789-.37.197 0 .394.002.567.01.182.009.427-.069.668.51.246.592.838 2.047.912 2.195.074.148.123.321.025.518-.099.197-.148.321-.296.493-.148.173-.312.386-.444.518-.148.148-.302.309-.13.605.173.296.767 1.265 1.646 2.049 1.132 1.009 2.086 1.322 2.382 1.47.296.148.469.123.642-.074.173-.197.74-.863.937-1.159.197-.296.394-.247.666-.148.271.099 1.727.814 2.023.962.296.148.493.222.567.345.074.124.074.716-.171 1.406z"/>
@@ -625,8 +734,8 @@
                                                                 <span>Hubungi via WhatsApp</span>
                                                             </a>
                                                         @else
-                                                            <span class="sp-pill sp-pill-neutral text-[11px]">
-                                                                No. HP tidak tercatat di MIR
+                                                            <span class="sp-pill sp-pill-neutral justify-center py-2">
+                                                                No. HP tidak tercatat
                                                             </span>
                                                         @endif
 
@@ -634,20 +743,20 @@
                                                             <button
                                                                 type="button"
                                                                 x-on:click="navigator.clipboard?.writeText(@js($mirRec['whatsapp_message'])); copied = true; setTimeout(() => copied = false, 2200);"
-                                                                class="sp-btn sp-btn-ghost text-xs py-2 px-3"
+                                                                class="sp-btn sp-btn-ghost sp-btn-touch"
                                                             >
                                                                 <span x-text="copied ? 'Pesan Disalin' : 'Salin Pesan'">Salin Pesan</span>
                                                             </button>
                                                         @endif
-                                                    </div>
-                                                @endif
+                                                    @endif
+                                                </div>
                                             </div>
                                         @endforeach
                                     </div>
                                 </div>
                             @endif
 
-                            {{-- Baris Bawah: Bin Lokasi & Catatan Kekurangan --}}
+                            {{-- Baris Bawah: Bin Lokasi & Catatan --}}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                                 <div>
                                     <label class="block text-[11px] font-semibold sp-muted mb-1">
@@ -655,22 +764,22 @@
                                     </label>
                                     <input
                                         type="text"
-                                        wire:model="itemInputs.{{ $item->id }}.bin_lokasi"
+                                        wire:model.live.debounce.300ms="itemInputs.{{ $item->id }}.bin_lokasi"
                                         placeholder="Contoh: R2-B1"
                                         @disabled($isLocked)
-                                        class="sp-input text-xs py-2 px-3"
+                                        class="sp-input sp-input-touch text-xs"
                                     />
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-semibold {{ $isShortage ? 'sp-text-rose' : 'sp-muted' }} mb-1">
-                                        {{ $isShortage ? 'Catatan Kekurangan untuk Receiving (Disarankan)' : 'Catatan Penerimaan (Opsional)' }}
+                                        {{ $isShortage ? 'Catatan Kekurangan (Disarankan)' : 'Catatan Penerimaan (Opsional)' }}
                                     </label>
                                     <input
                                         type="text"
                                         wire:model="itemInputs.{{ $item->id }}.notes"
-                                        placeholder="{{ $isShortage ? 'Contoh: Fisik di dus hanya '.$qtyInput.' '.$uom : 'Catatan kondisi fisik barang...' }}"
+                                        placeholder="{{ $isShortage ? 'Contoh: Fisik hanya '.$qtyInput.' '.$uom : 'Catatan kondisi fisik barang...' }}"
                                         @disabled($isLocked)
-                                        class="sp-input {{ $isShortage ? 'sp-input-shortage' : '' }} text-xs py-2 px-3"
+                                        class="sp-input sp-input-touch {{ $isShortage ? 'sp-input-shortage' : '' }} text-xs"
                                     />
                                 </div>
                             </div>
@@ -678,29 +787,42 @@
                     @endforeach
                 </div>
 
-                {{-- Footer Aksi Konfirmasi --}}
-                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-4 sp-divider-top">
-                    <div class="flex-1">
-                        <label class="block text-xs font-semibold sp-label mb-1">
-                            Catatan Serah Terima Umum (Opsional)
-                        </label>
-                        <input
-                            type="text"
-                            wire:model="handoverNotes"
-                            placeholder="Catatan penerimaan gudang untuk Kode 105 ini..."
-                            @disabled(! $hasPendingActiveItems)
-                            class="sp-input text-xs py-2.5 px-3.5"
-                        />
-                    </div>
+                {{-- Catatan Serah Terima Umum --}}
+                <div class="pt-3 sp-divider-top">
+                    <label class="block text-xs font-semibold sp-label mb-1">
+                        Catatan Serah Terima Umum (Opsional)
+                    </label>
+                    <input
+                        type="text"
+                        wire:model="handoverNotes"
+                        placeholder="Catatan penerimaan gudang untuk Kode 105 ini..."
+                        @disabled(! $hasPendingActiveItems)
+                        class="sp-input sp-input-touch text-xs"
+                    />
+                </div>
 
-                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-                        <button
-                            type="button"
-                            wire:click="clearActiveScan"
-                            class="sp-btn sp-btn-ghost py-2.5 px-4 text-xs"
-                        >
-                            <span>Scan Kode 105 Lainnya</span>
-                        </button>
+                {{-- Action Bar Desktop --}}
+                <div class="hidden lg:flex items-center justify-between gap-3 pt-2">
+                    <button
+                        type="button"
+                        wire:click="clearActiveScan"
+                        class="sp-btn sp-btn-ghost sp-btn-touch px-4"
+                    >
+                        <span>Scan Kode 105 Lainnya</span>
+                    </button>
+
+                    <div class="flex items-center gap-2.5">
+                        @if ($activeLabelBulkUrl)
+                            <a
+                                href="{{ $activeLabelBulkUrl }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="sp-btn sp-btn-info sp-btn-touch px-4"
+                            >
+                                <x-heroicon-m-printer class="w-4 h-4" />
+                                <span>Cetak Semua Label</span>
+                            </a>
+                        @endif
 
                         @if ($hasPendingActiveItems)
                             <button
@@ -708,7 +830,7 @@
                                 wire:click="confirmReceipt"
                                 wire:loading.attr="disabled"
                                 @disabled(! $canManageSelected)
-                                class="sp-btn py-2.5 px-5 text-sm {{ ! $canManageSelected ? 'sp-btn-disabled' : ($hasAnyShortageInput ? 'sp-btn-rose' : 'sp-btn-emerald') }}"
+                                class="sp-btn sp-btn-touch px-5 text-sm {{ ! $canManageSelected ? 'sp-btn-disabled' : ($hasAnyShortageInput ? 'sp-btn-rose' : 'sp-btn-emerald') }}"
                             >
                                 @if (! $canManageSelected)
                                     <span>Hanya Baca (Di Luar Grup Gudang Anda)</span>
@@ -724,19 +846,65 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Sticky Bottom Bar Khusus Mobile / Tablet (< lg) --}}
+            <div class="sp-sticky-mobile-bar lg:hidden">
+                <div class="sp-sticky-mobile-inner">
+                    <div class="flex items-center gap-2">
+                        <button
+                            type="button"
+                            wire:click="clearActiveScan"
+                            class="sp-btn sp-btn-ghost sp-btn-touch flex-1"
+                        >
+                            <span>Scan Lain</span>
+                        </button>
+                        @if ($activeLabelBulkUrl)
+                            <a
+                                href="{{ $activeLabelBulkUrl }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="sp-btn sp-btn-info sp-btn-touch flex-1"
+                            >
+                                <x-heroicon-m-printer class="w-4 h-4" />
+                                <span>Cetak Label</span>
+                            </a>
+                        @endif
+                    </div>
+
+                    @if ($hasPendingActiveItems)
+                        <button
+                            type="button"
+                            wire:click="confirmReceipt"
+                            wire:loading.attr="disabled"
+                            @disabled(! $canManageSelected)
+                            class="sp-btn sp-btn-submit-mobile w-full {{ ! $canManageSelected ? 'sp-btn-disabled' : ($hasAnyShortageInput ? 'sp-btn-rose' : 'sp-btn-emerald') }}"
+                        >
+                            @if (! $canManageSelected)
+                                <span>Hanya Baca (Di Luar Grup Gudang Anda)</span>
+                            @elseif ($hasAnyShortageInput)
+                                <x-heroicon-m-exclamation-triangle class="w-4 h-4 shrink-0" />
+                                <span>Submit &amp; Info Kekurangan</span>
+                            @else
+                                <x-heroicon-m-check-circle class="w-4 h-4 shrink-0" />
+                                <span>Submit Penerimaan Kode 105</span>
+                            @endif
+                        </button>
+                    @endif
+                </div>
+            </div>
         @endif
 
         {{-- Bagian 3: Antrean Kode 105 dari Receiving yang Belum Diterima --}}
-        <div class="sp-panel p-5 space-y-3">
+        <div class="sp-panel p-4 sm:p-5 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="text-sm font-bold sp-heading">Antrean Kode 105 Menunggu Diterima</h3>
-                    <p class="text-xs sp-muted">
-                        Daftar Kode 105 yang sudah masuk Transmittal Receiving dan belum dikonfirmasi oleh gudang.
+                    <p class="text-[11px] sm:text-xs sp-muted">
+                        Daftar Kode 105 dari Transmittal Receiving yang belum dikonfirmasi oleh gudang.
                     </p>
                 </div>
                 <span class="sp-pill sp-pill-neutral">
-                    {{ $pendingMatDocGroups->count() }} Kode 105 Aktif
+                    {{ $pendingMatDocGroups->count() }} Aktif
                 </span>
             </div>
 
@@ -745,7 +913,47 @@
                     Belum ada antrean Kode 105 dari Receiving yang menunggu penerimaan.
                 </p>
             @else
-                <div class="overflow-x-auto">
+                {{-- Kartu Mobile (< md) --}}
+                <div class="md:hidden space-y-2.5">
+                    @foreach ($pendingMatDocGroups as $row)
+                        <div class="sp-queue-card {{ $activeMatDoc105 === $row['mat_doc_105'] ? 'sp-queue-card-active' : '' }}">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="font-mono text-sm font-extrabold sp-text-emerald">
+                                        {{ $row['mat_doc_105'] }}
+                                    </div>
+                                    <div class="text-[11px] font-mono sp-muted mt-0.5">
+                                        {{ $row['transmittal_no'] }} &middot; {{ $row['tanggal'] }}
+                                    </div>
+                                </div>
+                                <span class="sp-pill sp-pill-blue sp-pill-xs shrink-0">
+                                    {{ $row['items_count'] }} Baris
+                                </span>
+                            </div>
+
+                            <div class="text-xs sp-body-text leading-snug sp-line-clamp-2">
+                                {{ $row['sample_material'] }}
+                            </div>
+
+                            <div class="flex items-center justify-between gap-2 pt-2 sp-divider-top">
+                                <div class="min-w-0 text-[11px]">
+                                    <span class="font-bold sp-heading truncate block">{{ $row['destination'] }}</span>
+                                    <span class="font-mono sp-muted">SLoc: {{ $row['sloc'] }}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    wire:click="loadByMatDoc105('{{ $row['mat_doc_105'] }}')"
+                                    class="sp-btn-row-action sp-btn-touch-sm shrink-0"
+                                >
+                                    Periksa &amp; Terima
+                                </button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                {{-- Tabel Desktop (md+) --}}
+                <div class="hidden md:block overflow-x-auto">
                     <table class="sp-table w-full text-left border-collapse text-xs">
                         <thead>
                             <tr>
@@ -800,6 +1008,7 @@
         #qr-reader-warehouse video {
             border-radius: 0.75rem;
             object-fit: cover;
+            width: 100% !important;
         }
         #qr-reader-warehouse__scan_region {
             border-radius: 0.75rem;
@@ -809,7 +1018,7 @@
            Theme-safe surfaces & contrast (Light + Dark mode)
            ========================================================= */
         .sp-scan-root {
-            --sp-surface: rgba(255, 255, 255, 0.92);
+            --sp-surface: rgba(255, 255, 255, 0.94);
             --sp-surface-sub: #f8fafc;
             --sp-surface-elevated: #ffffff;
             --sp-border: rgba(15, 23, 42, 0.11);
@@ -822,12 +1031,13 @@
             --sp-input-border: rgba(15, 23, 42, 0.18);
             --sp-input-text: #0f172a;
             --sp-input-placeholder: #94a3b8;
+            overflow-x: clip;
         }
 
         html.dark .sp-scan-root {
-            --sp-surface: rgba(15, 23, 42, 0.78);
-            --sp-surface-sub: rgba(2, 6, 23, 0.52);
-            --sp-surface-elevated: rgba(15, 23, 42, 0.92);
+            --sp-surface: rgba(15, 23, 42, 0.82);
+            --sp-surface-sub: rgba(2, 6, 23, 0.54);
+            --sp-surface-elevated: rgba(15, 23, 42, 0.94);
             --sp-border: rgba(255, 255, 255, 0.11);
             --sp-border-soft: rgba(255, 255, 255, 0.08);
             --sp-heading: #f8fafc;
@@ -840,11 +1050,21 @@
             --sp-input-placeholder: #64748b;
         }
 
+        .sp-has-sticky-bar {
+            padding-bottom: 8.5rem;
+        }
+
+        @media (min-width: 1024px) {
+            .sp-has-sticky-bar {
+                padding-bottom: 3rem;
+            }
+        }
+
         .sp-panel {
             background: var(--sp-surface);
             border: 1px solid var(--sp-border);
             border-radius: 1rem;
-            box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.08);
+            box-shadow: 0 2px 12px -2px rgba(15, 23, 42, 0.08);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
         }
@@ -863,18 +1083,29 @@
         .sp-muted { color: var(--sp-muted); }
         .sp-text-emerald { color: #059669; }
         .sp-text-rose { color: #e11d48; }
+        .sp-text-amber { color: #b45309; }
+        .sp-text-blue { color: #1d4ed8; }
         html.dark .sp-text-emerald { color: #34d399; }
         html.dark .sp-text-rose { color: #fda4af; }
+        html.dark .sp-text-amber { color: #fcd34d; }
+        html.dark .sp-text-blue { color: #93c5fd; }
 
         .sp-divider-top { border-top: 1px solid var(--sp-border-soft); }
         .sp-divider-bottom { border-bottom: 1px solid var(--sp-border-soft); }
+
+        .sp-line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
 
         .sp-icon-box {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 2.25rem;
-            height: 2.25rem;
+            width: 2.35rem;
+            height: 2.35rem;
             border-radius: 0.75rem;
             flex-shrink: 0;
         }
@@ -895,32 +1126,101 @@
             color: #60a5fa;
         }
 
+        .sp-quick-form {
+            display: flex;
+            align-items: stretch;
+            gap: 0.5rem;
+        }
+
+        .sp-camera-idle-trigger {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.85rem 1rem;
+            border-radius: 0.9rem;
+            border: 1px dashed rgba(52, 211, 153, 0.42);
+            background: rgba(15, 23, 42, 0.7);
+            cursor: pointer;
+            transition: background-color 140ms ease, border-color 140ms ease;
+            width: 100%;
+            max-width: 22rem;
+            justify-content: center;
+        }
+        .sp-camera-idle-trigger:hover {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(52, 211, 153, 0.7);
+        }
+        @media (min-width: 640px) {
+            .sp-camera-idle-trigger {
+                flex-direction: column;
+                border: none;
+                background: transparent;
+                padding: 0.5rem;
+            }
+            .sp-camera-idle-trigger:hover {
+                background: transparent;
+            }
+        }
+
         .sp-guide-box {
             background: var(--sp-surface-sub);
             border: 1px solid var(--sp-border-soft);
             border-radius: 0.75rem;
+            overflow: hidden;
+        }
+        .sp-guide-summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.65rem 0.9rem;
+            cursor: pointer;
+            list-style: none;
+            user-select: none;
+        }
+        .sp-guide-summary::-webkit-details-marker {
+            display: none;
         }
 
         .sp-history-row {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 0.5rem;
+            gap: 0.6rem;
             font-size: 11px;
-            padding: 0.4rem 0.65rem;
-            border-radius: 0.6rem;
+            padding: 0.5rem 0.7rem;
+            border-radius: 0.65rem;
             background: var(--sp-surface-sub);
             border: 1px solid var(--sp-border-soft);
+        }
+
+        .sp-btn-mini-print {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.35rem 0.6rem;
+            border-radius: 0.55rem;
+            font-size: 11px;
+            font-weight: 700;
+            text-decoration: none;
+            background: rgba(2, 132, 199, 0.12);
+            color: #0369a1;
+            border: 1px solid rgba(2, 132, 199, 0.3);
+        }
+        html.dark .sp-btn-mini-print {
+            background: rgba(14, 165, 233, 0.18);
+            color: #7dd3fc;
+            border-color: rgba(56, 189, 248, 0.35);
         }
 
         .sp-code-badge {
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.35rem;
             padding: 0.35rem 0.75rem;
             border-radius: 0.65rem;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.9rem;
+            font-size: 0.875rem;
             font-weight: 800;
             background: rgba(16, 185, 129, 0.14);
             border: 1px solid rgba(16, 185, 129, 0.4);
@@ -942,6 +1242,10 @@
             font-weight: 700;
             line-height: 1.25;
             white-space: nowrap;
+        }
+        .sp-pill-xs {
+            padding: 0.16rem 0.48rem;
+            font-size: 10px;
         }
         .sp-pill-neutral {
             background: rgba(100, 116, 139, 0.12);
@@ -993,23 +1297,19 @@
             color: #fcd34d;
             border-color: rgba(251, 191, 36, 0.42);
         }
-        .sp-text-amber { color: #b45309; }
-        .sp-text-blue { color: #1d4ed8; }
-        html.dark .sp-text-amber { color: #fcd34d; }
-        html.dark .sp-text-blue { color: #93c5fd; }
 
-        /* Panel Info MIR & WhatsApp Penagihan Reservasi */
+        /* Panel Info MIR & Tombol Lihat MIR / WhatsApp */
         .sp-mir-panel {
-            border-radius: 0.75rem;
-            padding: 0.85rem 0.95rem;
+            border-radius: 0.8rem;
+            padding: 0.85rem;
         }
         .sp-mir-panel-info {
             background: rgba(37, 99, 235, 0.06);
             border: 1px solid rgba(37, 99, 235, 0.24);
         }
         html.dark .sp-mir-panel-info {
-            background: rgba(30, 58, 138, 0.22);
-            border-color: rgba(96, 165, 250, 0.32);
+            background: rgba(30, 58, 138, 0.24);
+            border-color: rgba(96, 165, 250, 0.34);
         }
         .sp-mir-panel-alert {
             background: rgba(245, 158, 11, 0.09);
@@ -1021,30 +1321,42 @@
         }
         .sp-mir-row {
             display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
+            flex-direction: column;
             gap: 0.75rem;
-            padding: 0.65rem 0.75rem;
-            border-radius: 0.65rem;
+            padding: 0.75rem;
+            border-radius: 0.7rem;
             background: var(--sp-surface-elevated);
             border: 1px solid var(--sp-border-soft);
         }
-        .sp-btn-wa {
-            background: #16a34a;
-            color: #ffffff;
-            border: 1px solid #15803d;
-            text-decoration: none;
+        @media (min-width: 768px) {
+            .sp-mir-row {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
         }
-        .sp-btn-wa:hover {
-            background: #15803d;
-            color: #ffffff;
+        .sp-mir-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 0.5rem;
+            width: 100%;
+        }
+        @media (min-width: 768px) {
+            .sp-mir-actions {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: flex-end;
+                width: auto;
+                flex-shrink: 0;
+            }
         }
         .sp-btn-mir-adjust {
             display: inline-flex;
             align-items: center;
-            padding: 0.3rem 0.65rem;
-            border-radius: 0.5rem;
+            min-height: 2.25rem;
+            padding: 0.35rem 0.7rem;
+            border-radius: 0.55rem;
             font-size: 11px;
             font-weight: 700;
             background: rgba(245, 158, 11, 0.14);
@@ -1064,12 +1376,17 @@
 
         /* Item Card */
         .sp-item-card {
-            border-radius: 0.9rem;
-            padding: 1rem 1.1rem;
+            border-radius: 0.95rem;
+            padding: 0.95rem;
             display: flex;
             flex-direction: column;
             gap: 0.85rem;
             transition: border-color 150ms ease, background-color 150ms ease;
+        }
+        @media (min-width: 640px) {
+            .sp-item-card {
+                padding: 1.05rem 1.15rem;
+            }
         }
         .sp-item-default {
             background: var(--sp-surface-sub);
@@ -1078,7 +1395,7 @@
         .sp-item-locked {
             background: var(--sp-surface-sub);
             border: 1px solid var(--sp-border-soft);
-            opacity: 0.86;
+            opacity: 0.9;
         }
         .sp-item-shortage {
             background: rgba(244, 63, 94, 0.06);
@@ -1097,43 +1414,64 @@
             border-color: rgba(251, 191, 36, 0.55);
         }
 
-        /* Proportional Qty Row */
-        .sp-qty-bar {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-end;
-            gap: 1rem 1.5rem;
+        /* Mobile-first Qty Comparison Grid */
+        .sp-qty-grid {
+            display: grid;
+            grid-template-columns: minmax(92px, 0.72fr) minmax(0, 1.28fr);
+            gap: 0.65rem 0.75rem;
+            align-items: end;
             padding-top: 0.75rem;
             border-top: 1px solid var(--sp-border-soft);
         }
+        .sp-qty-status-wrap {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+        }
+        @media (min-width: 768px) {
+            .sp-qty-grid {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                gap: 1rem 1.4rem;
+            }
+            .sp-qty-sent-box {
+                min-width: 120px;
+            }
+            .sp-qty-stepper-wrap {
+                width: 184px;
+            }
+            .sp-qty-status-wrap {
+                flex: 1 1 220px;
+            }
+        }
         .sp-qty-sent-box {
-            min-width: 120px;
-            padding: 0.45rem 0.75rem;
-            border-radius: 0.7rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.75rem;
             background: var(--sp-surface-elevated);
             border: 1px solid var(--sp-border-soft);
-        }
-        .sp-qty-stepper-wrap {
-            width: 176px;
-            max-width: 100%;
+            min-height: 4.1rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
         }
         .sp-stepper {
             display: flex;
             align-items: center;
-            gap: 0.375rem;
+            gap: 0.35rem;
         }
         .sp-step-btn {
-            width: 2.35rem;
-            height: 2.35rem;
+            width: 2.75rem;
+            height: 2.75rem;
             flex-shrink: 0;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 0.65rem;
+            border-radius: 0.7rem;
             border: 1px solid var(--sp-input-border);
             background: var(--sp-input-bg);
             color: var(--sp-heading);
-            font-size: 1.15rem;
+            font-size: 1.25rem;
             font-weight: 700;
             line-height: 1;
             cursor: pointer;
@@ -1144,34 +1482,28 @@
             border-color: rgba(244, 63, 94, 0.5);
             color: #e11d48;
         }
-        html.dark .sp-step-minus:hover:not(:disabled) {
-            color: #fda4af;
-        }
         .sp-step-plus:hover:not(:disabled) {
             background: rgba(16, 185, 129, 0.14);
             border-color: rgba(16, 185, 129, 0.5);
             color: #059669;
-        }
-        html.dark .sp-step-plus:hover:not(:disabled) {
-            color: #6ee7b7;
         }
         .sp-step-btn:disabled {
             opacity: 0.38;
             cursor: not-allowed;
         }
         .sp-step-input {
-            height: 2.35rem;
+            height: 2.75rem;
             width: 100%;
             min-width: 0;
-            border-radius: 0.65rem;
+            border-radius: 0.7rem;
             border: 1px solid var(--sp-input-border);
             background: var(--sp-input-bg);
             color: var(--sp-input-text);
             text-align: center;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.95rem;
+            font-size: 1rem;
             font-weight: 800;
-            padding: 0 0.5rem;
+            padding: 0 0.4rem;
         }
         .sp-step-input:focus {
             outline: none;
@@ -1182,11 +1514,6 @@
             border-color: rgba(244, 63, 94, 0.65);
         }
 
-        .sp-qty-status-wrap {
-            flex: 1 1 220px;
-            display: flex;
-            align-items: center;
-        }
         .sp-status-banner {
             display: inline-flex;
             align-items: center;
@@ -1228,14 +1555,25 @@
             color: #fde68a;
         }
 
-        /* Inputs & Selects */
+        /* Inputs & Selects (16px di mobile mencegah auto-zoom iOS Safari) */
         .sp-input {
             width: 100%;
             border-radius: 0.7rem;
             border: 1px solid var(--sp-input-border);
             background: var(--sp-input-bg);
             color: var(--sp-input-text);
+            padding: 0.55rem 0.75rem;
             transition: border-color 140ms ease, box-shadow 140ms ease;
+        }
+        .sp-input-touch {
+            min-height: 2.75rem;
+            font-size: 16px;
+        }
+        @media (min-width: 640px) {
+            .sp-input-touch {
+                min-height: 2.5rem;
+                font-size: 0.875rem;
+            }
         }
         .sp-input::placeholder {
             color: var(--sp-input-placeholder);
@@ -1253,8 +1591,12 @@
             border-color: rgba(244, 63, 94, 0.55);
         }
         .sp-select {
-            width: auto;
-            min-width: 240px;
+            width: 100%;
+        }
+        @media (min-width: 640px) {
+            .sp-select {
+                max-width: 340px;
+            }
         }
         html.dark .sp-select option {
             background: #0f172a;
@@ -1266,13 +1608,33 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 0.45rem;
-            padding: 0.5rem 0.95rem;
+            gap: 0.42rem;
+            padding: 0.55rem 0.95rem;
             border-radius: 0.75rem;
             font-size: 12px;
             font-weight: 700;
+            text-decoration: none;
             cursor: pointer;
             transition: background-color 140ms ease, transform 120ms ease, opacity 140ms ease;
+            white-space: nowrap;
+        }
+        .sp-btn-sm {
+            min-height: 2.35rem;
+            padding: 0.4rem 0.8rem;
+            font-size: 12px;
+        }
+        .sp-btn-touch {
+            min-height: 2.75rem;
+        }
+        .sp-btn-touch-sm {
+            min-height: 2.5rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .sp-btn-submit-mobile {
+            min-height: 3rem;
+            font-size: 13.5px;
         }
         .sp-btn:active:not(:disabled) {
             transform: scale(0.98);
@@ -1280,16 +1642,56 @@
         .sp-btn-emerald {
             background: #059669;
             color: #ffffff;
+            border: 1px solid #047857;
         }
         .sp-btn-emerald:hover {
             background: #047857;
+            color: #ffffff;
+        }
+        .sp-btn-blue {
+            background: #1d4ed8;
+            color: #ffffff;
+            border: 1px solid #1e40af;
+        }
+        .sp-btn-blue:hover {
+            background: #1e40af;
+            color: #ffffff;
+        }
+        .sp-btn-info {
+            background: rgba(2, 132, 199, 0.12);
+            color: #0369a1;
+            border: 1px solid rgba(2, 132, 199, 0.34);
+        }
+        .sp-btn-info:hover {
+            background: #0284c7;
+            color: #ffffff;
+        }
+        html.dark .sp-btn-info {
+            background: rgba(14, 165, 233, 0.18);
+            color: #7dd3fc;
+            border-color: rgba(56, 189, 248, 0.38);
+        }
+        html.dark .sp-btn-info:hover {
+            background: #0284c7;
+            color: #ffffff;
+        }
+        .sp-btn-wa {
+            background: #16a34a;
+            color: #ffffff;
+            border: 1px solid #15803d;
+        }
+        .sp-btn-wa:hover {
+            background: #15803d;
+            color: #ffffff;
         }
         .sp-btn-rose {
             background: #e11d48;
             color: #ffffff;
+            border: 1px solid #be123c;
         }
         .sp-btn-rose:hover {
             background: #be123c;
+            color: #ffffff;
         }
         .sp-btn-ghost {
             background: transparent;
@@ -1302,11 +1704,54 @@
         .sp-btn-disabled {
             background: #64748b;
             color: #f8fafc;
+            border: 1px solid #475569;
             cursor: not-allowed;
             opacity: 0.72;
         }
 
-        /* Table */
+        /* Sticky Mobile Confirm Bar */
+        .sp-sticky-mobile-bar {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 40;
+            padding: 0.65rem 0.85rem calc(0.65rem + env(safe-area-inset-bottom));
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-top: 1px solid rgba(15, 23, 42, 0.12);
+            box-shadow: 0 -8px 24px -10px rgba(15, 23, 42, 0.22);
+        }
+        html.dark .sp-sticky-mobile-bar {
+            background: rgba(15, 23, 42, 0.94);
+            border-top-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 -10px 28px -10px rgba(0, 0, 0, 0.68);
+        }
+        .sp-sticky-mobile-inner {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-width: 42rem;
+            margin: 0 auto;
+        }
+
+        /* Mobile Queue Cards */
+        .sp-queue-card {
+            display: flex;
+            flex-direction: column;
+            gap: 0.55rem;
+            padding: 0.85rem;
+            border-radius: 0.85rem;
+            background: var(--sp-surface-sub);
+            border: 1px solid var(--sp-border);
+        }
+        .sp-queue-card-active {
+            border-color: rgba(16, 185, 129, 0.55);
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        /* Table (Desktop) */
         .sp-table thead tr {
             background: var(--sp-surface-sub);
             border-bottom: 1px solid var(--sp-border);
@@ -1325,37 +1770,24 @@
             background: rgba(16, 185, 129, 0.1);
         }
         .sp-btn-row-action {
-            padding: 0.35rem 0.75rem;
-            border-radius: 0.55rem;
+            padding: 0.42rem 0.8rem;
+            border-radius: 0.6rem;
             font-weight: 700;
-            font-size: 11px;
+            font-size: 11.5px;
             background: rgba(16, 185, 129, 0.14);
             color: #047857;
-            border: 1px solid rgba(16, 185, 129, 0.3);
+            border: 1px solid rgba(16, 185, 129, 0.34);
             cursor: pointer;
             transition: background-color 140ms ease, color 140ms ease;
         }
         html.dark .sp-btn-row-action {
             color: #6ee7b7;
             background: rgba(16, 185, 129, 0.18);
-            border-color: rgba(52, 211, 153, 0.35);
+            border-color: rgba(52, 211, 153, 0.38);
         }
         .sp-btn-row-action:hover {
             background: #059669;
             color: #ffffff;
-        }
-
-        @media (max-width: 640px) {
-            .sp-select {
-                width: 100%;
-                min-width: 0;
-            }
-            .sp-qty-stepper-wrap {
-                width: 100%;
-            }
-            .sp-qty-sent-box {
-                width: 100%;
-            }
         }
     </style>
 </x-filament-panels::page>

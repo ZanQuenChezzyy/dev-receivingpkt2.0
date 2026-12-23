@@ -52,7 +52,7 @@ class ScanReceiveTransmittal extends Page
     /**
      * Riwayat scan Kode 105 yang baru dikonfirmasi pada sesi ini.
      *
-     * @var list<array{mat_doc_105: string, transmittal_no: string, warehouse: string, matched: int, discrepancies: int, time: string}>
+     * @var list<array{mat_doc_105: string, transmittal_no: string, warehouse: string, warehouse_id: int, item_ids: list<int>, matched: int, discrepancies: int, time: string}>
      */
     public array $recentScannedHistory = [];
 
@@ -373,6 +373,8 @@ class ScanReceiveTransmittal extends Page
             'mat_doc_105' => $matDocLabel,
             'transmittal_no' => $transmittalNo,
             'warehouse' => $warehouse->storage_location,
+            'warehouse_id' => $warehouse->id,
+            'item_ids' => $items->pluck('id')->map(fn ($id): int => (int) $id)->values()->all(),
             'matched' => $result['matched'],
             'discrepancies' => $result['discrepancies'],
             'time' => now()->format('H:i:s'),
@@ -558,11 +560,19 @@ class ScanReceiveTransmittal extends Page
         $mirInfoByItem = app(SparepartTransmittalHandoverService::class)
             ->resolveMirInfoForItems($activeItems, $selectedWarehouseLabel);
 
+        $activeLabelBulkUrl = $activeItems->isNotEmpty()
+            ? route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', array_filter([
+                'ids' => $activeItems->pluck('id')->join(','),
+                'warehouse_id' => $this->targetWarehouseId,
+            ]))
+            : null;
+
         return [
             'manageableWarehouses' => $manageableWarehouses,
             'allActiveWarehouses' => $allActiveWarehouses,
             'activeItems' => $activeItems,
             'activeTransmittal' => $activeTransmittal,
+            'activeLabelBulkUrl' => $activeLabelBulkUrl,
             'mirInfoByItem' => $mirInfoByItem,
             'hasPendingActiveItems' => $hasPendingActiveItems,
             'hasAnyShortageInput' => $hasAnyShortageInput,

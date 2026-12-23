@@ -96,6 +96,22 @@ Route::get('/pergudangan-sparepart/sparepart-stocks/{sparepartStock}/print-label
     ->middleware(['web', 'auth'])
     ->name('filament.sparepart-warehouse.resources.sparepart-stocks.print_label');
 
+Route::get('/pergudangan-sparepart/sparepart-receipts/print-labels-bulk', [SparepartStockLabelController::class, 'bulkPrintReceipts'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.sparepart-warehouse.resources.sparepart-receipts.bulk_print_label');
+
+Route::get('/pergudangan-sparepart/sparepart-receipts/{sparepartReceipt}/print-label', [SparepartStockLabelController::class, 'printReceipt'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.sparepart-warehouse.resources.sparepart-receipts.print_label');
+
+Route::get('/pergudangan-sparepart/transmittal-items/print-labels-bulk', [SparepartStockLabelController::class, 'bulkPrintTransmittalItems'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label');
+
+Route::get('/pergudangan-sparepart/transmittal-items/{warehouseTransmittalItem}/print-label', [SparepartStockLabelController::class, 'printTransmittalItem'])
+    ->middleware(['web', 'auth'])
+    ->name('filament.sparepart-warehouse.resources.transmittal-items.print_label');
+
 Route::get('/receiving/invoicing-receipts/print-cashier-transmittal', [CashierTransmittalPrintController::class, 'print'])
     ->middleware(['web', 'auth'])
     ->name('filament.admin.resources.invoicing-receipts.print_cashier_transmittal');

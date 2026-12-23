@@ -879,36 +879,43 @@ test('Scan Terima Transmittal shows MIR info, qty taken, requester, hides WhatsA
         ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('Hendra Wijaya')
         ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('Reservasi')
         ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('MIR/202612/0111')
-        ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('5009333333');
+        ->and($noResInfo['records'][0]['whatsapp_message'])->toContain('5009333333')
+        ->and($noResInfo['records'][0]['view_url'])->toContain('/receiving/material-issues/');
 
     $withResInfo = $mirMap[$itemWithRes->id];
     expect($withResInfo['has_mir'])->toBeTrue()
         ->and($withResInfo['total_mir_qty'])->toBe(2.0)
         ->and($withResInfo['has_missing_reservation'])->toBeFalse()
         ->and($withResInfo['records'][0]['no_reservasi'])->toBe('4500987654')
-        ->and($withResInfo['records'][0]['whatsapp_url'])->toBeNull();
+        ->and($withResInfo['records'][0]['whatsapp_url'])->toBeNull()
+        ->and($withResInfo['records'][0]['view_url'])->toContain('/receiving/material-issues/');
 
     // Verifikasi tampilan Livewire ScanReceiveTransmittal
     $this->actingAs($staff1);
     Filament::setCurrentPanel(Filament::getPanel(PortalAccessService::PANEL_WAREHOUSE_SPAREPART));
 
-    // Scan Kode 105 tanpa reservasi -> tampil tombol WhatsApp & aksi penyesuaian Qty MIR bekerja
+    // Scan Kode 105 tanpa reservasi -> tampil tombol Lihat MIR (tab baru), Cetak Label, WhatsApp & aksi penyesuaian Qty MIR bekerja
     Livewire::test(ScanReceiveTransmittal::class)
         ->call('processScan', '5009333333')
         ->assertSee('MIR/202612/0111')
         ->assertSee('Hendra Wijaya')
         ->assertSee('Belum Ada Nomor Reservasi')
+        ->assertSee('Lihat MIR')
+        ->assertSee('Cetak Label')
+        ->assertSee('Cetak Semua Label')
+        ->assertSee('target="_blank"', false)
         ->assertSee('Hubungi via WhatsApp')
         ->assertSee('https://wa.me/6281234567890?text=', false)
         ->call('applyMirShortageQty', $itemNoRes->id)
         ->assertSet("itemInputs.{$itemNoRes->id}.qty_received", '7');
 
-    // Scan Kode 105 yang sudah punya nomor reservasi -> tampil nomor reservasi & tombol WhatsApp TIDAK ditampilkan
+    // Scan Kode 105 yang sudah punya nomor reservasi -> tampil nomor reservasi, Lihat MIR tetap muncul, & tombol WhatsApp TIDAK ditampilkan
     Livewire::test(ScanReceiveTransmittal::class)
         ->call('processScan', '5009444444')
         ->assertSee('MIR/202612/0222')
         ->assertSee('Dedi Kurniawan')
         ->assertSee('Reservasi: 4500987654')
+        ->assertSee('Lihat MIR')
         ->assertSee('tidak perlu menghubungi user')
         ->assertDontSee('Hubungi via WhatsApp');
 });

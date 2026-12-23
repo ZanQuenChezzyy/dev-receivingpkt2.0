@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Filament\Resources\WarehouseTransmittals\WarehouseTransmittalResource;
+use App\Filament\SparepartWarehouse\Resources\ReceivingMaterialIssues\ReceivingMaterialIssueResource;
 use App\Models\MaterialIssue;
 use App\Models\MaterialIssueDetail;
 use App\Models\SparepartMasterUser;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -672,7 +674,8 @@ class SparepartTransmittalHandoverService
      *         raw_phone: ?string,
      *         whatsapp_phone: ?string,
      *         whatsapp_message: ?string,
-     *         whatsapp_url: ?string
+     *         whatsapp_url: ?string,
+     *         view_url: string
      *     }>
      * }>
      */
@@ -893,6 +896,7 @@ class SparepartTransmittalHandoverService
                     'whatsapp_phone' => $whatsappPhone,
                     'whatsapp_message' => $whatsappMessage,
                     'whatsapp_url' => $whatsappUrl,
+                    'view_url' => $this->resolveMirViewUrl($mir),
                 ];
             }
 
@@ -905,6 +909,33 @@ class SparepartTransmittalHandoverService
         }
 
         return $result;
+    }
+
+    /**
+     * Menentukan URL untuk membuka dokumen MIR di tab baru (PDF MIR digital, berkas scan MIR manual,
+     * atau fallback ke halaman daftar MIR Receiving di portal Pergudangan).
+     */
+    public function resolveMirViewUrl(MaterialIssue $mir): string
+    {
+        if ($mir->jenis_mir === 'digital' && filled($mir->mir_number)) {
+            return route('filament.admin.resources.material-issues.print', $mir);
+        }
+
+        if (! empty($mir->image_path)) {
+            return Storage::url($mir->image_path);
+        }
+
+        $search = trim((string) ($mir->mir_number ?: ($mir->po_number ?: '')));
+
+        try {
+            return ReceivingMaterialIssueResource::getUrl(
+                'index',
+                $search !== '' ? ['tableSearch' => $search] : [],
+                panel: PortalAccessService::PANEL_WAREHOUSE_SPAREPART,
+            );
+        } catch (\Throwable) {
+            return url('/pergudangan-sparepart/receiving-material-issues'.($search !== '' ? '?tableSearch='.rawurlencode($search) : ''));
+        }
     }
 
     /**

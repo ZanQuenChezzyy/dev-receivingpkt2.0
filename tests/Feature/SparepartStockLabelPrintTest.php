@@ -1,8 +1,13 @@
 <?php
 
+use App\Models\SparepartReceipt;
 use App\Models\SparepartStock;
 use App\Models\SparepartWarehouse;
 use App\Models\User;
+use App\Models\WarehouseDeliveryBatchItem;
+use App\Models\WarehouseDestination;
+use App\Models\WarehouseTransmittal;
+use App\Models\WarehouseTransmittalItem;
 use App\Services\Code128BarcodeService;
 use Database\Seeders\SparepartWarehouseSeeder;
 use Illuminate\Database\Schema\Blueprint;
@@ -215,4 +220,171 @@ it('streams bulk pdf labels for multiple selected stocks and enforces authorizat
     expect($bulkResponse->headers->get('content-type'))->toContain('application/pdf');
     preg_match_all('/\/Type\s*\/Page\b/', $bulkResponse->getContent(), $bulkPages);
     expect(count($bulkPages[0]))->toBe(2);
+});
+
+it('streams single and bulk pdf labels for sparepart receipts and transmittal items including fallback without stock', function (): void {
+    if (! Schema::hasTable('warehouse_transmittals')) {
+        Schema::create('warehouse_transmittals', function (Blueprint $table): void {
+            $table->id();
+            $table->string('transmittal_no')->unique();
+            $table->foreignId('warehouse_destination_id')->nullable();
+            $table->date('tanggal')->nullable();
+            $table->foreignId('created_by')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('warehouse_delivery_batch_items')) {
+        Schema::create('warehouse_delivery_batch_items', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('warehouse_delivery_batch_id')->nullable();
+            $table->foreignId('delivery_order_receipt_detail_id')->nullable();
+            $table->foreignId('warehouse_transmittal_id')->nullable();
+            $table->string('po_number')->nullable();
+            $table->string('item_no')->nullable();
+            $table->string('material_code')->nullable();
+            $table->string('description')->nullable();
+            $table->decimal('quantity', 15, 4)->nullable();
+            $table->string('uom')->nullable();
+            $table->string('storage_location')->nullable();
+            $table->string('mat_doc_105')->nullable();
+            $table->string('status')->default('pending');
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('warehouse_transmittal_items')) {
+        Schema::create('warehouse_transmittal_items', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('warehouse_transmittal_id');
+            $table->foreignId('warehouse_delivery_batch_item_id')->nullable();
+            $table->foreignId('delivery_order_receipt_detail_id')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    if (! Schema::hasTable('sparepart_receipts')) {
+        (include database_path('migrations/2026_12_15_000200_add_handover_columns_and_sparepart_receipts_table.php'))->up();
+    }
+
+    $wh3b01 = SparepartWarehouse::query()->where('storage_location', '3B01')->firstOrFail();
+    $dest1 = WarehouseDestination::query()->firstOrCreate(['name' => 'GUDANG SPAREPART 1']);
+
+    $stock = SparepartStock::query()->create([
+        'sparepart_warehouse_id' => $wh3b01->id,
+        'material_code_sap' => '6055001',
+        'description' => 'BEARING SKF 6205-2RS',
+        'uom' => 'EA',
+        'qty_boh' => 25,
+        'bin_lokasi' => 'R1-A03',
+        'mrp_type' => 'V1',
+        'abc_indicator' => 'A',
+    ]);
+
+    $receiptWithStock = SparepartReceipt::query()->create([
+        'sparepart_warehouse_id' => $wh3b01->id,
+        'material_code_sap' => '6055001',
+        'description' => 'BEARING SKF 6205-2RS',
+        'qty_sent' => 5,
+        'qty_received' => 5,
+        'uom' => 'EA',
+        'location' => 'R1-A03',
+        'status' => 'matched',
+    ]);
+
+    $receiptWithoutStock = SparepartReceipt::query()->create([
+        'sparepart_warehouse_id' => $wh3b01->id,
+        'material_code_sap' => '6099888',
+        'description' => 'GASKET SPECIAL NON-STOCK',
+        'qty_sent' => 2,
+        'qty_received' => 2,
+        'uom' => 'PCS',
+        'location' => '3B01',
+        'status' => 'manual',
+    ]);
+
+    $transmittal = WarehouseTransmittal::query()->create([
+        'transmittal_no' => 'TR-LBL/202612/0001',
+        'warehouse_destination_id' => $dest1->id,
+        'tanggal' => now()->toDateString(),
+        'handover_status' => 'sent',
+    ]);
+
+    $batchItem = WarehouseDeliveryBatchItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'po_number' => '5300068999',
+        'item_no' => '10',
+        'material_code' => '6099777',
+        'description' => 'COUPLING BELUM MASUK STOK',
+        'quantity' => 3,
+        'uom' => 'SET',
+        'storage_location' => '3B01',
+        'mat_doc_105' => '5009777111',
+        'status' => 'delivered',
+    ]);
+
+    $transmittalItem = WarehouseTransmittalItem::query()->create([
+        'warehouse_transmittal_id' => $transmittal->id,
+        'warehouse_delivery_batch_item_id' => $batchItem->id,
+        'qty_sent' => 3,
+        'receive_status' => 'pending',
+    ]);
+
+    // Pengguna tanpa izin ditolak 403
+    $unauthorized = User::factory()->create();
+    $this->actingAs($unauthorized)
+        ->get(route('filament.sparepart-warehouse.resources.sparepart-receipts.print_label', $receiptWithStock))
+        ->assertForbidden();
+    $this->actingAs($unauthorized)
+        ->get(route('filament.sparepart-warehouse.resources.transmittal-items.print_label', $transmittalItem))
+        ->assertForbidden();
+
+    // Pengguna dengan izin Scan Receive Transmittal dapat mencetak dari halaman scan maupun daftar penerimaan
+    $scannerUser = User::factory()->create();
+    $scannerUser->givePermissionTo(Permission::findOrCreate('Scan Receive Transmittal', 'web'));
+
+    $receiptSingle = $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.sparepart-receipts.print_label', [
+            'sparepartReceipt' => $receiptWithStock->id,
+            'show_boh' => 1,
+        ]));
+    $receiptSingle->assertOk();
+    expect($receiptSingle->headers->get('content-type'))->toContain('application/pdf');
+    preg_match_all('/\/Type\s*\/Page\b/', $receiptSingle->getContent(), $rSinglePages);
+    expect(count($rSinglePages[0]))->toBe(1);
+
+    $receiptBulk = $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.sparepart-receipts.bulk_print_label', [
+            'ids' => "{$receiptWithStock->id},{$receiptWithoutStock->id}",
+        ]));
+    $receiptBulk->assertOk();
+    preg_match_all('/\/Type\s*\/Page\b/', $receiptBulk->getContent(), $rBulkPages);
+    expect(count($rBulkPages[0]))->toBe(2);
+
+    $itemSingle = $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.transmittal-items.print_label', [
+            'warehouseTransmittalItem' => $transmittalItem->id,
+            'warehouse_id' => $wh3b01->id,
+            'bin_lokasi' => 'R4-B2',
+        ]));
+    $itemSingle->assertOk();
+    preg_match_all('/\/Type\s*\/Page\b/', $itemSingle->getContent(), $iSinglePages);
+    expect(count($iSinglePages[0]))->toBe(1);
+
+    $itemBulk = $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', [
+            'ids' => (string) $transmittalItem->id,
+            'warehouse_id' => $wh3b01->id,
+        ]));
+    $itemBulk->assertOk();
+    preg_match_all('/\/Type\s*\/Page\b/', $itemBulk->getContent(), $iBulkPages);
+    expect(count($iBulkPages[0]))->toBe(1);
+
+    // Bulk kosong mengembalikan 422
+    $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.sparepart-receipts.bulk_print_label', ['ids' => '']))
+        ->assertUnprocessable();
+    $this->actingAs($scannerUser)
+        ->get(route('filament.sparepart-warehouse.resources.transmittal-items.bulk_print_label', ['ids' => '']))
+        ->assertUnprocessable();
 });
