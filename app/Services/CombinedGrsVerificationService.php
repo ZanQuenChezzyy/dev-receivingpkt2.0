@@ -316,7 +316,7 @@ class CombinedGrsVerificationService
             $eligibility = $this->processingService->inspectDocumentEligibility(
                 documentCode: $documentCode,
                 category: $jenis,
-                uploadedNoGrs: $jenis === 'GRS' && $noGrs !== '' ? $noGrs : null,
+                uploadedNoGrs: $jenis === 'GRS' && $batchDocNo !== '' ? $batchDocNo : null,
                 metadata: [
                     'no_po' => $noPo !== '' ? $noPo : $verifNoPo,
                     'no_do' => $noDo,
@@ -514,9 +514,11 @@ class CombinedGrsVerificationService
                 } elseif ($noPo !== '' && $verifNoPo !== '' && strcasecmp($noPo, $verifNoPo) !== 0) {
                     $status = 'blocked';
                     $messages[] = "Nomor PO tidak cocok antara Slip ({$noPo}) dan Verifikasi ({$verifNoPo}).";
-                } elseif ($do === null && ! $willAutoCreateDo && $existingByDocNo === null) {
+                } elseif ($do === null && ! $willAutoCreateDo && $existingByDocNo === null && ! in_array($reasonCode, ['mismatched_document_code', 'ambiguous_do'], true)) {
                     $status = 'blocked';
-                    $messages[] = 'Kode DO belum ditemukan dan Nomor PO kosong — isi Nomor PO agar sistem dapat membuat DO Receipt & PO Terbit otomatis.';
+                    if ($effectivePoNo === '') {
+                        $messages[] = 'Kode DO belum ditemukan dan Nomor PO kosong — isi Nomor PO agar sistem dapat membuat DO Receipt & PO Terbit otomatis.';
+                    }
                 } elseif ($reasonCode === 'already_processed' && $do !== null) {
                     // Slip sudah pernah diunggah sebelumnya: jangan timpa Slip lama, arahkan ke Invoice Barang eksisting untuk memasang Surat Verifikasi
                     $existingReceipt = $this->findExistingReceiptForUploadedSlip(

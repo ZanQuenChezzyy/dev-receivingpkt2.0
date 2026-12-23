@@ -154,12 +154,29 @@ class GrsRdtvProcessingService
                 && $exactDoPos !== []
                 && ! in_array($noPo, $exactDoPos, true);
 
-            if ($gr103Conflict || $poConflict) {
+            if ($poConflict) {
                 $wasMismatchedDo = true;
                 $mismatchedDocumentCode = (string) $exactDo->document_code;
                 $mismatchedDoPos = $exactDoPos;
                 $excludedDoId = $exactDo->id;
             } else {
+                // Soft conflict GR 103: 1 DO di SAP dapat memiliki beberapa GR (103) parsial berbeda.
+                // Hanya alihkan apabila ada DO LAIN yang secara eksplisit memiliki Nomor GR (103) dari PDF.
+                if ($gr103Conflict) {
+                    $gr103Alternatives = $this->findAlternativeDosByGr103($noGr103, $noPo, $relations, $exactDo->id);
+                    if ($gr103Alternatives->count() === 1) {
+                        return $this->buildResolutionResult(
+                            do: $gr103Alternatives->first(),
+                            originalCode: $originalCode,
+                            strategy: 'gr_103',
+                            reason: "Ditemukan otomatis melalui Nomor GR (103) {$noGr103} (nama file sebelumnya menunjuk {$exactDo->document_code})",
+                            wasMismatchedDo: true,
+                            mismatchedDocumentCode: (string) $exactDo->document_code,
+                            mismatchedDoPos: $exactDoPos,
+                        );
+                    }
+                }
+
                 // Soft conflict: PO sama, tetapi No. Surat Jalan berbeda — hanya alihkan jika ada DO lain di PO yang sama yg cocok persis No. SJ
                 $softDoConflict = $noPo !== ''
                     && $noDo !== ''
@@ -219,30 +236,7 @@ class GrsRdtvProcessingService
 
         // Tier 1: Cocokkan lewat Nomor GR (103) -> qr_103_code (paling unik)
         if ($noGr103 !== '' && $hasQr103Column) {
-            $gr103Candidates = DeliveryOrderReceipt::with($relations)
-                ->whereNotNull('document_code')
-                ->where('document_code', '!=', '')
-                ->where(function (Builder $q) use ($noGr103): void {
-                    $q->where('qr_103_code', $noGr103)
-                        ->orWhere('qr_103_code', 'like', $noGr103.'%');
-                })
-                ->when($excludedDoId !== null, fn (Builder $q) => $q->where('id', '!=', $excludedDoId))
-                ->get()
-                ->filter(function (DeliveryOrderReceipt $cand) use ($noGr103, $noPo): bool {
-                    if (! $this->qr103Matches($cand->qr_103_code, $noGr103)) {
-                        return false;
-                    }
-
-                    if ($noPo !== '') {
-                        $candPos = $this->extractDoPoNumbers($cand);
-                        if ($candPos !== [] && ! in_array($noPo, $candPos, true)) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                })
-                ->values();
+            $gr103Candidates = $this->findAlternativeDosByGr103($noGr103, $noPo, $relations, $excludedDoId);
 
             if ($gr103Candidates->count() === 1) {
                 return $this->buildResolutionResult(
@@ -474,10 +468,14 @@ class GrsRdtvProcessingService
             }
         }
 
-        $notFoundReason = $wasMismatchedDo
-            ? "Nama berkas '{$originalCode}' terdaftar untuk PO ".($mismatchedDoPos !== [] ? implode(', ', $mismatchedDoPos) : 'lain')
-                .', namun isi dokumen PDF merujuk ke PO '.($noPo !== '' ? $noPo : '-').' yang belum memiliki DO di sistem.'
-            : null;
+        $notFoundReason = null;
+        if ($wasMismatchedDo) {
+            $samePo = $noPo !== '' && $mismatchedDoPos !== [] && in_array($noPo, $mismatchedDoPos, true);
+            $notFoundReason = $samePo
+                ? "Nama berkas '{$originalCode}' cocok dengan PO {$noPo}, namun Nomor GR (103) {$noGr103} berbeda dari DO tersebut dan belum ditemukan pada DO lain."
+                : "Nama berkas '{$originalCode}' terdaftar untuk PO ".($mismatchedDoPos !== [] ? implode(', ', $mismatchedDoPos) : 'lain')
+                    .', namun isi dokumen PDF merujuk ke PO '.($noPo !== '' ? $noPo : '-').' yang belum memiliki DO di sistem.';
+        }
 
         return [
             'do' => null,
@@ -550,6 +548,40 @@ class GrsRdtvProcessingService
         }
 
         return $relations;
+    }
+
+    /**
+     * Mencari kandidat DO yang memiliki Nomor GR (103) cocok dengan isi PDF (termasuk akhiran 4 digit tahun fiskal).
+     *
+     * @param  array<int, string>  $relations
+     * @return Collection<int, DeliveryOrderReceipt>
+     */
+    protected function findAlternativeDosByGr103(string $noGr103, string $noPo, array $relations, ?int $excludedDoId = null): Collection
+    {
+        return DeliveryOrderReceipt::with($relations)
+            ->whereNotNull('document_code')
+            ->where('document_code', '!=', '')
+            ->where(function (Builder $q) use ($noGr103): void {
+                $q->where('qr_103_code', $noGr103)
+                    ->orWhere('qr_103_code', 'like', $noGr103.'%');
+            })
+            ->when($excludedDoId !== null, fn (Builder $q) => $q->where('id', '!=', $excludedDoId))
+            ->get()
+            ->filter(function (DeliveryOrderReceipt $cand) use ($noGr103, $noPo): bool {
+                if (! $this->qr103Matches($cand->qr_103_code, $noGr103)) {
+                    return false;
+                }
+
+                if ($noPo !== '') {
+                    $candPos = $this->extractDoPoNumbers($cand);
+                    if ($candPos !== [] && ! in_array($noPo, $candPos, true)) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })
+            ->values();
     }
 
     /**
@@ -1635,8 +1667,11 @@ class GrsRdtvProcessingService
         ?string $uploadedNoGrs = null,
         array $metadata = [],
     ): array {
-        if (strtoupper(trim($category)) === 'GRS' && filled($uploadedNoGrs) && blank($metadata['no_grs'] ?? null)) {
-            $metadata['no_grs'] = trim((string) $uploadedNoGrs);
+        if (strtoupper(trim($category)) === 'GRS') {
+            $uploadedNoGrs = $this->firstNonEmpty($uploadedNoGrs, $metadata['no_grs'] ?? null);
+            if (filled($uploadedNoGrs) && blank($metadata['no_grs'] ?? null)) {
+                $metadata['no_grs'] = trim((string) $uploadedNoGrs);
+            }
         }
 
         $resolution = $this->resolveDeliveryOrderForDocument(

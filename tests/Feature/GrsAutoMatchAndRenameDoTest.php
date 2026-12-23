@@ -726,3 +726,201 @@ test('RDTV upload with wrong filename auto-matches and auto-renames to canonical
     expect($item->document_code)->toBe('5300067888-01-SJ888-10122026')
         ->and($item->file_path)->toStartWith('grs-rdtv-docs/5300067888-01-SJ888-10122026__');
 });
+
+test('partial GRS with different GR 103 on same PO and DO is accepted cleanly without false mismatch (case 5300065841)', function (): void {
+    $user = User::create([
+        'name' => 'Staff Partial 103',
+        'email' => 'partial103@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('Staff Invoice');
+
+    $fixture = createAutoMatchDoFixture(
+        docCode: '5300065841-03-DN109026PKT-08092026',
+        poNo: '5300065841',
+        doNo: 'DN109026PKT',
+        receivedDate: '2026-09-08',
+        qr103Code: '50077455922026',
+        vendorName: 'INDOMOULD ANUGRAH CIPTA, CV.',
+        description: 'O-RING:128X6MM;EPDM;80 A',
+        materialCode: '6015723',
+    );
+
+    // Existing first partial GRS (5007815857) on the same DO
+    $existingBatch = GrsRdtv::create(['transaction_date' => '2026-12-18', 'category' => 'GRS']);
+    $existingPath = 'grs-rdtv-docs/5300065841-03-DN109026PKT-08092026__20261218101527_olzakv.pdf';
+    Storage::disk('public')->put($existingPath, '%PDF-1.4 existing');
+    $existingItem = GrsRdtvItem::create([
+        'grs_rdtv_id' => $existingBatch->id,
+        'delivery_order_receipt_id' => $fixture['do']->id,
+        'document_code' => '5300065841-03-DN109026PKT-08092026',
+        'file_path' => $existingPath,
+        'status' => 'Matched',
+    ]);
+    InvoicingReceipt::create([
+        'grs_rdtv_item_id' => $existingItem->id,
+        'delivery_order_receipt_id' => $fixture['do']->id,
+        'no_grs' => '5007815857',
+        'no_po' => '5300065841',
+        'no_do' => 'DN109026PKT',
+        'status' => 'Terverifikasi',
+    ]);
+
+    $slip = makeAutoMatchPdf(
+        '5300065841-03-DN109026PKT-08092026.pdf',
+        'GOODS RECEIPT SLIP No Release GR : 5007729781 No PO : 5300065841 Tanggal PO : 15.06.2026 Tanggal Penerimaan : 01.10.2026 Tanggal Release GR : 10.11.2026 No. Surat Jalan : DN109026PKT Total : 9.027.500'
+    );
+    $verif = makeAutoMatchPdf(
+        'Verif_5007729781.pdf',
+        'VERIFIKASI PENERIMAAN BARANG Nomor PO : 5300065841 Nomor GR (103) : 5007689041 Nomor GRS (105) : 5007729781 Nomor DO/SJ : DN109026PKT'
+    );
+
+    // 1. Inspect keeps the exact DO code
+    $inspectRes = $this->actingAs($user)->post(route('filament.admin.grs-rdtv.combined_upload.inspect'), [
+        'file' => $slip,
+        'original_name' => '5300065841-03-DN109026PKT-08092026.pdf',
+        'no_gr_103' => '5007689041',
+    ]);
+    $inspectRes->assertOk()
+        ->assertJsonPath('data.document_code', '5300065841-03-DN109026PKT-08092026')
+        ->assertJsonPath('data.filename_matches_do', true);
+
+    // 2. Precheck accepts as ready (no false mismatch, no "Nomor PO kosong", no auto_create_do)
+    $precheckRes = $this->actingAs($user)->postJson(route('filament.admin.grs-rdtv.combined_upload.precheck'), [
+        'transaction_date' => '2026-12-23',
+        'rows' => [[
+            'row_id' => 'row_5300065841',
+            'mode' => 'pair',
+            'jenis' => 'GRS',
+            'document_code' => '5300065841-03-DN109026PKT-08092026',
+            'no_grs' => '5007729781',
+            'no_gr_103' => '5007689041',
+            'verif_no_grs' => '5007729781',
+            'verif_no_gr_103' => '5007689041',
+            'no_po' => '5300065841',
+            'verif_no_po' => '5300065841',
+            'no_do' => 'DN109026PKT',
+            'tanggal_penerimaan' => '2026-10-01',
+        ]],
+    ]);
+    $precheckRes->assertOk()
+        ->assertJsonPath('results.0.status', 'ready')
+        ->assertJsonPath('results.0.will_auto_create_do', false);
+    expect((string) $precheckRes->json('results.0.message'))
+        ->not->toContain('Nomor PO kosong')
+        ->not->toContain('belum memiliki DO di sistem');
+
+    // 3. Commit creates the second partial GRS linked to the same DO without overwriting 5007815857
+    $commitRes = $this->actingAs($user)->post(route('filament.admin.grs-rdtv.combined_upload.commit'), [
+        'mode' => 'pair',
+        'jenis' => 'GRS',
+        'transaction_date' => '2026-12-23',
+        'send_email' => '0',
+        'no_grs' => '5007729781',
+        'no_gr_103' => '5007689041',
+        'no_po' => '5300065841',
+        'no_do' => 'DN109026PKT',
+        'slip_file' => makeAutoMatchPdf(
+            '5300065841-03-DN109026PKT-08092026.pdf',
+            'GOODS RECEIPT SLIP No Release GR : 5007729781 No PO : 5300065841 No. Surat Jalan : DN109026PKT'
+        ),
+        'verif_file' => $verif,
+    ]);
+    $commitRes->assertOk()->assertJsonPath('success', true);
+
+    expect(DeliveryOrderReceipt::count())->toBe(1)
+        ->and(GrsRdtvItem::where('delivery_order_receipt_id', $fixture['do']->id)->count())->toBe(2)
+        ->and(InvoicingReceipt::where('no_grs', '5007815857')->exists())->toBeTrue()
+        ->and(InvoicingReceipt::where('no_grs', '5007729781')->where('delivery_order_receipt_id', $fixture['do']->id)->exists())->toBeTrue();
+});
+
+test('soft GR 103 conflict still redirects to the other DO on the same PO when that DO owns the GR 103', function (): void {
+    $po = PurchaseOrderIssued::create([
+        'purchase_order_no' => '5300065999',
+        'material_type' => 'STOK',
+        'description' => 'ITEM MULTI 103',
+        'qty_po' => 10,
+        'uoi' => 'EA',
+        'vendor_name' => 'CV Multi',
+    ]);
+
+    $doA = DeliveryOrderReceipt::create([
+        'delivery_order_no' => 'SJ-A',
+        'received_date' => '2026-12-10',
+        'document_code' => '5300065999-01-SJA-10122026',
+        'status' => 'Diterima',
+        'post_103' => now(),
+        'qr_103_code' => '50078011112026',
+    ]);
+    $doB = DeliveryOrderReceipt::create([
+        'delivery_order_no' => 'SJ-B',
+        'received_date' => '2026-12-10',
+        'document_code' => '5300065999-02-SJB-10122026',
+        'status' => 'Diterima',
+        'post_103' => now(),
+        'qr_103_code' => '50078022222026',
+    ]);
+
+    foreach ([$doA, $doB] as $d) {
+        DeliveryOrderReceiptDetail::create([
+            'delivery_order_receipt_id' => $d->id,
+            'purchase_order_issued_id' => $po->id,
+            'description' => 'ITEM MULTI 103',
+            'quantity' => 5,
+            'uoi' => 'EA',
+            'material_type' => 'STOK',
+        ]);
+        QcHistory::create(['delivery_order_receipt_id' => $d->id, 'status' => 'Kembali']);
+    }
+
+    $resolution = app(GrsRdtvProcessingService::class)->resolveDeliveryOrderForDocument(
+        rawDocumentCode: '5300065999-02-SJB-10122026',
+        metadata: [
+            'no_po' => '5300065999',
+            'no_gr_103' => '5007801111',
+            'no_grs' => '5007891111',
+        ],
+        category: 'GRS',
+    );
+
+    expect($resolution['do']?->id)->toBe($doA->id)
+        ->and($resolution['was_auto_renamed'])->toBeTrue()
+        ->and($resolution['resolved_document_code'])->toBe('5300065999-01-SJA-10122026')
+        ->and($resolution['match_strategy'])->toBe('gr_103');
+});
+
+test('hard PO mismatch precheck does not append misleading empty PO message', function (): void {
+    $user = User::create([
+        'name' => 'Staff Hard Mismatch',
+        'email' => 'hardmismatch@example.com',
+        'password' => bcrypt('password'),
+    ]);
+    $user->assignRole('Staff Invoice');
+
+    createAutoMatchDoFixture(
+        docCode: '5300067746-02-67746-10122026',
+        poNo: '5300067746',
+        doNo: '67746',
+        qr103Code: '50078055372026',
+    );
+
+    $precheckRes = $this->actingAs($user)->postJson(route('filament.admin.grs-rdtv.combined_upload.precheck'), [
+        'transaction_date' => '2026-12-23',
+        'rows' => [[
+            'row_id' => 'row_hard_mismatch',
+            'mode' => 'pair',
+            'jenis' => 'GRS',
+            'document_code' => '5300067746-02-67746-10122026',
+            'no_grs' => '5007899999',
+            'no_po' => '5300099999',
+            'no_do' => '99999',
+        ]],
+    ]);
+
+    $precheckRes->assertOk()
+        ->assertJsonPath('results.0.status', 'blocked')
+        ->assertJsonPath('results.0.reason_code', 'mismatched_document_code');
+
+    expect((string) $precheckRes->json('results.0.message'))
+        ->not->toContain('Nomor PO kosong');
+});
