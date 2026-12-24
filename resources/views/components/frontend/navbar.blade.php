@@ -1,5 +1,10 @@
 @php
-    $navUnit = \App\Support\UnitBrandCatalog::UNIT_PORTAL;
+    $navUnit = match (true) {
+        request()->routeIs('home') => \App\Support\UnitBrandCatalog::UNIT_PORTAL,
+        request()->routeIs('frontend.planning.*') => \App\Support\UnitBrandCatalog::UNIT_PERENCANAAN,
+        request()->routeIs('frontend.mir-sparepart.*') => \App\Support\UnitBrandCatalog::UNIT_PERGUDANGAN,
+        default => \App\Support\UnitBrandCatalog::UNIT_RECEIVING,
+    };
     $navHasLogo = \App\Support\UnitBrandCatalog::hasLogoImage($navUnit);
     $navLightLogo = \App\Support\UnitBrandCatalog::logoAssetPath($navUnit, dark: false);
     $navDarkLogo = \App\Support\UnitBrandCatalog::logoAssetPath($navUnit, dark: true) ?? $navLightLogo;

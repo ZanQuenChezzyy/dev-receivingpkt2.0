@@ -66,9 +66,9 @@ class PlanningNonSpPanelProvider extends PanelProvider
                 route('filament.admin.impersonate.leave'),
             ])
             ->font('Plus Jakarta Sans')
-            ->brandName(UnitBrandCatalog::brandText(UnitBrandCatalog::UNIT_PORTAL))
-            ->brandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PORTAL, dark: false))
-            ->darkModeBrandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PORTAL, dark: true))
+            ->brandName(UnitBrandCatalog::brandText(UnitBrandCatalog::UNIT_PERENCANAAN))
+            ->brandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PERENCANAAN, dark: false))
+            ->darkModeBrandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PERENCANAAN, dark: true))
             ->brandLogoHeight('2.25rem')
             ->topNavigation()
             ->topbarLivewireComponent(MegaMenuTopbar::class)

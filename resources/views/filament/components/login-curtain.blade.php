@@ -80,7 +80,7 @@
             <div class="pkt-curtain-content">
                 {{-- Brand Mark --}}
                 <div class="pkt-curtain-brand">
-                    {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PORTAL, 'lg') !!}
+                    {!! \App\Support\UnitBrandCatalog::renderBrandMark($brandUnit, 'lg') !!}
                 </div>
 
                 {{-- Personalized User Identity Pill --}}

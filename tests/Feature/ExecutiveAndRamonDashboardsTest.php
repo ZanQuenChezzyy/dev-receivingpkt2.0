@@ -224,34 +224,46 @@ it('renders Ramon D3 charts on all 4 unit dashboards for VP PP&P', function (): 
         ->assertSee('Aging Slow / Non-Moving');
 });
 
-it('uses the Departemen PP&P brand logo uniformly across all 6 Filament panels', function (): void {
+it('uses per-unit brand logos on operational panels and Departemen PP&P on executive and portal panels', function (): void {
     expect(UnitBrandCatalog::resolveUnit('executive'))->toBe(UnitBrandCatalog::UNIT_PORTAL);
 
-    $panelIds = [
-        'admin',
-        'planning_non_sp',
-        'planning_sparepart',
-        'warehouse_sparepart',
-        'executive',
-        'portal',
-    ];
+    $admin = Filament::getPanel('admin');
+    expect($admin->getBrandName())->toBe('Receiving PP&P')
+        ->and((string) $admin->getBrandLogo())->toBe('/images/logo/receiving_dark.png')
+        ->and((string) $admin->getDarkModeBrandLogo())->toBe('/images/logo/receiving_white.png');
 
-    foreach ($panelIds as $panelId) {
-        $panel = Filament::getPanel($panelId);
+    foreach (['planning_non_sp', 'planning_sparepart'] as $planningId) {
+        $planning = Filament::getPanel($planningId);
+        expect($planning->getBrandName())->toBe('Perencanaan PP&P')
+            ->and((string) $planning->getBrandLogo())->toContain('Perencanaan')->toContain('PP&amp;P')
+            ->and((string) $planning->getDarkModeBrandLogo())->toContain('Perencanaan')->toContain('PP&amp;P');
+    }
 
-        expect($panel->getBrandName())->toBe('Departemen PP&P');
+    $warehouse = Filament::getPanel('warehouse_sparepart');
+    expect($warehouse->getBrandName())->toBe('Pergudangan PP&P')
+        ->and((string) $warehouse->getBrandLogo())->toContain('Pergudangan')->toContain('PP&amp;P')
+        ->and((string) $warehouse->getDarkModeBrandLogo())->toContain('Pergudangan')->toContain('PP&amp;P');
 
-        $lightLogo = (string) $panel->getBrandLogo();
-        $darkLogo = (string) $panel->getDarkModeBrandLogo();
-
-        expect($lightLogo)->toContain('Departemen')
-            ->toContain('PP&amp;P')
+    foreach (['executive', 'portal'] as $portalId) {
+        $panel = Filament::getPanel($portalId);
+        expect($panel->getBrandName())->toBe('Departemen PP&P')
+            ->and((string) $panel->getBrandLogo())->toContain('Departemen')->toContain('PP&amp;P')
             ->not->toContain('receiving_dark.png')
-            ->not->toContain('receiving_white.png');
-
-        expect($darkLogo)->toContain('Departemen')
-            ->toContain('PP&amp;P')
+            ->not->toContain('receiving_white.png')
+            ->and((string) $panel->getDarkModeBrandLogo())->toContain('Departemen')->toContain('PP&amp;P')
             ->not->toContain('receiving_dark.png')
             ->not->toContain('receiving_white.png');
     }
+
+    $exec = User::factory()->create(['is_active' => true, 'npk' => '998005']);
+    $exec->assignRole(PortalAccessService::ROLE_EXECUTIVE_PPP);
+
+    $this->actingAs($exec)
+        ->get('/executive')
+        ->assertOk()
+        ->assertSee('Departemen')
+        ->assertSee('PP&P')
+        ->assertSee('Menyiapkan ruang kerja Departemen PP&P')
+        ->assertDontSee('receiving_dark.png')
+        ->assertDontSee('receiving_white.png');
 });
