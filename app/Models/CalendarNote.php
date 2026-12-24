@@ -30,6 +30,8 @@ class CalendarNote extends Model
 
     public const UNIT_PERENCANAAN_SPAREPART = PortalAccessService::PANEL_PLANNING_SPAREPART;
 
+    public const UNIT_EXECUTIVE = PortalAccessService::PANEL_EXECUTIVE;
+
     public const CATEGORY_DINAS = 'dinas';
 
     public const CATEGORY_CUTI = 'cuti';
@@ -59,6 +61,7 @@ class CalendarNote extends Model
             self::UNIT_PERGUDANGAN => 'Unit Pergudangan Sparepart',
             self::UNIT_PERENCANAAN => 'Unit Perencanaan Non-SP & Jasa',
             self::UNIT_PERENCANAAN_SPAREPART => 'Unit Perencanaan Sparepart',
+            self::UNIT_EXECUTIVE => 'Executive Dashboard PP&P',
         ];
     }
 
@@ -73,6 +76,7 @@ class CalendarNote extends Model
             self::UNIT_PERGUDANGAN => self::UNIT_PERGUDANGAN,
             self::UNIT_PERENCANAAN => self::UNIT_PERENCANAAN,
             self::UNIT_PERENCANAAN_SPAREPART => self::UNIT_PERENCANAAN_SPAREPART,
+            self::UNIT_EXECUTIVE => self::UNIT_EXECUTIVE,
             default => self::UNIT_RECEIVING,
         };
     }

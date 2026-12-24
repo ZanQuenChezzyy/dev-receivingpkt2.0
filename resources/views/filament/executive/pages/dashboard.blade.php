@@ -1,83 +1,127 @@
 <x-filament-panels::page>
     <div class="space-y-5">
-        {{-- 1. Executive Header Bento --}}
-        <div class="pkt-bento-card relative rounded-[24px] overflow-hidden p-5 sm:p-6 border border-black/[0.06] dark:border-white/[0.08]">
-            <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.10),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.10),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.24),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.18),transparent_50%)]"></div>
-            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
-                            <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
-                            Executive Dashboard &bull; Departemen PP&amp;P
-                        </span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/12 text-[#F47920] border border-[#F47920]/25">
-                            {{ $roleSummary }}
-                        </span>
+        {{-- 1. Uniform 8+4 Bento Header (Selaras dengan Receiving, Perencanaan SP, Non-SP & Pergudangan) --}}
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div class="lg:col-span-8">
+                <div class="pkt-bento-card pkt-bento-welcome relative h-full rounded-[24px] overflow-hidden p-4 sm:p-5 border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24] shadow-xs flex flex-col gap-4">
+                    {{-- Subtle PKT Corporate Ambient Glow & Pattern Watermark --}}
+                    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.08),transparent_48%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.09),transparent_48%)] dark:bg-[radial-gradient(circle_at_0%_0%,rgba(0,84,166,0.22),transparent_52%),radial-gradient(circle_at_100%_100%,rgba(244,121,32,0.16),transparent_50%)]"></div>
+                    <div class="pointer-events-none absolute -top-10 -right-10 w-48 h-48 select-none overflow-hidden">
+                        <img
+                            src="{{ asset('images/pattern/pkt-pattern-dark.png') }}"
+                            alt=""
+                            class="w-full h-full object-contain dark:hidden opacity-[0.065]"
+                        />
+                        <img
+                            src="{{ asset('images/pattern/pkt-pattern-white.png') }}"
+                            alt=""
+                            class="w-full h-full object-contain hidden dark:block opacity-[0.055]"
+                        />
                     </div>
-                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white">
-                        Ringkasan Kinerja Lintas 4 Unit PP&amp;P
-                    </h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">
-                        Menampilkan {{ $totalEnabledCount }} dari {{ count($catalog) }} widget aktif.
-                    </p>
-                </div>
 
-                <div class="flex flex-wrap items-center gap-2.5 print:hidden">
-                    @include('filament.components.bontang-weather-pill')
-                    <button
-                        type="button"
-                        wire:click="toggleLayoutEditMode"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition cursor-pointer shadow-xs {{ $layoutEditMode ? 'bg-emerald-600 text-white border-emerald-600 hover:opacity-90' : 'border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#F47920] hover:text-[#F47920]' }}"
-                    >
-                        @if ($layoutEditMode)
-                            <x-heroicon-o-check class="w-4 h-4" />
-                            Selesai Atur
-                        @else
-                            <x-heroicon-o-squares-plus class="w-4 h-4" />
-                            Atur Tata Letak
-                        @endif
-                    </button>
-                    <button
-                        type="button"
-                        wire:click="openCustomizer"
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-[#F47920] text-white hover:opacity-90 transition cursor-pointer shadow-xs"
-                    >
-                        <x-heroicon-o-adjustments-horizontal class="w-4 h-4" />
-                        Atur Widget Dashboard
-                    </button>
-                    <button
-                        type="button"
-                        onclick="window.print()"
-                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#0054A6] transition cursor-pointer"
-                    >
-                        <x-heroicon-o-printer class="w-4 h-4" />
-                        Cetak
-                    </button>
+                    {{-- Row 1: Sapaan Personal & Cuaca Bontang --}}
+                    <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div class="flex flex-col min-w-0 gap-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB]">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#F47920]"></span>
+                                    Executive Dashboard &bull; Departemen PP&amp;P
+                                </span>
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F47920]/12 text-[#F47920] dark:text-orange-300 border border-[#F47920]/25">
+                                    {{ $roleSummary }}
+                                </span>
+                            </div>
+
+                            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[#10141A] dark:text-white leading-snug">
+                                {{ $greeting ?? 'Selamat Datang' }}, {{ $currentUser?->name ?? 'Pengguna' }}
+                            </h2>
+
+                            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                Ringkasan kinerja lintas 4 unit Departemen PP&amp;P &bull; Menampilkan {{ $totalEnabledCount }} dari {{ count($catalog) }} widget aktif.
+                            </p>
+                        </div>
+
+                        @include('filament.components.bontang-weather-pill')
+                    </div>
+
+                    {{-- Row 2: 4 Headline KPI Strip (Interactive Hover Scale) --}}
+                    <div class="relative z-10 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] grid grid-cols-2 xl:grid-cols-4 gap-2.5 text-xs">
+                        <div class="pkt-glass-subcard rounded-2xl p-3 transition-all duration-200 hover:scale-[1.03] hover:border-[#0054A6]/40 dark:hover:border-[#93C5FD]/40">
+                            <span class="text-[10px] font-bold uppercase text-[#0054A6] dark:text-[#93C5FD] block">Balansitas Sparepart</span>
+                            <strong class="text-lg font-extrabold tabular-nums text-[#10141A] dark:text-white">Rp {{ number_format((float) $ramonData['sp_balansitas']['actual'], 0, ',', '.') }} M</strong>
+                            <span class="block text-[10.5px] text-slate-500 dark:text-slate-400">Target {{ number_format((float) $ramonData['sp_balansitas']['target'], 0, ',', '.') }} M ({{ number_format((float) $ramonData['sp_balansitas']['realization_pct'], 0) }}%)</span>
+                        </div>
+                        <div class="pkt-glass-subcard rounded-2xl p-3 transition-all duration-200 hover:scale-[1.03] hover:border-[#F47920]/45">
+                            <span class="text-[10px] font-bold uppercase text-[#F47920] block">Investasi Rutin {{ $selectedYear }}</span>
+                            <strong class="text-lg font-extrabold tabular-nums text-[#10141A] dark:text-white">Rp {{ number_format((float) $ramonData['sp_investasi']['total_rkap_b'], 1, ',', '.') }} M</strong>
+                            <span class="block text-[10.5px] text-slate-500 dark:text-slate-400">{{ number_format((int) $ramonData['sp_investasi']['total_items'], 0, ',', '.') }} item &bull; Real {{ $ramonData['sp_investasi']['real_pct'] }}%</span>
+                        </div>
+                        <div class="pkt-glass-subcard rounded-2xl p-3 transition-all duration-200 hover:scale-[1.03] hover:border-emerald-500/45">
+                            <span class="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400 block">SLA PR / Pelayanan</span>
+                            <strong class="text-lg font-extrabold tabular-nums text-[#10141A] dark:text-white">{{ number_format((float) $ramonData['sp_sla_pr']['avg_days'], 1, ',', '.') }} hr &bull; {{ number_format((float) $ramonData['wh_pelayanan']['monthly_pct'], 1, ',', '.') }}%</strong>
+                            <span class="block text-[10.5px] text-slate-500 dark:text-slate-400">Target 7 hari / 90%</span>
+                        </div>
+                        <div class="pkt-glass-subcard rounded-2xl p-3 transition-all duration-200 hover:scale-[1.03] hover:border-sky-500/45">
+                            <span class="text-[10px] font-bold uppercase text-sky-600 dark:text-sky-400 block">Total Rekanan / VPR</span>
+                            <strong class="text-lg font-extrabold tabular-nums text-[#10141A] dark:text-white">{{ number_format((int) $ramonData['rec_vendor']['total'], 0, ',', '.') }}</strong>
+                            <span class="block text-[10.5px] text-slate-500 dark:text-slate-400">Dinilai VPR: {{ number_format((int) $ramonData['rec_vendor']['vpr_total'], 0, ',', '.') }} rekanan</span>
+                        </div>
+                    </div>
+
+                    {{-- Row 3: Action Toolbar --}}
+                    <div class="relative z-10 mt-auto pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2 print:hidden">
+                        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            Arahkan kursor ke grafik untuk detail lebih lengkap atau aktifkan presentasi.
+                        </span>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                wire:click="openPresentation"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#0054A6] text-white hover:opacity-90 transition cursor-pointer shadow-xs"
+                            >
+                                <x-heroicon-o-play class="w-4 h-4" />
+                                Mode Presentasi
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="toggleLayoutEditMode"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer shadow-xs {{ $layoutEditMode ? 'bg-emerald-600 text-white border-emerald-600 hover:opacity-90' : 'border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#F47920] hover:text-[#F47920]' }}"
+                            >
+                                @if ($layoutEditMode)
+                                    <x-heroicon-o-check class="w-4 h-4" />
+                                    Selesai Atur
+                                @else
+                                    <x-heroicon-o-squares-plus class="w-4 h-4" />
+                                    Atur Tata Letak
+                                @endif
+                            </button>
+                            <button
+                                type="button"
+                                wire:click="openCustomizer"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-[#F47920] text-white hover:opacity-90 transition cursor-pointer shadow-xs"
+                            >
+                                <x-heroicon-o-adjustments-horizontal class="w-4 h-4" />
+                                Atur Widget
+                            </button>
+                            <button
+                                type="button"
+                                onclick="window.print()"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold border border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#0054A6] transition cursor-pointer"
+                            >
+                                <x-heroicon-o-printer class="w-4 h-4" />
+                                Cetak
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            {{-- 4 Headline Summary Strip --}}
-            <div class="relative z-10 mt-5 pt-4 border-t border-black/[0.06] dark:border-white/[0.08] grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div class="pkt-glass-subcard rounded-2xl p-3">
-                    <span class="text-[10px] font-bold uppercase text-[#0054A6] dark:text-[#93C5FD] block">Balansitas Sparepart</span>
-                    <strong class="text-lg font-extrabold tabular-nums">Rp {{ number_format((float) $ramonData['sp_balansitas']['actual'], 0, ',', '.') }} M</strong>
-                    <span class="block text-[10.5px] text-slate-500">Target {{ number_format((float) $ramonData['sp_balansitas']['target'], 0, ',', '.') }} M ({{ number_format((float) $ramonData['sp_balansitas']['realization_pct'], 0) }}%)</span>
-                </div>
-                <div class="pkt-glass-subcard rounded-2xl p-3">
-                    <span class="text-[10px] font-bold uppercase text-[#F47920] block">Investasi Rutin {{ $selectedYear }}</span>
-                    <strong class="text-lg font-extrabold tabular-nums">Rp {{ number_format((float) $ramonData['sp_investasi']['total_rkap_b'], 1, ',', '.') }} M</strong>
-                    <span class="block text-[10.5px] text-slate-500">{{ number_format((int) $ramonData['sp_investasi']['total_items'], 0, ',', '.') }} item • Real {{ $ramonData['sp_investasi']['real_pct'] }}%</span>
-                </div>
-                <div class="pkt-glass-subcard rounded-2xl p-3">
-                    <span class="text-[10px] font-bold uppercase text-emerald-600 block">SLA PR / Pelayanan</span>
-                    <strong class="text-lg font-extrabold tabular-nums">{{ number_format((float) $ramonData['sp_sla_pr']['avg_days'], 1, ',', '.') }} hr • {{ number_format((float) $ramonData['wh_pelayanan']['monthly_pct'], 1, ',', '.') }}%</strong>
-                    <span class="block text-[10.5px] text-slate-500">Target 7 hari / 90%</span>
-                </div>
-                <div class="pkt-glass-subcard rounded-2xl p-3">
-                    <span class="text-[10px] font-bold uppercase text-sky-600 block">Total Rekanan / VPR</span>
-                    <strong class="text-lg font-extrabold tabular-nums">{{ number_format((int) $ramonData['rec_vendor']['total'], 0, ',', '.') }}</strong>
-                    <span class="block text-[10.5px] text-slate-500">Dinilai VPR: {{ number_format((int) $ramonData['rec_vendor']['vpr_total'], 0, ',', '.') }} rekanan</span>
-                </div>
+            <div class="lg:col-span-4 h-full [&>div]:h-full">
+                @livewire(\App\Filament\Widgets\DashboardCalendarClockWidget::class, [
+                    'showPeriodBadge' => false,
+                    'unitScope' => \App\Models\CalendarNote::UNIT_EXECUTIVE,
+                ])
             </div>
         </div>
 
@@ -158,7 +202,7 @@
         @if (empty($activeWidgets))
             <div class="pkt-bento-card rounded-[24px] p-10 text-center border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#151B24]">
                 <p class="text-sm font-bold text-[#10141A] dark:text-white">Belum ada widget aktif pada filter ini.</p>
-                <p class="text-xs text-slate-500 mt-1">Klik tombol <strong>Atur Widget Dashboard</strong> untuk memilih laporan dari tiap unit.</p>
+                <p class="text-xs text-slate-500 mt-1">Klik tombol <strong>Atur Widget</strong> untuk memilih laporan dari tiap unit.</p>
             </div>
         @else
             <div
@@ -286,6 +330,8 @@
                                 :widget-key="$item['key']"
                                 :ramon-data="$ramonData"
                                 :show-links="false"
+                                :editable="$layoutEditMode"
+                                :expand-action="'openPresentation(\''.$item['key'].'\')'"
                                 :key-suffix="'exec-'.$item['span'].'-'.$selectedMonth.'-'.$selectedYear"
                             />
                         </div>
@@ -294,7 +340,212 @@
             </div>
         @endif
 
-        {{-- 4. Modal / Panel Pengaturan Widget Dashboard Eksekutif --}}
+        {{-- 4. Mode Presentasi Layar Penuh (Mendukung Mode Siang & Malam) --}}
+        @if ($presentationMode && $presentationWidget)
+            @php($presMeta = $catalog[$presentationWidget['key']] ?? null)
+            @php($presUnit = $unitMeta[$presMeta['unit'] ?? 'department_bod'] ?? ['short' => 'PP&P', 'badge_class' => 'bg-slate-200 text-slate-700'])
+            <div
+                x-data="{
+                    autoPlay: false,
+                    progress: 0,
+                    timer: null,
+                    isFs: !!document.fullscreenElement,
+                    isDark: document.documentElement.classList.contains('dark'),
+                    toggleTheme() {
+                        const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+                        if (window.Alpine && Alpine.store && Alpine.store('theme') !== undefined) {
+                            Alpine.store('theme', next);
+                        }
+                        if (next === 'dark') {
+                            document.documentElement.classList.add('dark');
+                            document.cookie = 'theme=dark; path=/; max-age=31536000; SameSite=Lax';
+                            localStorage.setItem('theme', 'dark');
+                            this.isDark = true;
+                        } else {
+                            document.documentElement.classList.remove('dark');
+                            document.cookie = 'theme=light; path=/; max-age=31536000; SameSite=Lax';
+                            localStorage.setItem('theme', 'light');
+                            this.isDark = false;
+                        }
+                    },
+                    toggleFullscreen() {
+                        if (!document.fullscreenElement) {
+                            document.documentElement.requestFullscreen?.().then(() => { this.isFs = true; }).catch(() => {});
+                        } else {
+                            document.exitFullscreen?.().then(() => { this.isFs = false; }).catch(() => {});
+                        }
+                    },
+                    toggleAutoPlay() {
+                        this.autoPlay = !this.autoPlay;
+                        this.progress = 0;
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                        if (this.autoPlay) {
+                            this.timer = setInterval(() => {
+                                this.progress += 2;
+                                if (this.progress >= 100) {
+                                    this.progress = 0;
+                                    $wire.nextPresentationSlide();
+                                }
+                            }, 200);
+                        }
+                    },
+                    exit() {
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                        if (document.fullscreenElement) {
+                            document.exitFullscreen?.().catch(() => {});
+                        }
+                        $wire.closePresentation();
+                    },
+                    init() {
+                        document.body.classList.add('overflow-hidden');
+                        this.$nextTick(() => window.dispatchEvent(new Event('resize')));
+                    },
+                    destroy() {
+                        document.body.classList.remove('overflow-hidden');
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                    },
+                }"
+                @keydown.window.escape="exit()"
+                @keydown.window.arrow-right="$wire.nextPresentationSlide(); progress = 0"
+                @keydown.window.arrow-left="$wire.prevPresentationSlide(); progress = 0"
+                @keydown.window.p="toggleAutoPlay()"
+                class="fixed inset-0 z-[150] bg-[#EEF2F6] dark:bg-[#0B0F17] text-[#10141A] dark:text-white flex flex-col"
+            >
+                {{-- Auto-play progress line --}}
+                <div class="h-1 w-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden shrink-0">
+                    <div
+                        class="h-full bg-gradient-to-r from-[#0054A6] via-[#F47920] to-[#0054A6] transition-all duration-200"
+                        :style="'width: ' + (autoPlay ? progress : 0) + '%'"
+                    ></div>
+                </div>
+
+                {{-- Presentation Topbar --}}
+                <div class="px-4 sm:px-8 py-3.5 border-b border-black/[0.07] dark:border-white/[0.09] bg-white/80 dark:bg-[#151B24]/85 backdrop-blur-md flex flex-wrap items-center justify-between gap-3 shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
+                        {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PORTAL, 'sm') !!}
+                        <span class="hidden sm:inline-block h-5 w-px bg-slate-300 dark:bg-white/15"></span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider {{ $presUnit['badge_class'] }}">
+                            {{ $presUnit['short'] }}
+                        </span>
+                        <span class="text-xs font-extrabold tabular-nums text-slate-600 dark:text-slate-300">
+                            Slide {{ $presentationSafeIndex + 1 }} / {{ count($activeWidgets) }}
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="toggleAutoPlay()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer"
+                            :class="autoPlay ? 'bg-[#F47920] text-white border-[#F47920]' : 'border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-100'"
+                        >
+                            <template x-if="autoPlay">
+                                <x-heroicon-o-pause class="w-4 h-4" />
+                            </template>
+                            <template x-if="!autoPlay">
+                                <x-heroicon-o-play class="w-4 h-4" />
+                            </template>
+                            <span x-text="autoPlay ? 'Jeda' : 'Putar Otomatis'"></span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="toggleTheme()"
+                            class="p-2 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#F47920] transition cursor-pointer"
+                            title="Ganti Mode Siang / Malam"
+                            aria-label="Ganti Mode Siang atau Malam"
+                        >
+                            <x-heroicon-o-sun x-show="isDark" class="w-4 h-4" />
+                            <x-heroicon-o-moon x-show="!isDark" class="w-4 h-4" />
+                        </button>
+                        <button
+                            type="button"
+                            @click="toggleFullscreen()"
+                            class="hidden sm:inline-flex p-2 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#0054A6] transition cursor-pointer"
+                            title="Layar Penuh"
+                            aria-label="Layar Penuh"
+                        >
+                            <x-heroicon-o-arrows-pointing-out class="w-4 h-4" />
+                        </button>
+                        <button
+                            type="button"
+                            @click="exit()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border border-rose-300/70 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-600 hover:text-white transition cursor-pointer"
+                        >
+                            <x-heroicon-o-x-mark class="w-4 h-4" />
+                            Keluar
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Presentation Center Stage --}}
+                <div class="flex-1 overflow-y-auto px-4 sm:px-8 lg:px-14 py-6 flex items-center justify-center relative">
+                    <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_10%_10%,rgba(0,84,166,0.08),transparent_42%),radial-gradient(circle_at_90%_90%,rgba(244,121,32,0.08),transparent_42%)] dark:bg-[radial-gradient(circle_at_10%_10%,rgba(0,84,166,0.22),transparent_46%),radial-gradient(circle_at_90%_90%,rgba(244,121,32,0.16),transparent_46%)]"></div>
+
+                    <div wire:key="exec-pres-slide-{{ $presentationWidget['key'] }}-{{ $selectedMonth }}-{{ $selectedYear }}" class="relative z-10 w-full max-w-6xl">
+                        <x-ramon.widget-card
+                            :widget-key="$presentationWidget['key']"
+                            :ramon-data="$ramonData"
+                            :show-links="false"
+                            :presentation="true"
+                            :key-suffix="'pres-'.$presentationSafeIndex.'-'.$selectedMonth.'-'.$selectedYear"
+                        />
+                    </div>
+                </div>
+
+                {{-- Presentation Bottom Dock --}}
+                <div class="px-4 sm:px-8 py-3 border-t border-black/[0.07] dark:border-white/[0.09] bg-white/85 dark:bg-[#151B24]/90 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button
+                            type="button"
+                            wire:click="prevPresentationSlide"
+                            @click="progress = 0"
+                            class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 dark:border-white/15 bg-white dark:bg-white/[0.06] hover:border-[#0054A6] transition cursor-pointer"
+                        >
+                            <x-heroicon-o-chevron-left class="w-4 h-4" />
+                            Sebelumnya
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="nextPresentationSlide"
+                            @click="progress = 0"
+                            class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#0054A6] text-white hover:opacity-90 transition cursor-pointer"
+                        >
+                            Berikutnya
+                            <x-heroicon-o-chevron-right class="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+                        @foreach ($activeWidgets as $sIdx => $sItem)
+                            <button
+                                type="button"
+                                wire:click="goToPresentationSlide({{ $sIdx }})"
+                                @click="progress = 0"
+                                class="px-2.5 py-1 rounded-full text-[10.5px] font-bold whitespace-nowrap transition cursor-pointer {{ $sIdx === $presentationSafeIndex ? 'bg-[#F47920] text-white' : 'bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/15' }}"
+                                title="{{ $catalog[$sItem['key']]['title'] ?? $sItem['key'] }}"
+                            >
+                                {{ $sIdx + 1 }}
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <span class="hidden lg:inline-block text-[10.5px] text-slate-400 shrink-0">
+                        ← / → Navigasi &bull; P Putar otomatis &bull; Esc Keluar
+                    </span>
+                </div>
+            </div>
+        @endif
+
+        {{-- 5. Modal Pengaturan Widget Dashboard Eksekutif --}}
         @if ($showCustomizer)
             <div class="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
                 <div class="w-full max-w-4xl max-h-[88vh] flex flex-col rounded-[28px] bg-white dark:bg-[#151B24] border border-black/[0.08] dark:border-white/[0.12] shadow-2xl overflow-hidden">

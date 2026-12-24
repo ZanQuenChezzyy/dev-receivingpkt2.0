@@ -909,14 +909,19 @@ class RamonDepartmentAnalyticsService
                 'datasets' => [[
                     'data' => array_column($status, 'count'),
                     'backgroundColor' => array_column($status, 'color'),
-                    'borderWidth' => 0,
+                    'borderWidth' => 2,
+                    'borderRadius' => 6,
+                    'hoverOffset' => 14,
                 ]],
             ],
             'chart_options' => [
                 'responsive' => true,
                 'maintainAspectRatio' => false,
                 'plugins' => [
-                    'legend' => ['position' => 'bottom'],
+                    'legend' => [
+                        'position' => 'bottom',
+                        'labels' => ['usePointStyle' => true, 'padding' => 14],
+                    ],
                 ],
                 'cutout' => '62%',
             ],
@@ -1192,7 +1197,10 @@ class RamonDepartmentAnalyticsService
             'maintainAspectRatio' => false,
             'indexAxis' => $horizontal ? 'y' : 'x',
             'plugins' => [
-                'legend' => ['position' => 'bottom'],
+                'legend' => [
+                    'position' => 'bottom',
+                    'labels' => ['usePointStyle' => true, 'padding' => 14],
+                ],
             ],
             'scales' => [
                 'x' => ['grid' => ['display' => $horizontal]],
@@ -1218,7 +1226,10 @@ class RamonDepartmentAnalyticsService
             'responsive' => true,
             'maintainAspectRatio' => false,
             'plugins' => [
-                'legend' => ['position' => 'bottom'],
+                'legend' => [
+                    'position' => 'bottom',
+                    'labels' => ['usePointStyle' => true, 'padding' => 14],
+                ],
             ],
             'scales' => [
                 'x' => ['grid' => ['display' => false]],

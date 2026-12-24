@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Executive\Pages\ExecutiveDashboard;
+use App\Models\CalendarNote;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use App\Services\Ramon\RamonDepartmentAnalyticsService;
@@ -387,4 +388,41 @@ it('supports drag and drop layout customization actions on /executive including 
 
     $exec->refresh();
     expect($exec->executive_dashboard_config)->toBeNull();
+});
+
+it('harmonizes /executive UI with unit dashboards and supports presentation mode navigation', function (): void {
+    expect(CalendarNote::resolveCurrentUnitScope('executive'))->toBe(CalendarNote::UNIT_EXECUTIVE);
+
+    $exec = User::factory()->create(['is_active' => true, 'npk' => '998008']);
+    $exec->assignRole(PortalAccessService::ROLE_EXECUTIVE_PPP);
+
+    $this->actingAs($exec)
+        ->get('/executive')
+        ->assertOk()
+        ->assertSee('Selamat ')
+        ->assertSee('Mode Presentasi')
+        ->assertSee('Kalender &amp; Waktu', false)
+        ->assertSee('pkt-ramon-card', false)
+        ->assertSee('pktEnhanceChartOptions', false);
+
+    $component = Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('openPresentation', 'rec_vendor_vpr')
+        ->assertSet('presentationMode', true)
+        ->assertSee('Keluar')
+        ->assertSee('Slide ');
+
+    $startIndex = (int) $component->get('presentationIndex');
+
+    $component->call('nextPresentationSlide');
+    expect((int) $component->get('presentationIndex'))->toBe($startIndex + 1);
+
+    $component->call('prevPresentationSlide');
+    expect((int) $component->get('presentationIndex'))->toBe($startIndex);
+
+    $component->call('goToPresentationSlide', 0);
+    expect((int) $component->get('presentationIndex'))->toBe(0);
+
+    $component->call('closePresentation')
+        ->assertSet('presentationMode', false);
 });

@@ -16,7 +16,7 @@ class ExecutiveDashboard extends Page
 
     protected static ?string $slug = '/';
 
-    protected static ?string $title = 'Executive Dashboard PP&P';
+    protected static ?string $title = 'Dashboard';
 
     protected string $view = 'filament.executive.pages.dashboard';
 
@@ -32,8 +32,22 @@ class ExecutiveDashboard extends Page
 
     public bool $layoutEditMode = false;
 
+    public bool $presentationMode = false;
+
+    public int $presentationIndex = 0;
+
     /** @var list<array{key: string, enabled: bool, span: 'half'|'full'}> */
     public array $draftWidgets = [];
+
+    public static function getNavigationLabel(): string
+    {
+        return __('Dashboard');
+    }
+
+    public function getTitle(): string
+    {
+        return __('Dashboard');
+    }
 
     public function mount(): void
     {
@@ -65,6 +79,115 @@ class ExecutiveDashboard extends Page
     public function toggleLayoutEditMode(): void
     {
         $this->layoutEditMode = ! $this->layoutEditMode;
+        if ($this->layoutEditMode) {
+            $this->presentationMode = false;
+        }
+    }
+
+    public function openPresentation(?string $widgetKey = null): void
+    {
+        $active = $this->resolveActiveWidgets();
+        if ($active === []) {
+            Notification::make()
+                ->title('Tidak ada widget aktif untuk dipresentasikan')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $this->layoutEditMode = false;
+        $this->showCustomizer = false;
+        $this->presentationMode = true;
+        $this->presentationIndex = 0;
+
+        if ($widgetKey !== null) {
+            foreach ($active as $idx => $entry) {
+                if ($entry['key'] === $widgetKey) {
+                    $this->presentationIndex = $idx;
+                    break;
+                }
+            }
+        }
+    }
+
+    public function closePresentation(): void
+    {
+        $this->presentationMode = false;
+    }
+
+    public function nextPresentationSlide(): void
+    {
+        $count = count($this->resolveActiveWidgets());
+        if ($count <= 0) {
+            $this->presentationIndex = 0;
+
+            return;
+        }
+
+        $this->presentationIndex = ($this->presentationIndex + 1) % $count;
+    }
+
+    public function prevPresentationSlide(): void
+    {
+        $count = count($this->resolveActiveWidgets());
+        if ($count <= 0) {
+            $this->presentationIndex = 0;
+
+            return;
+        }
+
+        $this->presentationIndex = ($this->presentationIndex - 1 + $count) % $count;
+    }
+
+    public function goToPresentationSlide(int $index): void
+    {
+        $count = count($this->resolveActiveWidgets());
+        if ($count <= 0) {
+            $this->presentationIndex = 0;
+
+            return;
+        }
+
+        $this->presentationIndex = max(0, min($count - 1, $index));
+    }
+
+    protected function resolveGreeting(): string
+    {
+        $hour = (int) now()->timezone(config('app.timezone', 'Asia/Makassar'))->format('G');
+
+        return match (true) {
+            $hour >= 4 && $hour < 11 => 'Selamat Pagi',
+            $hour >= 11 && $hour < 15 => 'Selamat Siang',
+            $hour >= 15 && $hour < 19 => 'Selamat Sore',
+            default => 'Selamat Malam',
+        };
+    }
+
+    /**
+     * @return list<array{key: string, enabled: bool, span: 'half'|'full'}>
+     */
+    private function resolveActiveWidgets(): array
+    {
+        $user = Auth::user();
+        $currentUser = $user instanceof User ? $user : null;
+        $service = app(RamonDepartmentAnalyticsService::class);
+        $savedConfig = $service->resolveUserWidgetConfig($currentUser);
+        $catalog = $service->widgetCatalog();
+
+        return array_values(array_filter(
+            $savedConfig,
+            function (array $entry) use ($catalog): bool {
+                if (! $entry['enabled']) {
+                    return false;
+                }
+                if ($this->unitFilter === 'all') {
+                    return true;
+                }
+
+                return ($catalog[$entry['key']]['unit'] ?? '') === $this->unitFilter;
+            },
+        ));
     }
 
     /**
@@ -413,25 +536,19 @@ class ExecutiveDashboard extends Page
         $savedConfig = $service->resolveUserWidgetConfig($currentUser);
         $catalog = $service->widgetCatalog();
 
-        $activeWidgets = array_values(array_filter(
-            $savedConfig,
-            function (array $entry) use ($catalog): bool {
-                if (! $entry['enabled']) {
-                    return false;
-                }
-                if ($this->unitFilter === 'all') {
-                    return true;
-                }
-
-                return ($catalog[$entry['key']]['unit'] ?? '') === $this->unitFilter;
-            },
-        ));
+        $activeWidgets = $this->resolveActiveWidgets();
+        $slideCount = count($activeWidgets);
+        $safeIndex = $slideCount > 0 ? max(0, min($slideCount - 1, $this->presentationIndex)) : 0;
+        $presentationWidget = $slideCount > 0 ? $activeWidgets[$safeIndex] : null;
 
         return [
             'currentUser' => $currentUser,
+            'greeting' => $this->resolveGreeting(),
             'roleSummary' => $currentUser?->getRoleNames()->implode(', ') ?: 'Executive PP&P',
             'ramonData' => $ramonData,
             'activeWidgets' => $activeWidgets,
+            'presentationWidget' => $presentationWidget,
+            'presentationSafeIndex' => $safeIndex,
             'presets' => $service->presets(),
             'unitMeta' => $service->unitMeta(),
             'catalog' => $catalog,

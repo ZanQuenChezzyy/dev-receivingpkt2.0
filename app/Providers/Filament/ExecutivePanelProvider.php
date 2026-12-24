@@ -4,9 +4,11 @@ namespace App\Providers\Filament;
 
 use App\Filament\Executive\Pages\ExecutiveDashboard;
 use App\Filament\Livewire\MegaMenuTopbar;
+use App\Filament\Pages\EditProfile;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\FilamentPortalAuthenticate;
 use App\Http\Middleware\SetLocale;
+use App\Livewire\InternalChat\ChatDrawer;
 use App\Models\User;
 use App\Services\PortalAccessService;
 use App\Services\UserImpersonationService;
@@ -29,6 +31,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -60,6 +63,7 @@ class ExecutivePanelProvider extends PanelProvider
             ->navigation(false)
             ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
+            ->profile(EditProfile::class, isSimple: false)
             ->defaultThemeMode(ThemeMode::System)
             ->colors([
                 'danger' => Color::hex('#CE6969'),
@@ -69,6 +73,7 @@ class ExecutivePanelProvider extends PanelProvider
                 'success' => Color::Emerald,
                 'warning' => Color::Amber,
             ])
+            ->databaseNotifications()
             ->userMenu(position: UserMenuPosition::Topbar)
             ->userMenuItems([
                 'leave_impersonation' => Action::make('leave_impersonation')
@@ -122,8 +127,13 @@ class ExecutivePanelProvider extends PanelProvider
                 fn (): string => view('filament.components.portal-switcher')->render()
             )
             ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_AFTER,
+                fn (): string => view('filament.components.topbar-actions')->render()
+            )
+            ->renderHook(
                 'panels::body.end',
                 fn (): string => view('filament.components.impersonation-banner')->render()
+                    .(auth()->check() ? Blade::render('@persist(\'internal-chat-drawer\') @livewire($component) @endpersist', ['component' => ChatDrawer::class]) : '')
                     .view('filament.components.framer-motion-effects')->render()
             )
             ->pages([
