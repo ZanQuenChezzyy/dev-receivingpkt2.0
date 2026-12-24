@@ -8,6 +8,7 @@ use Database\Seeders\PlanningSparepartSeeder;
 use Database\Seeders\RamonDepartmentSeeder;
 use Database\Seeders\SparepartWarehouseRolesSeeder;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 
@@ -107,6 +108,28 @@ beforeEach(function (): void {
             $table->decimal('value_inventory', 20, 2)->default(0);
             $table->timestamps();
         });
+    }
+
+    if (! Schema::hasTable('planning_materials')) {
+        Schema::create('planning_materials', function (Blueprint $table): void {
+            $table->id();
+            $table->string('material_code', 40)->unique();
+            $table->string('name');
+            $table->decimal('boh', 14, 4)->default(0);
+            $table->decimal('rop', 14, 4)->default(0);
+            $table->string('uom', 20)->nullable();
+            $table->timestamps();
+        });
+
+        DB::table('planning_materials')->insert([
+            'material_code' => '4000001',
+            'name' => 'Asam Sulfat Uji',
+            'boh' => 120,
+            'rop' => 200,
+            'uom' => 'TON',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     if (! Schema::hasTable('sp_plan_rol_periods')) {

@@ -740,17 +740,20 @@ class RamonDepartmentAnalyticsService
         $data = is_array($s?->critical_materials) ? $s->critical_materials : [];
         $liveBelowRop = [];
 
-        if (Schema::hasTable('planning_materials')) {
+        if (Schema::hasTable('planning_materials')
+            && Schema::hasColumn('planning_materials', 'boh')
+            && Schema::hasColumn('planning_materials', 'rop')
+        ) {
             $liveBelowRop = PlanningMaterial::query()
-                ->whereRaw('COALESCE(boh_qty, 0) < COALESCE(rop_qty, 0)')
-                ->where('rop_qty', '>', 0)
+                ->whereRaw('COALESCE(boh, 0) < COALESCE(rop, 0)')
+                ->where('rop', '>', 0)
                 ->limit(6)
-                ->get(['material_code', 'name', 'boh_qty', 'rop_qty', 'uom'])
+                ->get(['material_code', 'name', 'boh', 'rop', 'uom'])
                 ->map(static fn (PlanningMaterial $m): array => [
                     'code' => $m->material_code,
                     'name' => $m->name,
-                    'boh' => (float) $m->boh_qty,
-                    'rop' => (float) $m->rop_qty,
+                    'boh' => (float) $m->boh,
+                    'rop' => (float) $m->rop,
                     'uom' => $m->uom,
                 ])
                 ->all();
