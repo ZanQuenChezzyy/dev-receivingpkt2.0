@@ -3,6 +3,7 @@
 use App\Filament\Executive\Pages\ExecutiveDashboard;
 use App\Models\User;
 use App\Services\PortalAccessService;
+use App\Services\Ramon\RamonDepartmentAnalyticsService;
 use App\Support\UnitBrandCatalog;
 use Database\Seeders\PlanningRolePermissionSeeder;
 use Database\Seeders\PlanningSparepartSeeder;
@@ -297,4 +298,93 @@ it('uses per-unit brand logos on operational panels and Departemen PP&P on execu
         ->assertSee('PP&P')
         ->assertDontSee('receiving_dark.png')
         ->assertDontSee('receiving_white.png');
+});
+
+it('supports drag and drop layout customization actions on /executive including partial unit reorder', function (): void {
+    $exec = User::factory()->create(['is_active' => true, 'npk' => '998007']);
+    $exec->assignRole(PortalAccessService::ROLE_EXECUTIVE_PPP);
+
+    $service = app(RamonDepartmentAnalyticsService::class);
+    $defaultConfig = $service->resolveUserWidgetConfig($exec);
+    $defaultKeys = array_column($defaultConfig, 'key');
+
+    // Toggle layout edit mode and verify banner + drag handles render
+    Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('toggleLayoutEditMode')
+        ->assertSet('layoutEditMode', true)
+        ->assertSee('Mode Atur Tata Letak Aktif')
+        ->assertSee('exec-drag-handle', false);
+
+    // Full reorder persists new widget order
+    $swappedKeys = $defaultKeys;
+    [$swappedKeys[0], $swappedKeys[1]] = [$swappedKeys[1], $swappedKeys[0]];
+
+    Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('reorderWidgets', $swappedKeys);
+
+    $exec->refresh();
+    $savedKeys = array_column($exec->executive_dashboard_config, 'key');
+    expect($savedKeys[0])->toBe($defaultKeys[1])
+        ->and($savedKeys[1])->toBe($defaultKeys[0])
+        ->and($savedKeys)->toHaveCount(count($defaultKeys));
+
+    // Partial reorder (as when filtered to a single unit) only swaps those slots
+    $unitSpKeys = ['sp_balansitas', 'sp_sla_pr'];
+    $indexBefore = array_flip($savedKeys);
+    $slotA = min($indexBefore['sp_balansitas'], $indexBefore['sp_sla_pr']);
+    $slotB = max($indexBefore['sp_balansitas'], $indexBefore['sp_sla_pr']);
+    $keyBeforeA = $savedKeys[$slotA];
+    $keyBeforeB = $savedKeys[$slotB];
+
+    Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('reorderWidgets', [$keyBeforeB, $keyBeforeA]);
+
+    $exec->refresh();
+    $afterPartial = array_column($exec->executive_dashboard_config, 'key');
+    expect($afterPartial[$slotA])->toBe($keyBeforeB)
+        ->and($afterPartial[$slotB])->toBe($keyBeforeA);
+
+    foreach ($afterPartial as $i => $key) {
+        if ($i !== $slotA && $i !== $slotB) {
+            expect($key)->toBe($savedKeys[$i]);
+        }
+    }
+
+    // Quick toggle span persists immediately
+    $spanBefore = collect($exec->executive_dashboard_config)->firstWhere('key', 'sp_balansitas')['span'];
+    Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('quickToggleSpan', 'sp_balansitas');
+
+    $exec->refresh();
+    $spanAfter = collect($exec->executive_dashboard_config)->firstWhere('key', 'sp_balansitas')['span'];
+    expect($spanAfter)->toBe($spanBefore === 'full' ? 'half' : 'full');
+
+    // Quick hide widget persists immediately
+    Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('quickHideWidget', 'sp_balansitas');
+
+    $exec->refresh();
+    expect(collect($exec->executive_dashboard_config)->firstWhere('key', 'sp_balansitas')['enabled'])->toBeFalse();
+
+    // Draft modal drag & drop reorders draftWidgets
+    $component = Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('openCustomizer');
+    $draftKeys = array_column($component->get('draftWidgets'), 'key');
+    $movedDraft = array_merge([$draftKeys[2], $draftKeys[0], $draftKeys[1]], array_slice($draftKeys, 3));
+    $component->call('reorderDraftWidgets', $movedDraft);
+    expect(array_column($component->get('draftWidgets'), 'key'))->toBe($movedDraft);
+
+    // Reset default clears saved config back to null
+    Livewire::actingAs($exec)
+        ->test(ExecutiveDashboard::class)
+        ->call('resetDefaultLayout');
+
+    $exec->refresh();
+    expect($exec->executive_dashboard_config)->toBeNull();
 });

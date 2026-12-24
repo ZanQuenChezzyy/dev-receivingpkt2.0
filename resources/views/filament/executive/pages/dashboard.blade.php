@@ -26,6 +26,19 @@
                     @include('filament.components.bontang-weather-pill')
                     <button
                         type="button"
+                        wire:click="toggleLayoutEditMode"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition cursor-pointer shadow-xs {{ $layoutEditMode ? 'bg-emerald-600 text-white border-emerald-600 hover:opacity-90' : 'border-slate-200 dark:border-white/15 bg-white/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-100 hover:border-[#F47920] hover:text-[#F47920]' }}"
+                    >
+                        @if ($layoutEditMode)
+                            <x-heroicon-o-check class="w-4 h-4" />
+                            Selesai Atur
+                        @else
+                            <x-heroicon-o-squares-plus class="w-4 h-4" />
+                            Atur Tata Letak
+                        @endif
+                    </button>
+                    <button
+                        type="button"
                         wire:click="openCustomizer"
                         class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-[#F47920] text-white hover:opacity-90 transition cursor-pointer shadow-xs"
                     >
@@ -110,22 +123,172 @@
             </div>
         </div>
 
-        {{-- 3. Grid Widget Kustom (12 Kolom) --}}
+        {{-- 3. Banner Mode Atur Tata Letak & Grid Widget Sortable (12 Kolom) --}}
+        @if ($layoutEditMode)
+            <div class="pkt-bento-card rounded-[20px] px-4 py-3 border border-[#F47920]/40 bg-[#F47920]/[0.07] dark:bg-[#F47920]/[0.12] flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+                <div class="flex items-start sm:items-center gap-2.5 text-xs text-slate-700 dark:text-slate-100">
+                    <span class="w-7 h-7 rounded-full bg-[#F47920]/15 text-[#F47920] inline-flex items-center justify-center shrink-0">
+                        <x-heroicon-o-arrows-pointing-out class="w-4 h-4" />
+                    </span>
+                    <p class="leading-relaxed">
+                        <strong class="font-extrabold text-[#10141A] dark:text-white">Mode Atur Tata Letak Aktif</strong> — seret pegangan di pojok kiri atas kartu untuk memindah posisi, ubah lebar kartu, atau sembunyikan kartu. Perubahan tersimpan otomatis.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        wire:click="resetDefaultLayout"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-300 dark:border-white/20 bg-white/80 dark:bg-white/[0.08] text-slate-700 dark:text-slate-100 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer"
+                    >
+                        <x-heroicon-o-arrow-path class="w-3.5 h-3.5" />
+                        Reset Bawaan
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="toggleLayoutEditMode"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white hover:opacity-90 transition cursor-pointer"
+                    >
+                        <x-heroicon-o-check class="w-3.5 h-3.5" />
+                        Selesai Atur
+                    </button>
+                </div>
+            </div>
+        @endif
+
         @if (empty($activeWidgets))
             <div class="pkt-bento-card rounded-[24px] p-10 text-center border border-dashed border-slate-300 dark:border-white/15 bg-white dark:bg-[#151B24]">
                 <p class="text-sm font-bold text-[#10141A] dark:text-white">Belum ada widget aktif pada filter ini.</p>
                 <p class="text-xs text-slate-500 mt-1">Klik tombol <strong>Atur Widget Dashboard</strong> untuk memilih laporan dari tiap unit.</p>
             </div>
         @else
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            <div
+                x-data="{
+                    editMode: @entangle('layoutEditMode'),
+                    sortable: null,
+                    retryTimer: null,
+                    getKeys() {
+                        if (!this.$refs.grid) {
+                            return [];
+                        }
+                        return Array.from(this.$refs.grid.querySelectorAll(':scope > [data-widget-key]'))
+                            .map((el) => el.dataset.widgetKey)
+                            .filter(Boolean);
+                    },
+                    initSortable() {
+                        if (!this.$refs.grid || this.sortable) {
+                            return;
+                        }
+                        if (!window.Sortable) {
+                            this.retryTimer = setTimeout(() => this.initSortable(), 120);
+                            return;
+                        }
+                        let initialKeys = [];
+                        this.sortable = window.Sortable.create(this.$refs.grid, {
+                            handle: '.exec-drag-handle',
+                            draggable: '[data-widget-key]',
+                            animation: 220,
+                            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                            ghostClass: 'exec-sortable-ghost',
+                            chosenClass: 'exec-sortable-chosen',
+                            dragClass: 'exec-sortable-drag',
+                            swapThreshold: 0.65,
+                            disabled: !this.editMode,
+                            onStart: () => {
+                                initialKeys = this.getKeys();
+                            },
+                            onEnd: () => {
+                                const nextKeys = this.getKeys();
+                                if (nextKeys.length >= 2 && nextKeys.join('|') !== initialKeys.join('|')) {
+                                    $wire.reorderWidgets(nextKeys).then(() => {
+                                        this.$nextTick(() => {
+                                            window.dispatchEvent(new Event('resize'));
+                                        });
+                                    });
+                                }
+                            },
+                        });
+                    },
+                    init() {
+                        this.initSortable();
+                        this.$watch('editMode', (value) => {
+                            if (this.sortable) {
+                                this.sortable.option('disabled', !value);
+                            } else if (value) {
+                                this.initSortable();
+                            }
+                            this.$nextTick(() => {
+                                window.dispatchEvent(new Event('resize'));
+                            });
+                        });
+                    },
+                    destroy() {
+                        if (this.retryTimer) {
+                            clearTimeout(this.retryTimer);
+                            this.retryTimer = null;
+                        }
+                        if (this.sortable) {
+                            this.sortable.destroy();
+                            this.sortable = null;
+                        }
+                    },
+                }"
+                x-ref="grid"
+                class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch"
+            >
                 @foreach ($activeWidgets as $item)
-                    <div class="{{ $item['span'] === 'full' ? 'lg:col-span-12' : 'lg:col-span-6' }}">
-                        <x-ramon.widget-card
-                            :widget-key="$item['key']"
-                            :ramon-data="$ramonData"
-                            :show-links="false"
-                            :key-suffix="'exec-'.$item['span'].'-'.$selectedMonth.'-'.$selectedYear"
-                        />
+                    <div
+                        wire:key="exec-card-{{ $item['key'] }}"
+                        data-widget-key="{{ $item['key'] }}"
+                        class="relative flex flex-col {{ $item['span'] === 'full' ? 'lg:col-span-12' : 'lg:col-span-6' }} {{ $layoutEditMode ? 'rounded-[26px] ring-1 ring-dashed ring-[#F47920]/50 p-1.5 bg-[#F47920]/[0.025] dark:bg-white/[0.02] transition-shadow' : '' }}"
+                    >
+                        @if ($layoutEditMode)
+                            <div class="mb-2 px-2 py-1.5 rounded-2xl bg-white/90 dark:bg-[#1C2430]/95 border border-black/[0.07] dark:border-white/[0.10] shadow-xs flex items-center justify-between gap-2 print:hidden">
+                                <button
+                                    type="button"
+                                    class="exec-drag-handle inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-700 dark:text-slate-100 bg-slate-100 dark:bg-white/10 hover:bg-[#F47920]/15 hover:text-[#F47920] transition cursor-grab active:cursor-grabbing"
+                                    title="Seret untuk memindah posisi kartu"
+                                >
+                                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                        <circle cx="5" cy="3.5" r="1.25" />
+                                        <circle cx="11" cy="3.5" r="1.25" />
+                                        <circle cx="5" cy="8" r="1.25" />
+                                        <circle cx="11" cy="8" r="1.25" />
+                                        <circle cx="5" cy="12.5" r="1.25" />
+                                        <circle cx="11" cy="12.5" r="1.25" />
+                                    </svg>
+                                    <span>Geser</span>
+                                </button>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                        type="button"
+                                        wire:click="quickToggleSpan('{{ $item['key'] }}')"
+                                        class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200 hover:border-[#0054A6] hover:text-[#0054A6] dark:hover:text-[#93C5FD] transition cursor-pointer"
+                                        title="Ubah lebar kartu"
+                                    >
+                                        {{ $item['span'] === 'full' ? 'Lebar Penuh' : '1/2 Lebar' }}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        wire:click="quickHideWidget('{{ $item['key'] }}')"
+                                        class="p-1.5 rounded-full border border-slate-200 dark:border-white/15 text-slate-500 dark:text-slate-300 hover:border-rose-400 hover:text-rose-500 transition cursor-pointer"
+                                        title="Sembunyikan widget"
+                                        aria-label="Sembunyikan widget"
+                                    >
+                                        <x-heroicon-o-eye-slash class="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+                            </div>
+                        @endif
+
+                        <div class="flex-1 min-h-0">
+                            <x-ramon.widget-card
+                                :widget-key="$item['key']"
+                                :ramon-data="$ramonData"
+                                :show-links="false"
+                                :key-suffix="'exec-'.$item['span'].'-'.$selectedMonth.'-'.$selectedYear"
+                            />
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -175,19 +338,92 @@
                             @endforeach
                         </div>
 
-                        {{-- Daftar Widget & Urutan --}}
-                        <div class="space-y-2">
+                        {{-- Daftar Widget & Urutan (Drag & Drop) --}}
+                        <div
+                            x-data="{
+                                sortable: null,
+                                retryTimer: null,
+                                getKeys() {
+                                    if (!this.$refs.list) {
+                                        return [];
+                                    }
+                                    return Array.from(this.$refs.list.querySelectorAll(':scope > [data-draft-key]'))
+                                        .map((el) => el.dataset.draftKey)
+                                        .filter(Boolean);
+                                },
+                                initSortable() {
+                                    if (!this.$refs.list || this.sortable) {
+                                        return;
+                                    }
+                                    if (!window.Sortable) {
+                                        this.retryTimer = setTimeout(() => this.initSortable(), 120);
+                                        return;
+                                    }
+                                    let initialKeys = [];
+                                    this.sortable = window.Sortable.create(this.$refs.list, {
+                                        handle: '.exec-modal-drag-handle',
+                                        draggable: '[data-draft-key]',
+                                        animation: 180,
+                                        ghostClass: 'exec-sortable-ghost',
+                                        chosenClass: 'exec-sortable-chosen',
+                                        onStart: () => {
+                                            initialKeys = this.getKeys();
+                                        },
+                                        onEnd: () => {
+                                            const nextKeys = this.getKeys();
+                                            if (nextKeys.length >= 2 && nextKeys.join('|') !== initialKeys.join('|')) {
+                                                $wire.reorderDraftWidgets(nextKeys);
+                                            }
+                                        },
+                                    });
+                                },
+                                init() {
+                                    this.initSortable();
+                                },
+                                destroy() {
+                                    if (this.retryTimer) {
+                                        clearTimeout(this.retryTimer);
+                                        this.retryTimer = null;
+                                    }
+                                    if (this.sortable) {
+                                        this.sortable.destroy();
+                                        this.sortable = null;
+                                    }
+                                },
+                            }"
+                            x-ref="list"
+                            class="space-y-2"
+                        >
                             @foreach ($draftWidgets as $index => $entry)
                                 @php($meta = $catalog[$entry['key']] ?? null)
                                 @if ($meta)
                                     @php($uMeta = $unitMeta[$meta['unit']] ?? ['short' => 'PP&P', 'badge_class' => 'bg-slate-200 text-slate-700'])
-                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border {{ $entry['enabled'] ? 'border-[#0054A6]/30 bg-[#0054A6]/[0.03] dark:bg-white/[0.04]' : 'border-black/[0.06] dark:border-white/[0.06] opacity-65' }}">
-                                        <div class="flex items-center gap-3 min-w-0">
+                                    <div
+                                        wire:key="draft-widget-{{ $entry['key'] }}"
+                                        data-draft-key="{{ $entry['key'] }}"
+                                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl border {{ $entry['enabled'] ? 'border-[#0054A6]/30 bg-[#0054A6]/[0.03] dark:bg-white/[0.04]' : 'border-black/[0.06] dark:border-white/[0.06] opacity-65' }}"
+                                    >
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <button
+                                                type="button"
+                                                class="exec-modal-drag-handle p-1 rounded-lg text-slate-400 hover:text-[#F47920] hover:bg-[#F47920]/10 transition cursor-grab active:cursor-grabbing shrink-0"
+                                                title="Seret untuk mengubah urutan"
+                                                aria-label="Seret untuk mengubah urutan"
+                                            >
+                                                <svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                                    <circle cx="5" cy="3.5" r="1.25" />
+                                                    <circle cx="11" cy="3.5" r="1.25" />
+                                                    <circle cx="5" cy="8" r="1.25" />
+                                                    <circle cx="11" cy="8" r="1.25" />
+                                                    <circle cx="5" cy="12.5" r="1.25" />
+                                                    <circle cx="11" cy="12.5" r="1.25" />
+                                                </svg>
+                                            </button>
                                             <input
                                                 type="checkbox"
                                                 wire:click="toggleWidget('{{ $entry['key'] }}')"
                                                 @checked($entry['enabled'])
-                                                class="w-4 h-4 rounded text-[#F47920] cursor-pointer"
+                                                class="w-4 h-4 rounded text-[#F47920] cursor-pointer shrink-0"
                                             />
                                             <div class="min-w-0">
                                                 <div class="flex flex-wrap items-center gap-1.5">
@@ -243,4 +479,25 @@
             </div>
         @endif
     </div>
+
+    <style>
+        .exec-drag-handle,
+        .exec-modal-drag-handle {
+            touch-action: none;
+            user-select: none;
+        }
+        .exec-sortable-ghost {
+            opacity: 0.35;
+            transform: scale(0.985);
+            border-radius: 26px;
+        }
+        .exec-sortable-chosen {
+            box-shadow: 0 20px 45px -15px rgba(0, 84, 166, 0.28);
+            z-index: 30;
+        }
+        .exec-sortable-drag {
+            opacity: 0.96;
+            cursor: grabbing !important;
+        }
+    </style>
 </x-filament-panels::page>

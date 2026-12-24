@@ -30,6 +30,8 @@ class ExecutiveDashboard extends Page
 
     public bool $showCustomizer = false;
 
+    public bool $layoutEditMode = false;
+
     /** @var list<array{key: string, enabled: bool, span: 'half'|'full'}> */
     public array $draftWidgets = [];
 
@@ -58,6 +60,174 @@ class ExecutiveDashboard extends Page
     public function closeCustomizer(): void
     {
         $this->showCustomizer = false;
+    }
+
+    public function toggleLayoutEditMode(): void
+    {
+        $this->layoutEditMode = ! $this->layoutEditMode;
+    }
+
+    /**
+     * Menyimpan urutan baru widget yang terlihat (aman walau sedang difilter per unit).
+     *
+     * @param  list<string>  $orderedVisibleKeys
+     */
+    public function reorderWidgets(array $orderedVisibleKeys): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $service = app(RamonDepartmentAnalyticsService::class);
+        $currentConfig = $service->resolveUserWidgetConfig($user);
+        $byKey = [];
+        $indexByKey = [];
+
+        foreach ($currentConfig as $idx => $entry) {
+            $byKey[$entry['key']] = $entry;
+            $indexByKey[$entry['key']] = $idx;
+        }
+
+        $validOrdered = [];
+        $seen = [];
+
+        foreach ($orderedVisibleKeys as $rawKey) {
+            $key = (string) $rawKey;
+            if (! isset($byKey[$key]) || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $validOrdered[] = $key;
+        }
+
+        if (count($validOrdered) < 2) {
+            return;
+        }
+
+        $targetIndices = array_map(
+            static fn (string $key): int => $indexByKey[$key],
+            $validOrdered,
+        );
+        sort($targetIndices);
+
+        $updatedConfig = $currentConfig;
+        foreach ($targetIndices as $position => $slotIndex) {
+            $updatedConfig[$slotIndex] = $byKey[$validOrdered[$position]];
+        }
+
+        $this->persistWidgetConfig($updatedConfig);
+
+        Notification::make()
+            ->title('Urutan widget diperbarui')
+            ->success()
+            ->send();
+    }
+
+    public function quickToggleSpan(string $key): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $currentConfig = app(RamonDepartmentAnalyticsService::class)->resolveUserWidgetConfig($user);
+        $changed = false;
+
+        foreach ($currentConfig as $i => $item) {
+            if ($item['key'] === $key) {
+                $currentConfig[$i]['span'] = $item['span'] === 'full' ? 'half' : 'full';
+                $changed = true;
+                break;
+            }
+        }
+
+        if (! $changed) {
+            return;
+        }
+
+        $this->persistWidgetConfig($currentConfig);
+    }
+
+    public function quickHideWidget(string $key): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $currentConfig = app(RamonDepartmentAnalyticsService::class)->resolveUserWidgetConfig($user);
+        $changed = false;
+
+        foreach ($currentConfig as $i => $item) {
+            if ($item['key'] === $key) {
+                $currentConfig[$i]['enabled'] = false;
+                $changed = true;
+                break;
+            }
+        }
+
+        if (! $changed) {
+            return;
+        }
+
+        $this->persistWidgetConfig($currentConfig);
+
+        Notification::make()
+            ->title('Widget disembunyikan')
+            ->body('Aktifkan kembali kapan saja melalui tombol Atur Widget Dashboard.')
+            ->success()
+            ->send();
+    }
+
+    public function resetDefaultLayout(): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $user->forceFill(['executive_dashboard_config' => null])->save();
+        $this->draftWidgets = app(RamonDepartmentAnalyticsService::class)->resolveUserWidgetConfig($user);
+
+        Notification::make()
+            ->title('Tata letak dikembalikan ke bawaan')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * Mengubah urutan daftar widget di dalam modal Atur Widget Dashboard via drag & drop.
+     *
+     * @param  list<string>  $orderedKeys
+     */
+    public function reorderDraftWidgets(array $orderedKeys): void
+    {
+        $byKey = [];
+        foreach ($this->draftWidgets as $entry) {
+            $byKey[$entry['key']] = $entry;
+        }
+
+        $reordered = [];
+        $seen = [];
+
+        foreach ($orderedKeys as $rawKey) {
+            $key = (string) $rawKey;
+            if (! isset($byKey[$key]) || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $reordered[] = $byKey[$key];
+        }
+
+        foreach ($this->draftWidgets as $entry) {
+            if (isset($seen[$entry['key']])) {
+                continue;
+            }
+            $reordered[] = $entry;
+        }
+
+        $this->draftWidgets = $reordered;
     }
 
     public function toggleWidget(string $key): void
@@ -161,11 +331,27 @@ class ExecutiveDashboard extends Page
             return;
         }
 
+        $this->persistWidgetConfig($this->draftWidgets);
+        $this->showCustomizer = false;
+
+        Notification::make()
+            ->title('Susunan Dashboard Eksekutif Disimpan')
+            ->body('Pilihan widget, urutan, dan ukuran kartu telah diperbarui untuk akun Anda.')
+            ->success()
+            ->send();
+    }
+
+    /**
+     * @param  list<array{key: string, enabled: bool, span: 'half'|'full'}>  $widgets
+     * @return list<array{key: string, enabled: bool, span: 'half'|'full'}>
+     */
+    private function sanitizeWidgetConfig(array $widgets): array
+    {
         $catalog = app(RamonDepartmentAnalyticsService::class)->widgetCatalog();
         $sanitized = [];
         $seen = [];
 
-        foreach ($this->draftWidgets as $entry) {
+        foreach ($widgets as $entry) {
             $key = (string) ($entry['key'] ?? '');
             if (! isset($catalog[$key]) || isset($seen[$key])) {
                 continue;
@@ -178,15 +364,36 @@ class ExecutiveDashboard extends Page
             ];
         }
 
-        $user->forceFill(['executive_dashboard_config' => $sanitized])->save();
-        $this->draftWidgets = $sanitized;
-        $this->showCustomizer = false;
+        foreach ($catalog as $key => $meta) {
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $sanitized[] = [
+                'key' => $key,
+                'enabled' => false,
+                'span' => $meta['default_span'],
+            ];
+        }
 
-        Notification::make()
-            ->title('Susunan Dashboard Eksekutif Disimpan')
-            ->body('Pilihan widget, urutan, dan ukuran kartu telah diperbarui untuk akun Anda.')
-            ->success()
-            ->send();
+        return $sanitized;
+    }
+
+    /**
+     * @param  list<array{key: string, enabled: bool, span: 'half'|'full'}>  $widgets
+     * @return list<array{key: string, enabled: bool, span: 'half'|'full'}>
+     */
+    private function persistWidgetConfig(array $widgets): array
+    {
+        $user = Auth::user();
+        $sanitized = $this->sanitizeWidgetConfig($widgets);
+
+        if ($user instanceof User) {
+            $user->forceFill(['executive_dashboard_config' => $sanitized])->save();
+        }
+
+        $this->draftWidgets = $sanitized;
+
+        return $sanitized;
     }
 
     /**
