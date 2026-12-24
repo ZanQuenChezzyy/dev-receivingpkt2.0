@@ -73,9 +73,9 @@ class AdminPanelProvider extends PanelProvider
             ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->profile(EditProfile::class, isSimple: false)
-            ->brandName(UnitBrandCatalog::brandText(UnitBrandCatalog::UNIT_RECEIVING))
-            ->brandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_RECEIVING, dark: false))
-            ->darkModeBrandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_RECEIVING, dark: true))
+            ->brandName(UnitBrandCatalog::brandText(UnitBrandCatalog::UNIT_PORTAL))
+            ->brandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PORTAL, dark: false))
+            ->darkModeBrandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PORTAL, dark: true))
             ->brandLogoHeight('2.25rem')
             ->defaultThemeMode(ThemeMode::System)
             ->colors([

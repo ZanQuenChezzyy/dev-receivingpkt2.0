@@ -3,10 +3,12 @@
 use App\Filament\Executive\Pages\ExecutiveDashboard;
 use App\Models\User;
 use App\Services\PortalAccessService;
+use App\Support\UnitBrandCatalog;
 use Database\Seeders\PlanningRolePermissionSeeder;
 use Database\Seeders\PlanningSparepartSeeder;
 use Database\Seeders\RamonDepartmentSeeder;
 use Database\Seeders\SparepartWarehouseRolesSeeder;
+use Filament\Facades\Filament;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -220,4 +222,36 @@ it('renders Ramon D3 charts on all 4 unit dashboards for VP PP&P', function (): 
         ->assertOk()
         ->assertSee('Pelayanan Material Bulanan')
         ->assertSee('Aging Slow / Non-Moving');
+});
+
+it('uses the Departemen PP&P brand logo uniformly across all 6 Filament panels', function (): void {
+    expect(UnitBrandCatalog::resolveUnit('executive'))->toBe(UnitBrandCatalog::UNIT_PORTAL);
+
+    $panelIds = [
+        'admin',
+        'planning_non_sp',
+        'planning_sparepart',
+        'warehouse_sparepart',
+        'executive',
+        'portal',
+    ];
+
+    foreach ($panelIds as $panelId) {
+        $panel = Filament::getPanel($panelId);
+
+        expect($panel->getBrandName())->toBe('Departemen PP&P');
+
+        $lightLogo = (string) $panel->getBrandLogo();
+        $darkLogo = (string) $panel->getDarkModeBrandLogo();
+
+        expect($lightLogo)->toContain('Departemen')
+            ->toContain('PP&amp;P')
+            ->not->toContain('receiving_dark.png')
+            ->not->toContain('receiving_white.png');
+
+        expect($darkLogo)->toContain('Departemen')
+            ->toContain('PP&amp;P')
+            ->not->toContain('receiving_dark.png')
+            ->not->toContain('receiving_white.png');
+    }
 });

@@ -71,6 +71,7 @@ class UnitBrandCatalog
 
         return match (true) {
             $normalized === 'portal',
+            $normalized === 'executive',
             str_contains($normalized, 'departemen') => self::UNIT_PORTAL,
             str_contains($normalized, 'planning'),
             str_contains($normalized, 'perencanaan') => self::UNIT_PERENCANAAN,
