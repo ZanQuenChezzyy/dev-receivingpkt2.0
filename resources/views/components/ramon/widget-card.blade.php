@@ -516,6 +516,7 @@
             <template x-teleport="body">
                 <div
                     x-show="spotlightOpen"
+                    :class="{ 'pkt-spotlight-open': spotlightOpen }"
                     x-cloak
                     style="display: none;"
                     x-transition:enter="transition ease-out duration-200"

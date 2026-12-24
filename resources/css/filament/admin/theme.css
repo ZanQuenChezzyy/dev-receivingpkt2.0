@@ -10163,8 +10163,8 @@ body:has(.exec-pres-overlay) .fi-footer,
 body:has(.exec-pres-overlay) footer:not(.exec-pres-dock),
 body:has(.exec-customizer-backdrop) .fi-topbar-ctn,
 body:has(.exec-customizer-backdrop) .fi-topbar,
-body:has(.pkt-spotlight-backdrop) .fi-topbar-ctn,
-body:has(.pkt-spotlight-backdrop) .fi-topbar {
+body:has(.pkt-spotlight-backdrop.pkt-spotlight-open) .fi-topbar-ctn,
+body:has(.pkt-spotlight-backdrop.pkt-spotlight-open) .fi-topbar {
     display: none !important;
 }
 

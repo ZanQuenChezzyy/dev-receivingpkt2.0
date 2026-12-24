@@ -438,4 +438,8 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
         ->and($analytics['sp_rol_pic']['chart_options']['interaction']['axis'] ?? null)->toBe('y')
         ->and($analytics['sp_balansitas']['chart_options']['indexAxis'] ?? null)->toBe('x')
         ->and($analytics['sp_balansitas']['chart_options']['interaction']['axis'] ?? null)->toBe('x');
+
+    $themeCss = file_get_contents(resource_path('css/filament/admin/theme.css'));
+    expect($themeCss)->toContain('body:has(.pkt-spotlight-backdrop.pkt-spotlight-open)')
+        ->not->toContain('body:has(.pkt-spotlight-backdrop) ');
 });
