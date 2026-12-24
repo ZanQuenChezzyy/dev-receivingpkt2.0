@@ -190,7 +190,7 @@ class PlanningSparepartPanelProvider extends PanelProvider
                 NavigationGroup::make(fn (): string => __('Operasional Mingguan')),
                 NavigationGroup::make(fn (): string => __('Kontrol & Cross-Check')),
                 NavigationGroup::make(fn (): string => __('Investasi Rutin')),
-                NavigationGroup::make(fn (): string => __('Ramon D3')),
+                NavigationGroup::make(fn (): string => __('Laporan Bulanan')),
                 NavigationGroup::make(fn (): string => __('Data Master')),
                 NavigationGroup::make(fn (): string => __('Kelola Pengguna')),
             ])

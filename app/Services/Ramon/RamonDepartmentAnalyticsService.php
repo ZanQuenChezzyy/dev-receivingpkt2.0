@@ -256,7 +256,7 @@ class RamonDepartmentAnalyticsService
 
         return [
             'ramon_full' => [
-                'label' => 'Ramon D3 Lengkap',
+                'label' => 'Lengkap (Semua Unit)',
                 'description' => 'Seluruh 19 widget lintas 4 unit + BOD.',
                 'keys' => $allKeys,
             ],

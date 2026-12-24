@@ -18,7 +18,7 @@
                         Ringkasan Kinerja Lintas 4 Unit PP&amp;P
                     </h2>
                     <p class="text-xs text-slate-500 dark:text-slate-400">
-                        {{ $ramonData['snapshot']?->label ?? 'Baseline Ramon D3' }} &bull; Menampilkan {{ $totalEnabledCount }} dari {{ count($catalog) }} widget aktif.
+                        Menampilkan {{ $totalEnabledCount }} dari {{ count($catalog) }} widget aktif.
                     </p>
                 </div>
 
@@ -90,10 +90,10 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                @if ($ramonData['snapshots']->isNotEmpty())
+                @if ($ramonData['snapshots']->count() > 1)
                     <select wire:model.live="selectedRamonId" class="rounded-full text-xs font-semibold px-3 py-1.5 border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.06] text-slate-700 dark:text-slate-100">
                         @foreach ($ramonData['snapshots'] as $snap)
-                            <option value="{{ $snap->id }}">{{ $snap->label }}</option>
+                            <option value="{{ $snap->id }}">{{ $snap->displayLabel() }}</option>
                         @endforeach
                     </select>
                 @endif

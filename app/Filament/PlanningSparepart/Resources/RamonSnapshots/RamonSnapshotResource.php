@@ -30,7 +30,7 @@ class RamonSnapshotResource extends Resource
 
     protected static ?string $slug = 'ramon-snapshots';
 
-    protected static string|UnitEnum|null $navigationGroup = 'Ramon D3';
+    protected static string|UnitEnum|null $navigationGroup = 'Laporan Bulanan';
 
     protected static ?int $navigationSort = 1;
 
@@ -38,11 +38,11 @@ class RamonSnapshotResource extends Resource
 
     protected static string|BackedEnum|null $activeNavigationIcon = Heroicon::PresentationChartBar;
 
-    protected static ?string $navigationLabel = 'Snapshot Bulanan Ramon D3';
+    protected static ?string $navigationLabel = 'Laporan Bulanan';
 
-    protected static ?string $modelLabel = 'Snapshot Ramon D3';
+    protected static ?string $modelLabel = 'Laporan Bulanan';
 
-    protected static ?string $pluralModelLabel = 'Snapshot Bulanan Ramon D3';
+    protected static ?string $pluralModelLabel = 'Laporan Bulanan';
 
     protected static ?string $recordTitleAttribute = 'label';
 
@@ -140,7 +140,7 @@ class RamonSnapshotResource extends Resource
         return $table
             ->defaultSort('period_year', 'desc')
             ->columns([
-                TextColumn::make('label')->label('Periode Ramon D3')->weight(FontWeight::Bold)->searchable(),
+                TextColumn::make('label')->label('Periode Laporan')->weight(FontWeight::Bold)->searchable(),
                 TextColumn::make('as_of_date')->label('Posisi Data')->date('d M Y'),
                 TextColumn::make('balance_actual_billion')->label('Balansitas (Rp M)')->suffix(' M')->alignEnd(),
                 TextColumn::make('pr_lead_time_avg_days')->label('Lead Time PR')->suffix(' hari')->alignEnd(),

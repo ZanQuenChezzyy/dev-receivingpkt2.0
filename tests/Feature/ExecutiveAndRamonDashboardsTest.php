@@ -184,7 +184,9 @@ it('renders /executive dashboard and persists per-user widget customization', fu
         ->assertSee('Balansitas Sparepart')
         ->assertSee('Bahan Baku NPK')
         ->assertSee('Vendor Management')
-        ->assertSee('BOD Instructions');
+        ->assertSee('BOD Instructions')
+        ->assertDontSee('Ramon D3')
+        ->assertDontSee('14 Des 2026');
 
     Livewire::actingAs($exec)
         ->test(ExecutiveDashboard::class)
@@ -209,19 +211,25 @@ it('renders Ramon D3 charts on all 4 unit dashboards for VP PP&P', function (): 
         ->get('/perencanaan-sparepart')
         ->assertOk()
         ->assertSee('Balansitas Sparepart')
-        ->assertSee('SLA Penerbitan PR');
+        ->assertSee('SLA Penerbitan PR')
+        ->assertDontSee('Ramon D3')
+        ->assertDontSee('14 Des 2026');
 
     $this->actingAs($vp)
         ->get('/perencanaan-non-sp')
         ->assertOk()
         ->assertSee('Bahan Baku NPK')
-        ->assertSee('Stok Karung Urea');
+        ->assertSee('Stok Karung Urea')
+        ->assertDontSee('Ramon D3')
+        ->assertDontSee('14 Des 2026');
 
     $this->actingAs($vp)
         ->get('/pergudangan-sparepart')
         ->assertOk()
         ->assertSee('Pelayanan Material Bulanan')
-        ->assertSee('Aging Slow / Non-Moving');
+        ->assertSee('Aging Slow / Non-Moving')
+        ->assertDontSee('Ramon D3')
+        ->assertDontSee('14 Des 2026');
 });
 
 it('uses per-unit brand logos on operational panels and Departemen PP&P on executive and portal panels', function (): void {

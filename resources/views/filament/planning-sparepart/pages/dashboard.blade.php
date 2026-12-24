@@ -28,7 +28,7 @@
                             </h2>
 
                             <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                                Ringkasan eksekutif Ramon D3: Balansitas Sparepart, SLA PR, Pelayanan Material, Investasi Rutin RKAP {{ $fiscalYear }}, serta progres ROL &amp; MMM.
+                                Ringkasan kinerja: Balansitas Sparepart, SLA PR, Pelayanan Material, Investasi Rutin RKAP {{ $fiscalYear }}, serta progres ROL &amp; MMM.
                             </p>
                         </div>
 
@@ -110,8 +110,8 @@
         <div class="pkt-bento-card rounded-[20px] p-3.5 sm:px-5 border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24] flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div class="flex items-center gap-2 text-xs">
                 <span class="w-2 h-2 rounded-full bg-[#0054A6]"></span>
-                <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Referensi Ramon D3:</span>
-                <span class="font-extrabold text-[#10141A] dark:text-white">{{ $activeRamon?->label ?? 'Belum ada snapshot' }}</span>
+                <span class="font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Periode Laporan:</span>
+                <span class="font-extrabold text-[#10141A] dark:text-white">{{ $activeRamon?->displayLabel() ?? 'Belum ada data periode' }}</span>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
@@ -496,7 +496,7 @@
 
             <div class="xl:col-span-5 pkt-bento-card rounded-[24px] p-5 border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-[#151B24] space-y-4">
                 <div>
-                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F47920] block">Program Strategis Ramon D3</span>
+                    <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F47920] block">Program Strategis Departemen</span>
                     <h3 class="text-base font-extrabold text-[#10141A] dark:text-white">SHP, Non-Stock/ND &amp; Kataloging</h3>
                 </div>
 
@@ -548,7 +548,7 @@
                         </div>
                     </div>
                 @else
-                    <p class="text-xs text-slate-500">Belum ada Snapshot Ramon D3 aktif. Tambahkan melalui menu <strong>Ramon D3</strong>.</p>
+                    <p class="text-xs text-slate-500">Belum ada data periode aktif.</p>
                 @endif
             </div>
         </div>
@@ -558,7 +558,7 @@
             <div class="pt-2 space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Visualisasi Interaktif Ramon D3</span>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Visualisasi Kinerja Unit</span>
                         <h3 class="text-base font-extrabold text-[#10141A] dark:text-white">
                             Balansitas, SLA Penerbitan PR, Kurva Investasi &amp; Realisasi PIC
                         </h3>

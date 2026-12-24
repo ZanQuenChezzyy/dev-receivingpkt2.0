@@ -148,4 +148,35 @@ class SpPlanRamonSnapshot extends Model
 
         return round(($this->duplication_reviewed_items / $this->duplication_total_items) * 100, 1);
     }
+
+    /**
+     * Mengembalikan label periode yang bersih tanpa embel-embel "(Ramon D3 ...)".
+     */
+    public function displayLabel(): string
+    {
+        $cleaned = trim((string) preg_replace('/\s*\([^)]*ramon[^)]*\)/i', '', (string) $this->label));
+
+        if ($cleaned !== '') {
+            return $cleaned;
+        }
+
+        $months = [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ];
+
+        $monthName = $months[(int) $this->period_month] ?? (string) $this->period_month;
+
+        return trim($monthName.' '.$this->period_year);
+    }
 }

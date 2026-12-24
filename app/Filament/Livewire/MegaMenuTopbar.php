@@ -877,12 +877,12 @@ class MegaMenuTopbar extends Topbar
         }
 
         // 4. Ramon D3 (tautan langsung bila 1 item)
-        $ramon = $serializeGroup($groupsByNormalized['ramon d3'] ?? null);
+        $ramon = $serializeGroup($groupsByNormalized['laporan bulanan'] ?? $groupsByNormalized['ramon d3'] ?? null);
         if (count($ramon['items']) === 1) {
             $single = $ramon['items'][0];
             $menu[] = [
                 'key' => 'ramon_d3',
-                'label' => __('Ramon D3'),
+                'label' => __('Laporan Bulanan'),
                 'type' => 'link',
                 'url' => $single['url'],
                 'open_in_new_tab' => $single['open_in_new_tab'],
@@ -892,13 +892,13 @@ class MegaMenuTopbar extends Topbar
         } elseif ($ramon['items'] !== []) {
             $menu[] = [
                 'key' => 'ramon_d3',
-                'label' => __('Ramon D3'),
+                'label' => __('Laporan Bulanan'),
                 'type' => 'mega',
                 'is_active' => $ramon['active'],
                 'icon' => 'heroicon-o-presentation-chart-bar',
                 'columns' => [
                     [
-                        'title' => __('Snapshot Ramon D3'),
+                        'title' => __('Laporan Bulanan'),
                         'accent' => 'blue',
                         'items' => $ramon['items'],
                     ],

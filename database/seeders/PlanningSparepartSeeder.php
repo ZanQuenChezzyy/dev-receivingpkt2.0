@@ -88,7 +88,7 @@ class PlanningSparepartSeeder extends Seeder
             ['period_year' => 2026, 'period_month' => 12],
             [
                 'as_of_date' => '2026-12-11',
-                'label' => 'Desember 2026 (Ramon D3 14 Des 2026)',
+                'label' => 'Desember 2026',
                 'is_active' => true,
 
                 // Slide 3: SLA Penerbitan PR
@@ -176,7 +176,7 @@ class PlanningSparepartSeeder extends Seeder
                     ],
                 ],
 
-                'notes' => 'Data baseline dari presentasi Copy of Ramon D3 Dept. PP&P (14 Desember 2026). Perbarui secara berkala melalui menu Snapshot Bulanan Ramon D3.',
+                'notes' => 'Data baseline periode Desember 2026. Perbarui secara berkala melalui menu Snapshot Bulanan.',
             ],
         );
     }

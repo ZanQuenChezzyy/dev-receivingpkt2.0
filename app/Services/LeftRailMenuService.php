@@ -1015,8 +1015,8 @@ class LeftRailMenuService
             ],
             [
                 'key' => 'sp_plan_ramon_snapshots',
-                'label' => __('Snapshot Bulanan Ramon D3'),
-                'group' => __('Ramon D3'),
+                'label' => __('Laporan Bulanan'),
+                'group' => __('Laporan Bulanan'),
                 'class' => RamonSnapshotResource::class,
                 'icon' => 'heroicon-o-presentation-chart-bar',
                 'exact' => false,
