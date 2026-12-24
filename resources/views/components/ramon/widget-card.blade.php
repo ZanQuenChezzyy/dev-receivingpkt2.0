@@ -543,13 +543,15 @@
                         >
                             <x-heroicon-o-x-mark class="w-5 h-5" />
                         </button>
-                        <x-ramon.widget-card
-                            :widget-key="$widgetKey"
-                            :ramon-data="$ramonData"
-                            :show-links="false"
-                            :presentation="true"
-                            :key-suffix="$keySuffix.'-spot'"
-                        />
+                        <template x-if="spotlightOpen">
+                            <x-ramon.widget-card
+                                :widget-key="$widgetKey"
+                                :ramon-data="$ramonData"
+                                :show-links="false"
+                                :presentation="true"
+                                :key-suffix="$keySuffix.'-spot'"
+                            />
+                        </template>
                     </div>
                 </div>
             </template>

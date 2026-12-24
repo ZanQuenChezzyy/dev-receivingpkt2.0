@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Executive\Pages\ExecutiveDashboard;
+use App\Filament\Widgets\ReceivingRamonAnalyticsWidget;
 use App\Models\CalendarNote;
 use App\Models\User;
 use App\Services\PortalAccessService;
@@ -442,4 +443,20 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
     $themeCss = file_get_contents(resource_path('css/filament/admin/theme.css'));
     expect($themeCss)->toContain('body:has(.pkt-spotlight-backdrop.pkt-spotlight-open)')
         ->not->toContain('body:has(.pkt-spotlight-backdrop) ');
+
+    $globalJs = file_get_contents(resource_path('views/filament/components/framer-motion-effects.blade.php'));
+    $chartBlade = file_get_contents(resource_path('views/components/ramon/chart.blade.php'));
+    expect($globalJs)->toContain('window.pktEnhanceChartOptions')
+        ->toContain('window.pktExecPresentation')
+        ->and($chartBlade)->not->toContain('<script>')
+        ->toContain("typeof window.pktEnhanceChartOptions === 'function'");
+
+    $vp = User::factory()->create(['is_active' => true, 'npk' => '998009']);
+    $vp->assignRole(PortalAccessService::ROLE_VP_PPP);
+
+    Livewire::actingAs($vp)
+        ->test(ReceivingRamonAnalyticsWidget::class)
+        ->assertSee('fi-wi-chart-canvas-ctn', false)
+        ->assertSee("typeof window.pktEnhanceChartOptions === 'function'", false)
+        ->assertDontSee('<script>', false);
 });

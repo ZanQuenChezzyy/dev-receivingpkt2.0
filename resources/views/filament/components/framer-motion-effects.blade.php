@@ -1,4 +1,248 @@
 <script>
+    window.pktEnhanceChartOptions = window.pktEnhanceChartOptions || function (baseOptions, type, unit) {
+        const opts = baseOptions ? JSON.parse(JSON.stringify(baseOptions)) : {};
+        const isCircular = ['doughnut', 'pie', 'polarArea'].includes(type);
+        const isHorizontal = opts.indexAxis === 'y';
+
+        opts.responsive = true;
+        opts.maintainAspectRatio = false;
+
+        opts.animation = Object.assign({
+            duration: 550,
+            easing: 'easeOutQuart',
+        }, opts.animation || {});
+
+        opts.interaction = Object.assign(
+            isCircular
+                ? { mode: 'nearest', intersect: true }
+                : { mode: 'index', axis: isHorizontal ? 'y' : 'x', intersect: false },
+            opts.interaction || {},
+        );
+
+        opts.onHover = function (event, elements) {
+            const canvas = event && event.native ? event.native.target : null;
+            if (canvas) {
+                canvas.style.cursor = elements && elements.length > 0 ? 'pointer' : 'default';
+            }
+        };
+
+        opts.elements = opts.elements || {};
+        if (type === 'bar') {
+            opts.elements.bar = Object.assign({
+                borderRadius: 9,
+                borderSkipped: false,
+                hoverBorderWidth: 2,
+                hoverBorderColor: 'rgba(244, 121, 32, 0.9)',
+            }, opts.elements.bar || {});
+        } else if (type === 'line') {
+            opts.elements.line = Object.assign({
+                tension: 0.35,
+                borderWidth: 2.5,
+            }, opts.elements.line || {});
+            opts.elements.point = Object.assign({
+                radius: 4,
+                hoverRadius: 9,
+                hoverBorderWidth: 3,
+                hitRadius: 14,
+            }, opts.elements.point || {});
+        } else if (isCircular) {
+            opts.elements.arc = Object.assign({
+                hoverOffset: 14,
+                borderWidth: 2,
+                borderRadius: 5,
+            }, opts.elements.arc || {});
+        }
+
+        opts.plugins = opts.plugins || {};
+        opts.plugins.legend = Object.assign({
+            position: 'bottom',
+        }, opts.plugins.legend || {});
+        opts.plugins.legend.labels = Object.assign({
+            usePointStyle: true,
+            pointStyle: 'circle',
+            boxWidth: 10,
+            boxHeight: 10,
+            padding: 14,
+            font: { size: 11, weight: '600' },
+        }, opts.plugins.legend.labels || {});
+
+        const formatNum = (val) => {
+            const num = Number(val);
+            if (!Number.isFinite(num)) {
+                return String(val ?? '-');
+            }
+            return num.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        };
+
+        const resolveUnitSuffix = (ctx) => {
+            if (unit) {
+                return ' ' + unit;
+            }
+            const label = String((ctx && ctx.dataset && ctx.dataset.label) || '').toLowerCase();
+            if (label.includes('%') || label.includes('persen')) return '%';
+            if (label.includes('hari')) return ' hari';
+            if (label.includes('miliar') || label.includes('(rp m)')) return ' M';
+            if (label.includes('juta')) return ' Jt';
+            if (label.includes('ton')) return ' ton';
+            if (label.includes('item') || label.includes('sku')) return ' item';
+            return '';
+        };
+
+        opts.plugins.tooltip = Object.assign({
+            enabled: true,
+            mode: opts.interaction.mode,
+            intersect: opts.interaction.intersect,
+            axis: isCircular ? undefined : opts.interaction.axis,
+            padding: 12,
+            cornerRadius: 12,
+            displayColors: true,
+            boxWidth: 10,
+            boxHeight: 10,
+            boxPadding: 6,
+            titleMarginBottom: 6,
+            bodySpacing: 5,
+            caretPadding: 8,
+            caretSize: 6,
+            backgroundColor: () => document.documentElement.classList.contains('dark')
+                ? 'rgba(15, 23, 42, 0.96)'
+                : 'rgba(255, 255, 255, 0.98)',
+            titleColor: () => document.documentElement.classList.contains('dark') ? '#F8FAFC' : '#0F172A',
+            bodyColor: () => document.documentElement.classList.contains('dark') ? '#CBD5E1' : '#334155',
+            footerColor: () => document.documentElement.classList.contains('dark') ? '#FDBA74' : '#0054A6',
+            borderColor: () => document.documentElement.classList.contains('dark')
+                ? 'rgba(244, 121, 32, 0.45)'
+                : 'rgba(0, 84, 166, 0.22)',
+            borderWidth: 1,
+            titleFont: { size: 12, weight: '700' },
+            bodyFont: { size: 11.5, weight: '500' },
+            footerFont: { size: 11, weight: '700' },
+            callbacks: {
+                label: function (ctx) {
+                    const dsLabel = ctx.dataset.label || '';
+                    const raw = isCircular
+                        ? ctx.parsed
+                        : (isHorizontal ? ctx.parsed.x : ctx.parsed.y);
+                    const suffix = resolveUnitSuffix(ctx);
+                    if (isCircular && ctx.dataset && Array.isArray(ctx.dataset.data)) {
+                        const total = ctx.dataset.data.reduce((acc, v) => acc + (Number(v) || 0), 0);
+                        const pct = total > 0 ? ((Number(raw) || 0) / total) * 100 : 0;
+                        return ` ${ctx.label}: ${formatNum(raw)}${suffix} (${pct.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%)`;
+                    }
+                    return dsLabel
+                        ? ` ${dsLabel}: ${formatNum(raw)}${suffix}`
+                        : ` ${formatNum(raw)}${suffix}`;
+                },
+                footer: function (items) {
+                    if (isCircular || !items || items.length < 2) {
+                        return '';
+                    }
+                    const sum = items.reduce((acc, it) => {
+                        const val = isHorizontal ? it.parsed.x : it.parsed.y;
+                        return acc + (Number(val) || 0);
+                    }, 0);
+                    const hasLineTarget = items.some((it) => String(it.dataset.label || '').toLowerCase().includes('target'));
+                    if (hasLineTarget) {
+                        return '';
+                    }
+                    return 'Total: ' + formatNum(sum) + (unit ? ' ' + unit : '');
+                },
+            },
+        }, opts.plugins.tooltip || {});
+
+        return opts;
+    };
+
+    window.pktExecPresentation = window.pktExecPresentation || function (wire) {
+        return {
+            autoPlay: false,
+            progress: 0,
+            timer: null,
+            isFs: !!document.fullscreenElement,
+            isDark: document.documentElement.classList.contains('dark'),
+            fsHandler: null,
+            toggleTheme() {
+                const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+                if (window.Alpine && typeof Alpine.store === 'function' && Alpine.store('theme') !== undefined) {
+                    Alpine.store('theme', next);
+                }
+                if (next === 'dark') {
+                    document.documentElement.classList.add('dark');
+                    document.cookie = 'theme=dark; path=/; max-age=31536000; SameSite=Lax';
+                    localStorage.setItem('theme', 'dark');
+                    this.isDark = true;
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    document.cookie = 'theme=light; path=/; max-age=31536000; SameSite=Lax';
+                    localStorage.setItem('theme', 'light');
+                    this.isDark = false;
+                }
+                this.$nextTick(() => window.dispatchEvent(new Event('resize')));
+            },
+            toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen?.()
+                        .then(() => { this.isFs = true; })
+                        .catch(() => {});
+                } else {
+                    document.exitFullscreen?.()
+                        .then(() => { this.isFs = false; })
+                        .catch(() => {});
+                }
+            },
+            toggleAutoPlay() {
+                this.autoPlay = !this.autoPlay;
+                this.progress = 0;
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+                if (this.autoPlay) {
+                    this.timer = setInterval(() => {
+                        this.progress += 2;
+                        if (this.progress >= 100) {
+                            this.progress = 0;
+                            wire.nextPresentationSlide();
+                        }
+                    }, 200);
+                }
+            },
+            beforeExit() {
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+                this.autoPlay = false;
+                if (document.fullscreenElement) {
+                    document.exitFullscreen?.().catch(() => {});
+                }
+                document.body.classList.remove('overflow-hidden');
+            },
+            exit() {
+                this.beforeExit();
+                wire.closePresentation();
+            },
+            init() {
+                document.body.classList.add('overflow-hidden');
+                this.fsHandler = () => {
+                    this.isFs = !!document.fullscreenElement;
+                };
+                document.addEventListener('fullscreenchange', this.fsHandler);
+                this.$nextTick(() => window.dispatchEvent(new Event('resize')));
+            },
+            destroy() {
+                document.body.classList.remove('overflow-hidden');
+                if (this.fsHandler) {
+                    document.removeEventListener('fullscreenchange', this.fsHandler);
+                    this.fsHandler = null;
+                }
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                }
+            },
+        };
+    };
+
     (function () {
         // =========================================================
         // 1. Apple 3D Parallax Tilt with Mouse Spotlight on Stats Cards
