@@ -169,7 +169,7 @@
 
         {{-- 3. Banner Mode Atur Tata Letak & Grid Widget Sortable (12 Kolom) --}}
         @if ($layoutEditMode)
-            <div class="pkt-bento-card rounded-[20px] px-4 py-3 border border-[#F47920]/40 bg-[#F47920]/[0.07] dark:bg-[#F47920]/[0.12] flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+            <div class="exec-edit-banner pkt-bento-card rounded-[20px] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
                 <div class="flex items-start sm:items-center gap-2.5 text-xs text-slate-700 dark:text-slate-100">
                     <span class="w-7 h-7 rounded-full bg-[#F47920]/15 text-[#F47920] inline-flex items-center justify-center shrink-0">
                         <x-heroicon-o-arrows-pointing-out class="w-4 h-4" />
@@ -283,13 +283,13 @@
                     <div
                         wire:key="exec-card-{{ $item['key'] }}"
                         data-widget-key="{{ $item['key'] }}"
-                        class="relative flex flex-col {{ $item['span'] === 'full' ? 'lg:col-span-12' : 'lg:col-span-6' }} {{ $layoutEditMode ? 'rounded-[26px] ring-1 ring-dashed ring-[#F47920]/50 p-1.5 bg-[#F47920]/[0.025] dark:bg-white/[0.02] transition-shadow' : '' }}"
+                        class="relative flex flex-col {{ $item['span'] === 'full' ? 'lg:col-span-12' : 'lg:col-span-6' }} {{ $layoutEditMode ? 'exec-edit-card-wrap rounded-[26px] p-1.5 transition-shadow' : '' }}"
                     >
                         @if ($layoutEditMode)
-                            <div class="mb-2 px-2 py-1.5 rounded-2xl bg-white/90 dark:bg-[#1C2430]/95 border border-black/[0.07] dark:border-white/[0.10] shadow-xs flex items-center justify-between gap-2 print:hidden">
+                            <div class="exec-edit-bar mb-2 px-2.5 py-1.5 rounded-2xl shadow-xs flex items-center justify-between gap-2 print:hidden">
                                 <button
                                     type="button"
-                                    class="exec-drag-handle inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-700 dark:text-slate-100 bg-slate-100 dark:bg-white/10 hover:bg-[#F47920]/15 hover:text-[#F47920] transition cursor-grab active:cursor-grabbing"
+                                    class="exec-drag-handle exec-edit-action-btn exec-drag-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition cursor-grab active:cursor-grabbing"
                                     title="Seret untuk memindah posisi kartu"
                                 >
                                     <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -307,7 +307,7 @@
                                     <button
                                         type="button"
                                         wire:click="quickToggleSpan('{{ $item['key'] }}')"
-                                        class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-200 hover:border-[#0054A6] hover:text-[#0054A6] dark:hover:text-[#93C5FD] transition cursor-pointer"
+                                        class="exec-edit-action-btn px-2.5 py-1 rounded-full text-[10.5px] font-bold transition cursor-pointer"
                                         title="Ubah lebar kartu"
                                     >
                                         {{ $item['span'] === 'full' ? 'Lebar Penuh' : '1/2 Lebar' }}
@@ -315,7 +315,7 @@
                                     <button
                                         type="button"
                                         wire:click="quickHideWidget('{{ $item['key'] }}')"
-                                        class="p-1.5 rounded-full border border-slate-200 dark:border-white/15 text-slate-500 dark:text-slate-300 hover:border-rose-400 hover:text-rose-500 transition cursor-pointer"
+                                        class="exec-edit-action-btn exec-edit-hide-btn p-1.5 rounded-full transition cursor-pointer"
                                         title="Sembunyikan widget"
                                         aria-label="Sembunyikan widget"
                                     >
@@ -418,7 +418,7 @@
                 @keydown.window.arrow-right="$wire.nextPresentationSlide(); progress = 0"
                 @keydown.window.arrow-left="$wire.prevPresentationSlide(); progress = 0"
                 @keydown.window.p="toggleAutoPlay()"
-                class="fixed inset-0 z-[150] bg-[#EEF2F6] dark:bg-[#0B0F17] text-[#10141A] dark:text-white flex flex-col"
+                class="exec-pres-overlay fixed inset-0 flex flex-col"
             >
                 {{-- Auto-play progress line --}}
                 <div class="h-1 w-full bg-black/[0.06] dark:bg-white/[0.08] overflow-hidden shrink-0">
@@ -429,7 +429,7 @@
                 </div>
 
                 {{-- Presentation Topbar --}}
-                <div class="px-4 sm:px-8 py-3.5 border-b border-black/[0.07] dark:border-white/[0.09] bg-white/80 dark:bg-[#151B24]/85 backdrop-blur-md flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="exec-pres-bar px-4 sm:px-8 py-3.5 backdrop-blur-md flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div class="flex items-center gap-3 min-w-0">
                         {!! \App\Support\UnitBrandCatalog::renderBrandMark(\App\Support\UnitBrandCatalog::UNIT_PORTAL, 'sm') !!}
                         <span class="hidden sm:inline-block h-5 w-px bg-slate-300 dark:bg-white/15"></span>
@@ -502,7 +502,7 @@
                 </div>
 
                 {{-- Presentation Bottom Dock --}}
-                <div class="px-4 sm:px-8 py-3 border-t border-black/[0.07] dark:border-white/[0.09] bg-white/85 dark:bg-[#151B24]/90 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <div class="exec-pres-bar px-4 sm:px-8 py-3 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0" style="border-bottom: 0; border-top: 1px solid rgba(15, 23, 42, 0.08);">
                     <div class="flex items-center gap-2 shrink-0">
                         <button
                             type="button"
@@ -732,6 +732,90 @@
     </div>
 
     <style>
+        .exec-edit-banner {
+            background: rgba(244, 121, 32, 0.08);
+            border: 1px solid rgba(244, 121, 32, 0.35);
+            color: #1e293b;
+        }
+        .dark .exec-edit-banner {
+            background: rgba(244, 121, 32, 0.12);
+            border-color: rgba(244, 121, 32, 0.42);
+            color: #f1f5f9;
+        }
+        .exec-edit-card-wrap {
+            background: rgba(244, 121, 32, 0.03);
+            border: 1px dashed rgba(244, 121, 32, 0.48);
+        }
+        .dark .exec-edit-card-wrap {
+            background: rgba(255, 255, 255, 0.025);
+            border-color: rgba(244, 121, 32, 0.55);
+        }
+        .exec-edit-bar {
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(15, 23, 42, 0.09);
+            backdrop-filter: blur(10px);
+        }
+        .dark .exec-edit-bar {
+            background: rgba(21, 27, 36, 0.95);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+        .exec-edit-action-btn {
+            background: rgba(241, 245, 249, 0.95);
+            border: 1px solid rgba(15, 23, 42, 0.1);
+            color: #1e293b;
+        }
+        .exec-edit-action-btn:hover {
+            border-color: #0054a6;
+            color: #0054a6;
+            background: rgba(0, 84, 166, 0.08);
+        }
+        .dark .exec-edit-action-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+            color: #f1f5f9;
+        }
+        .dark .exec-edit-action-btn:hover {
+            border-color: #f47920;
+            color: #fdba74;
+            background: rgba(244, 121, 32, 0.16);
+        }
+        .exec-drag-pill:hover {
+            border-color: #f47920;
+            color: #f47920;
+            background: rgba(244, 121, 32, 0.12);
+        }
+        .dark .exec-drag-pill:hover {
+            border-color: #f47920;
+            color: #fdba74;
+            background: rgba(244, 121, 32, 0.2);
+        }
+        .exec-edit-hide-btn:hover {
+            border-color: #ef4444;
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+        .dark .exec-edit-hide-btn:hover {
+            border-color: #fb7185;
+            color: #fda4af;
+            background: rgba(244, 63, 94, 0.18);
+        }
+        .exec-pres-overlay {
+            z-index: 150;
+            background: #eef2f6;
+            color: #10141a;
+        }
+        .dark .exec-pres-overlay {
+            background: #0b0f17;
+            color: #f8fafc;
+        }
+        .exec-pres-bar {
+            background: rgba(255, 255, 255, 0.88);
+            border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        }
+        .dark .exec-pres-bar {
+            background: rgba(21, 27, 36, 0.92);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
         .exec-drag-handle,
         .exec-modal-drag-handle {
             touch-action: none;

@@ -525,7 +525,7 @@
                     x-transition:leave-start="opacity-100"
                     x-transition:leave-end="opacity-0"
                     @click.self="spotlightOpen = false"
-                    class="fixed inset-0 z-[140] flex items-center justify-center p-4 sm:p-8 bg-slate-950/65 backdrop-blur-md"
+                    class="pkt-spotlight-backdrop fixed inset-0 flex items-center justify-center p-4 sm:p-8 backdrop-blur-md"
                 >
                     <div
                         x-show="spotlightOpen"
@@ -537,7 +537,7 @@
                         <button
                             type="button"
                             @click="spotlightOpen = false"
-                            class="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/90 dark:bg-[#1C2430]/95 border border-black/[0.08] dark:border-white/15 text-slate-600 dark:text-slate-200 hover:text-rose-500 transition cursor-pointer shadow-sm"
+                            class="pkt-spotlight-close absolute top-4 right-4 z-20 p-2 rounded-full transition cursor-pointer shadow-sm"
                             aria-label="Tutup tampilan perbesar"
                         >
                             <x-heroicon-o-x-mark class="w-5 h-5" />
@@ -574,6 +574,28 @@
                 box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.65),
                             0 0 0 1px rgba(244, 121, 32, 0.35);
                 border-color: rgba(244, 121, 32, 0.45);
+            }
+            .pkt-spotlight-backdrop {
+                z-index: 140;
+                background: rgba(15, 23, 42, 0.65);
+            }
+            .pkt-spotlight-close {
+                background: rgba(255, 255, 255, 0.94);
+                border: 1px solid rgba(15, 23, 42, 0.1);
+                color: #334155;
+            }
+            .pkt-spotlight-close:hover {
+                color: #ef4444;
+                border-color: rgba(239, 68, 68, 0.45);
+            }
+            .dark .pkt-spotlight-close {
+                background: rgba(28, 36, 48, 0.95);
+                border-color: rgba(255, 255, 255, 0.15);
+                color: #e2e8f0;
+            }
+            .dark .pkt-spotlight-close:hover {
+                color: #fda4af;
+                border-color: rgba(244, 63, 94, 0.5);
             }
         </style>
     @endonce
