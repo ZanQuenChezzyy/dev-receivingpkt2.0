@@ -552,5 +552,37 @@
                 @endif
             </div>
         </div>
+
+        {{-- 7. Grafik Interaktif Ramon D3 (Chart.js) --}}
+        @if (! empty($ramonData))
+            <div class="pt-2 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0054A6] dark:text-[#83A2DB] block">Visualisasi Interaktif Ramon D3</span>
+                        <h3 class="text-base font-extrabold text-[#10141A] dark:text-white">
+                            Balansitas, SLA Penerbitan PR, Kurva Investasi &amp; Realisasi PIC
+                        </h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                    <div class="lg:col-span-6">
+                        <x-ramon.widget-card widget-key="sp_balansitas" :ramon-data="$ramonData" key-suffix="psp" />
+                    </div>
+                    <div class="lg:col-span-6">
+                        <x-ramon.widget-card widget-key="sp_sla_pr" :ramon-data="$ramonData" key-suffix="psp" />
+                    </div>
+                    <div class="lg:col-span-12">
+                        <x-ramon.widget-card widget-key="sp_investasi_curve" :ramon-data="$ramonData" key-suffix="psp" />
+                    </div>
+                    <div class="lg:col-span-6">
+                        <x-ramon.widget-card widget-key="sp_rol_pic" :ramon-data="$ramonData" key-suffix="psp" />
+                    </div>
+                    <div class="lg:col-span-6">
+                        <x-ramon.widget-card widget-key="sp_shp_kataloging" :ramon-data="$ramonData" key-suffix="psp" />
+                    </div>
+                </div>
+            </div>
+        @endif
     </div>
 </x-filament-panels::page>

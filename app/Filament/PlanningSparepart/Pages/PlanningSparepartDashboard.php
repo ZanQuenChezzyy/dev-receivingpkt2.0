@@ -5,6 +5,7 @@ namespace App\Filament\PlanningSparepart\Pages;
 use App\Models\User;
 use App\Services\LeftRailMenuService;
 use App\Services\PlanningSparepart\PlanningSparepartDashboardService;
+use App\Services\Ramon\RamonDepartmentAnalyticsService;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -97,6 +98,11 @@ class PlanningSparepartDashboard extends Page
         return [
             'greeting' => $this->resolveGreeting(),
             'shortcuts' => $shortcuts,
+            'ramonData' => app(RamonDepartmentAnalyticsService::class)->buildAllData(
+                ramonSnapshotId: $this->selectedRamonId,
+                month: (int) now()->month,
+                year: $this->selectedFiscalYear,
+            ),
             ...app(PlanningSparepartDashboardService::class)->buildDashboardData(
                 user: $currentUser,
                 ramonSnapshotId: $this->selectedRamonId,

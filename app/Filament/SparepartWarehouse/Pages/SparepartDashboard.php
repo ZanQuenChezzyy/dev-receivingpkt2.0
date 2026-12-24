@@ -13,6 +13,7 @@ use App\Models\SparepartWarehouse;
 use App\Models\User;
 use App\Models\WarehouseTransmittal;
 use App\Services\LeftRailMenuService;
+use App\Services\Ramon\RamonDepartmentAnalyticsService;
 use App\Services\SparepartWarehouseAccessService;
 use BackedEnum;
 use Filament\Pages\Page;
@@ -187,6 +188,7 @@ class SparepartDashboard extends Page
                 'ta_mir' => SparepartTaIssueResource::getUrl('index'),
                 'loans' => SparepartLoanReceiptResource::getUrl('index'),
             ],
+            'ramonData' => app(RamonDepartmentAnalyticsService::class)->buildAllData(),
         ];
     }
 }

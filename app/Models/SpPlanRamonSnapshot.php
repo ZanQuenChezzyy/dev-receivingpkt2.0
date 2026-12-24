@@ -50,6 +50,15 @@ class SpPlanRamonSnapshot extends Model
         'duplication_total_items',
         'historical_usage_matrix',
         'aging_reference_matrix',
+        'sla_pr_series',
+        'material_service_series',
+        'npk_raw_materials',
+        'critical_materials',
+        'sack_inventory',
+        'vendor_management',
+        'receiving_sla_series',
+        'procurement_centralization',
+        'bod_instructions',
         'notes',
         'updated_by',
     ];
@@ -96,6 +105,15 @@ class SpPlanRamonSnapshot extends Model
             'duplication_total_items' => 'integer',
             'historical_usage_matrix' => 'array',
             'aging_reference_matrix' => 'array',
+            'sla_pr_series' => 'array',
+            'material_service_series' => 'array',
+            'npk_raw_materials' => 'array',
+            'critical_materials' => 'array',
+            'sack_inventory' => 'array',
+            'vendor_management' => 'array',
+            'receiving_sla_series' => 'array',
+            'procurement_centralization' => 'array',
+            'bod_instructions' => 'array',
         ];
     }
 

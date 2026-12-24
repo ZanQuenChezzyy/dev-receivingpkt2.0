@@ -58,6 +58,7 @@ class AdminPanelProvider extends PanelProvider
                 url('/perencanaan-non-sp'),
                 url('/perencanaan-sparepart'),
                 url('/pergudangan-sparepart'),
+                url('/executive'),
                 route('filament.admin.impersonate.leave'),
             ])
             ->id('admin')
@@ -116,6 +117,13 @@ class AdminPanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_WAREHOUSE_SPAREPART))
                     ->sort(4),
+                'switch_executive' => Action::make('switch_executive')
+                    ->label(__('Executive Dashboard PP&P'))
+                    ->url(fn (): string => url('/executive'))
+                    ->icon(Heroicon::OutlinedPresentationChartLine)
+                    ->visible(fn (): bool => auth()->user() instanceof User
+                        && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_EXECUTIVE))
+                    ->sort(5),
                 'member_directory' => Action::make('member_directory')
                     ->label(__('Daftar Pengguna'))
                     ->url(fn (): string => UserResource::getUrl('index'))

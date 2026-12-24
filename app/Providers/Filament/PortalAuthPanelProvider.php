@@ -36,6 +36,9 @@ class PortalAuthPanelProvider extends PanelProvider
                 route('home'),
                 url('/receiving'),
                 url('/perencanaan-non-sp'),
+                url('/perencanaan-sparepart'),
+                url('/pergudangan-sparepart'),
+                url('/executive'),
                 url('/layanan-perencanaan/klarifikasi'),
             ])
             ->font('Plus Jakarta Sans')

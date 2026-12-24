@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'avatar_url', 'cover_photo_url', 'cover_preset', 'profile_title', 'npk', 'requesting_unit_id', 'is_active', 'left_rail_shortcuts', 'developer_badge_style', 'has_exclusive_badge', 'unlocked_exclusive_badges', 'badge_milestone_notified', 'mokondo_coins_spent'])]
+#[Fillable(['name', 'email', 'password', 'avatar_url', 'cover_photo_url', 'cover_preset', 'profile_title', 'npk', 'requesting_unit_id', 'is_active', 'left_rail_shortcuts', 'executive_dashboard_config', 'developer_badge_style', 'has_exclusive_badge', 'unlocked_exclusive_badges', 'badge_milestone_notified', 'mokondo_coins_spent'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
@@ -318,6 +318,7 @@ class User extends Authenticatable implements FilamentUser, HasAvatar
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'executive_dashboard_config' => 'array',
             'is_active' => 'boolean',
             'has_exclusive_badge' => 'boolean',
             'unlocked_exclusive_badges' => 'array',

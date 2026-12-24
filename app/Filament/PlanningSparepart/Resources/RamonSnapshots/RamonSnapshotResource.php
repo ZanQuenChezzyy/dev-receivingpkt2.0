@@ -7,6 +7,8 @@ use App\Models\SpPlanRamonSnapshot;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -105,6 +107,29 @@ class RamonSnapshotResource extends Resource
                         TextInput::make('nd_decrease_billion')->label('Akumulasi Penurunan ND (Rp M)')->numeric(),
                         Textarea::make('notes')->label('Catatan Tambahan')->rows(3)->columnSpanFull(),
                     ]),
+                ]),
+
+                Tab::make('BOD Instructions')->schema([
+                    Repeater::make('bod_instructions')
+                        ->label('Arahan Direksi (BOD)')
+                        ->schema([
+                            Grid::make(3)->schema([
+                                TextInput::make('period')->label('Periode')->placeholder('Contoh: Desember 2026')->required(),
+                                Select::make('status')
+                                    ->label('Status')
+                                    ->options([
+                                        'In Progress' => 'In Progress',
+                                        'Closed' => 'Closed',
+                                    ])
+                                    ->default('In Progress')
+                                    ->required(),
+                            ]),
+                            Textarea::make('instruction')->label('Arahan Direksi')->rows(2)->required(),
+                            Textarea::make('action_plan')->label('Tindak Lanjut (Action Plan)')->rows(2)->required(),
+                        ])
+                        ->addActionLabel('Tambah Arahan Direksi')
+                        ->defaultItems(0)
+                        ->columnSpanFull(),
                 ]),
             ]),
         ])->columns(1);

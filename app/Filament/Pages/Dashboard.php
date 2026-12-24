@@ -7,6 +7,7 @@ use App\Filament\Widgets\DashboardNonStockAgingWidget;
 use App\Filament\Widgets\DashboardWelcomeBentoWidget;
 use App\Filament\Widgets\MaterialItemOverview;
 use App\Filament\Widgets\MaterialValueOverview;
+use App\Filament\Widgets\ReceivingRamonAnalyticsWidget;
 use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard\Actions\FilterAction;
@@ -109,6 +110,7 @@ class Dashboard extends BaseDashboard
             MaterialValueOverview::class,
             MaterialItemOverview::class,
             DashboardNonStockAgingWidget::class,
+            ReceivingRamonAnalyticsWidget::class,
         ];
     }
 }

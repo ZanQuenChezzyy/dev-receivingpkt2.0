@@ -5,6 +5,7 @@ namespace App\Filament\PlanningNonSp\Pages;
 use App\Models\User;
 use App\Services\LeftRailMenuService;
 use App\Services\PlanningDashboardService;
+use App\Services\Ramon\RamonDepartmentAnalyticsService;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -100,6 +101,7 @@ class PlanningDashboard extends Page
             return [
                 'greeting' => $this->resolveGreeting(),
                 'shortcuts' => $shortcuts,
+                'ramonData' => app(RamonDepartmentAnalyticsService::class)->buildAllData(),
                 ...app(PlanningDashboardService::class)->buildDashboardData(
                     user: $currentUser,
                     commodity: $this->selectedCommodity,
@@ -111,6 +113,7 @@ class PlanningDashboard extends Page
         return [
             'greeting' => $this->resolveGreeting(),
             'shortcuts' => $shortcuts,
+            'ramonData' => app(RamonDepartmentAnalyticsService::class)->buildAllData(),
             'currentUser' => $currentUser,
             'roleSummary' => $currentUser?->getRoleNames()->implode(', ') ?: '-',
             'myTasks' => [],

@@ -18,6 +18,8 @@ class PortalAccessService
 
     public const PANEL_WAREHOUSE_SPAREPART = 'warehouse_sparepart';
 
+    public const PANEL_EXECUTIVE = 'executive';
+
     public const PERM_ACCESS_RECEIVING = 'Access Portal Receiving';
 
     public const PERM_ACCESS_PLANNING_NON_SP = 'Access Portal Planning Non Sp';
@@ -26,9 +28,13 @@ class PortalAccessService
 
     public const PERM_ACCESS_WAREHOUSE_SPAREPART = 'Access Portal Warehouse Sparepart';
 
+    public const PERM_ACCESS_EXECUTIVE = 'Access Portal Executive';
+
     public const ROLE_DEVELOPER = 'Developer';
 
     public const ROLE_VP_PPP = 'VP PP&P';
+
+    public const ROLE_EXECUTIVE_PPP = 'Executive PP&P';
 
     public const ROLE_AVP_NON_SP = 'AVP Perencanaan Non-SP & Jasa';
 
@@ -90,6 +96,17 @@ class PortalAccessService
     ];
 
     /**
+     * Daftar role yang berhak mengakses Portal Executive Dashboard PP&P.
+     *
+     * @var list<string>
+     */
+    public const EXECUTIVE_ROLES = [
+        self::ROLE_DEVELOPER,
+        self::ROLE_VP_PPP,
+        self::ROLE_EXECUTIVE_PPP,
+    ];
+
+    /**
      * Daftar role yang berhak mengakses Portal Unit Pergudangan Sparepart.
      *
      * @var list<string>
@@ -116,6 +133,7 @@ class PortalAccessService
         self::ROLE_PPBJ,
         self::ROLE_ADMIN_SURAT,
         self::ROLE_USER_DEPARTEMEN,
+        self::ROLE_EXECUTIVE_PPP,
         self::ROLE_AVP_PERENCANAAN_SP,
         self::ROLE_ADMIN_PERENCANAAN_SP,
         self::ROLE_PLANNER_PERENCANAAN_SP,
@@ -158,6 +176,11 @@ class PortalAccessService
             if ($panelId === self::PANEL_WAREHOUSE_SPAREPART) {
                 return $this->hasDirectOrRolePermission($user, self::PERM_ACCESS_WAREHOUSE_SPAREPART)
                     || $user->hasAnyRole(self::WAREHOUSE_SPAREPART_ROLES);
+            }
+
+            if ($panelId === self::PANEL_EXECUTIVE) {
+                return $this->hasDirectOrRolePermission($user, self::PERM_ACCESS_EXECUTIVE)
+                    || $user->hasAnyRole(self::EXECUTIVE_ROLES);
             }
 
             if ($panelId === self::PANEL_RECEIVING) {
@@ -242,6 +265,16 @@ class PortalAccessService
                 'url' => url('/pergudangan-sparepart'),
                 'icon' => 'heroicon-o-building-storefront',
                 'pending_badge' => $this->resolveWarehousePendingBadge(),
+            ],
+            [
+                'id' => self::PANEL_EXECUTIVE,
+                'key' => 'executive',
+                'label' => 'Executive Dashboard PP&P',
+                'short_label' => 'Executive',
+                'description' => 'Ringkasan Eksekutif Ramon D3 Lintas 4 Unit Departemen PP&P',
+                'url' => url('/executive'),
+                'icon' => 'heroicon-o-presentation-chart-line',
+                'pending_badge' => null,
             ],
         ];
 
@@ -401,6 +434,16 @@ class PortalAccessService
         }
 
         if (
+            $this->canAccessPanel($target, self::PANEL_EXECUTIVE)
+            && ! $this->canAccessPanel($target, self::PANEL_RECEIVING)
+            && ! $this->canAccessPanel($target, self::PANEL_PLANNING_NON_SP)
+            && ! $this->canAccessPanel($target, self::PANEL_PLANNING_SPAREPART)
+            && ! $this->canAccessPanel($target, self::PANEL_WAREHOUSE_SPAREPART)
+        ) {
+            return url('/executive');
+        }
+
+        if (
             $this->canAccessPanel($target, self::PANEL_PLANNING_NON_SP)
             && ! $this->canAccessPanel($target, self::PANEL_RECEIVING)
             && ! $this->canAccessPanel($target, self::PANEL_WAREHOUSE_SPAREPART)
@@ -443,7 +486,7 @@ class PortalAccessService
             return false;
         }
 
-        $allowedPrefixes = ['/receiving', '/perencanaan-non-sp', '/perencanaan-sparepart', '/pergudangan-sparepart', '/admin'];
+        $allowedPrefixes = ['/receiving', '/perencanaan-non-sp', '/perencanaan-sparepart', '/pergudangan-sparepart', '/executive', '/admin'];
 
         foreach ($allowedPrefixes as $prefix) {
             if ($trimmed === $prefix || Str::startsWith($trimmed, $prefix.'/') || Str::startsWith($trimmed, $prefix.'?')) {
@@ -486,6 +529,10 @@ class PortalAccessService
 
         if (Str::startsWith($path, '/pergudangan-sparepart')) {
             return $this->canAccessPanel($user, self::PANEL_WAREHOUSE_SPAREPART);
+        }
+
+        if (Str::startsWith($path, '/executive')) {
+            return $this->canAccessPanel($user, self::PANEL_EXECUTIVE);
         }
 
         if (Str::startsWith($path, '/receiving') || Str::startsWith($path, '/admin')) {

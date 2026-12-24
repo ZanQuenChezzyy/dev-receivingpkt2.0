@@ -2,6 +2,7 @@
 
 use App\Providers\AppServiceProvider;
 use App\Providers\Filament\AdminPanelProvider;
+use App\Providers\Filament\ExecutivePanelProvider;
 use App\Providers\Filament\PlanningNonSpPanelProvider;
 use App\Providers\Filament\PlanningSparepartPanelProvider;
 use App\Providers\Filament\PortalAuthPanelProvider;
@@ -14,4 +15,5 @@ return [
     PlanningNonSpPanelProvider::class,
     PlanningSparepartPanelProvider::class,
     SparepartWarehousePanelProvider::class,
+    ExecutivePanelProvider::class,
 ];

@@ -177,14 +177,15 @@ test('AVP Pergudangan, Admin Pergudangan, VP PP&P, and Developer can manage all 
             ->and($access->canManageWarehouse($manager, 'GS3'))->toBeTrue();
     }
 
-    expect(count($portal->accessiblePortals($developer)))->toBe(4)
-        ->and(count($portal->accessiblePortals($vp)))->toBe(4)
+    expect(count($portal->accessiblePortals($developer)))->toBe(5)
+        ->and(count($portal->accessiblePortals($vp)))->toBe(5)
         ->and(collect($portal->accessiblePortals($vp))->pluck('id')->all())
         ->toContain(
             PortalAccessService::PANEL_RECEIVING,
             PortalAccessService::PANEL_PLANNING_NON_SP,
             PortalAccessService::PANEL_PLANNING_SPAREPART,
             PortalAccessService::PANEL_WAREHOUSE_SPAREPART,
+            PortalAccessService::PANEL_EXECUTIVE,
         );
 
     expect($portal->accessiblePortals($avp))->toHaveCount(1)

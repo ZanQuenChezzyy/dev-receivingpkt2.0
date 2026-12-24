@@ -61,6 +61,7 @@ class SparepartWarehousePanelProvider extends PanelProvider
                 url('/receiving'),
                 url('/perencanaan-non-sp'),
                 url('/perencanaan-sparepart'),
+                url('/executive'),
                 route('filament.admin.impersonate.leave'),
             ])
             ->font('Plus Jakarta Sans')
@@ -117,6 +118,13 @@ class SparepartWarehousePanelProvider extends PanelProvider
                     ->visible(fn (): bool => auth()->user() instanceof User
                         && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_PLANNING_SPAREPART))
                     ->sort(4),
+                'switch_executive' => Action::make('switch_executive')
+                    ->label(__('Executive Dashboard PP&P'))
+                    ->url(fn (): string => url('/executive'))
+                    ->icon(Heroicon::OutlinedPresentationChartLine)
+                    ->visible(fn (): bool => auth()->user() instanceof User
+                        && app(PortalAccessService::class)->canAccessPanel(auth()->user(), PortalAccessService::PANEL_EXECUTIVE))
+                    ->sort(5),
                 'member_directory' => Action::make('member_directory')
                     ->label(__('Daftar Pengguna'))
                     ->url(fn (): string => UserResource::getUrl('index'))
