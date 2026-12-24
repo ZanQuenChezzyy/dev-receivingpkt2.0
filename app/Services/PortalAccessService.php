@@ -413,6 +413,14 @@ class PortalAccessService
             }
         }
 
+        if (
+            $user->hasRole(self::ROLE_VP_PPP)
+            && ! $user->hasRole(self::ROLE_DEVELOPER)
+            && $this->canAccessPanel($user, self::PANEL_EXECUTIVE)
+        ) {
+            return url('/executive');
+        }
+
         if (count($portals) === 1) {
             return $portals[0]['url'];
         }
@@ -431,6 +439,14 @@ class PortalAccessService
     {
         if ($this->isExternalDepartmentUser($target)) {
             return route('frontend.planning.clarifications');
+        }
+
+        if (
+            $target->hasRole(self::ROLE_VP_PPP)
+            && ! $target->hasRole(self::ROLE_DEVELOPER)
+            && $this->canAccessPanel($target, self::PANEL_EXECUTIVE)
+        ) {
+            return url('/executive');
         }
 
         if (

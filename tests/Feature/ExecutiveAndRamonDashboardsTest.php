@@ -164,10 +164,19 @@ it('grants VP PP&P and Developer access to all 5 portals including executive', f
     $user = User::factory()->create(['is_active' => true, 'npk' => '998002']);
     $user->assignRole($roleName);
 
-    $portals = collect(app(PortalAccessService::class)->accessiblePortals($user))->pluck('id')->all();
+    $service = app(PortalAccessService::class);
+    $portals = collect($service->accessiblePortals($user))->pluck('id')->all();
 
     expect($portals)->toHaveCount(5)
         ->toContain(PortalAccessService::PANEL_EXECUTIVE);
+
+    if ($roleName === PortalAccessService::ROLE_VP_PPP) {
+        expect($service->resolvePostLoginUrl($user))->toBe(url('/executive'))
+            ->and($service->resolvePostLoginUrl($user, preferredPanelId: 'portal'))->toBe(url('/executive'))
+            ->and($service->resolveImpersonationLandingUrl($user))->toBe(url('/executive'));
+    } else {
+        expect($service->resolvePostLoginUrl($user))->toBe(url('/receiving'));
+    }
 })->with([
     PortalAccessService::ROLE_VP_PPP,
     PortalAccessService::ROLE_DEVELOPER,
