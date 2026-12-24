@@ -261,9 +261,23 @@ it('uses per-unit brand logos on operational panels and Departemen PP&P on execu
     $this->actingAs($exec)
         ->get('/executive')
         ->assertOk()
+        ->assertSee('pkt-topbar-brand', false)
         ->assertSee('Departemen')
         ->assertSee('PP&P')
         ->assertSee('Menyiapkan ruang kerja Departemen PP&P')
+        ->assertDontSee('receiving_dark.png')
+        ->assertDontSee('receiving_white.png');
+
+    $dev = User::factory()->create(['is_active' => true, 'npk' => '998006']);
+    $dev->assignRole(PortalAccessService::ROLE_DEVELOPER);
+
+    $this->actingAs($dev)
+        ->get('/executive')
+        ->assertOk()
+        ->assertSee('pkt-topbar-brand', false)
+        ->assertSee('pkt-portal-switcher-btn', false)
+        ->assertSee('Departemen')
+        ->assertSee('PP&P')
         ->assertDontSee('receiving_dark.png')
         ->assertDontSee('receiving_white.png');
 });

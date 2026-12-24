@@ -52,6 +52,10 @@ class MegaMenuTopbar extends Topbar
      */
     public function getMegaMenuStructure(): array
     {
+        if (Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_EXECUTIVE) {
+            return [];
+        }
+
         if (Filament::getCurrentPanel()?->getId() === PortalAccessService::PANEL_PLANNING_NON_SP) {
             return $this->getPlanningNonSpMegaMenuStructure();
         }

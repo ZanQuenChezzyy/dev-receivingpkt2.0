@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Executive\Pages\ExecutiveDashboard;
+use App\Filament\Livewire\MegaMenuTopbar;
 use App\Http\Middleware\EnsureNpkIsFilled;
 use App\Http\Middleware\FilamentPortalAuthenticate;
 use App\Http\Middleware\SetLocale;
@@ -55,6 +56,7 @@ class ExecutivePanelProvider extends PanelProvider
             ->darkModeBrandLogo(fn (): string|HtmlString => UnitBrandCatalog::filamentBrandLogo(UnitBrandCatalog::UNIT_PORTAL, dark: true))
             ->brandLogoHeight('2.25rem')
             ->topNavigation()
+            ->topbarLivewireComponent(MegaMenuTopbar::class)
             ->navigation(false)
             ->maxContentWidth(Width::Full)
             ->viteTheme('resources/css/filament/admin/theme.css')
