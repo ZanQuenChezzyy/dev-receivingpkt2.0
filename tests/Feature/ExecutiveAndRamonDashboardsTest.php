@@ -410,6 +410,10 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
         ->call('openPresentation', 'rec_vendor_vpr')
         ->assertSet('presentationMode', true)
         ->assertSee('exec-pres-overlay', false)
+        ->assertSee('wire:key="exec-pres-root"', false)
+        ->assertSee('wire:click="closePresentation"', false)
+        ->assertSee('pktExecPresentation', false)
+        ->assertSee('exec-pres-dock', false)
         ->assertSee('Keluar')
         ->assertSee('Slide ')
         ->assertDontSee('Selamat ');

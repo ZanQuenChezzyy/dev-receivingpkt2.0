@@ -1,19 +1,17 @@
 <x-filament-panels::page>
-    <div class="space-y-5">
-        @if ($presentationMode && $presentationWidget)
-            {{-- Mode Presentasi Layar Penuh Eksklusif (tanpa DOM dashboard latar belakang agar bebas tumpang tindih) --}}
-            @php($presMeta = $catalog[$presentationWidget['key']] ?? null)
-            @php($presUnit = $unitMeta[$presMeta['unit'] ?? 'department_bod'] ?? ['short' => 'PP&P', 'badge_class' => 'bg-slate-200 text-slate-700'])
-            <div
-                x-data="{
+    @once
+        <script>
+            window.pktExecPresentation = function (wire) {
+                return {
                     autoPlay: false,
                     progress: 0,
                     timer: null,
                     isFs: !!document.fullscreenElement,
                     isDark: document.documentElement.classList.contains('dark'),
+                    fsHandler: null,
                     toggleTheme() {
                         const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
-                        if (window.Alpine && Alpine.store && Alpine.store('theme') !== undefined) {
+                        if (window.Alpine && typeof Alpine.store === 'function' && Alpine.store('theme') !== undefined) {
                             Alpine.store('theme', next);
                         }
                         if (next === 'dark') {
@@ -27,12 +25,17 @@
                             localStorage.setItem('theme', 'light');
                             this.isDark = false;
                         }
+                        this.$nextTick(() => window.dispatchEvent(new Event('resize')));
                     },
                     toggleFullscreen() {
                         if (!document.fullscreenElement) {
-                            document.documentElement.requestFullscreen?.().then(() => { this.isFs = true; }).catch(() => {});
+                            document.documentElement.requestFullscreen?.()
+                                .then(() => { this.isFs = true; })
+                                .catch(() => {});
                         } else {
-                            document.exitFullscreen?.().then(() => { this.isFs = false; }).catch(() => {});
+                            document.exitFullscreen?.()
+                                .then(() => { this.isFs = false; })
+                                .catch(() => {});
                         }
                     },
                     toggleAutoPlay() {
@@ -47,33 +50,58 @@
                                 this.progress += 2;
                                 if (this.progress >= 100) {
                                     this.progress = 0;
-                                    $wire.nextPresentationSlide();
+                                    wire.nextPresentationSlide();
                                 }
                             }, 200);
                         }
                     },
-                    exit() {
+                    beforeExit() {
                         if (this.timer) {
                             clearInterval(this.timer);
                             this.timer = null;
                         }
+                        this.autoPlay = false;
                         if (document.fullscreenElement) {
                             document.exitFullscreen?.().catch(() => {});
                         }
-                        $wire.closePresentation();
+                        document.body.classList.remove('overflow-hidden');
+                    },
+                    exit() {
+                        this.beforeExit();
+                        wire.closePresentation();
                     },
                     init() {
                         document.body.classList.add('overflow-hidden');
+                        this.fsHandler = () => {
+                            this.isFs = !!document.fullscreenElement;
+                        };
+                        document.addEventListener('fullscreenchange', this.fsHandler);
                         this.$nextTick(() => window.dispatchEvent(new Event('resize')));
                     },
                     destroy() {
                         document.body.classList.remove('overflow-hidden');
+                        if (this.fsHandler) {
+                            document.removeEventListener('fullscreenchange', this.fsHandler);
+                            this.fsHandler = null;
+                        }
                         if (this.timer) {
                             clearInterval(this.timer);
                             this.timer = null;
                         }
                     },
-                }"
+                };
+            };
+        </script>
+    @endonce
+
+    <div class="space-y-5">
+        @if ($presentationMode && $presentationWidget)
+            {{-- Mode Presentasi Layar Penuh Eksklusif (tanpa DOM dashboard latar belakang agar bebas tumpang tindih) --}}
+            @php($presMeta = $catalog[$presentationWidget['key']] ?? null)
+            @php($presUnit = $unitMeta[$presMeta['unit'] ?? 'department_bod'] ?? ['short' => 'PP&P', 'badge_class' => 'bg-slate-200 text-slate-700'])
+            <div
+                wire:key="exec-pres-root"
+                x-data="window.pktExecPresentation($wire)"
                 @keydown.window.escape="exit()"
                 @keydown.window.arrow-right="$wire.nextPresentationSlide(); progress = 0"
                 @keydown.window.arrow-left="$wire.prevPresentationSlide(); progress = 0"
@@ -140,7 +168,8 @@
 
                         <button
                             type="button"
-                            @click="exit()"
+                            @click="beforeExit()"
+                            wire:click="closePresentation"
                             class="exec-pres-exit-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer"
                         >
                             <x-heroicon-o-x-mark class="w-4 h-4" />
@@ -188,7 +217,7 @@
                 </main>
 
                 {{-- Dock Navigasi Bawah --}}
-                <footer class="exec-pres-dock px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+                <div class="exec-pres-dock px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
                     <div class="flex items-center gap-2 shrink-0">
                         <button
                             type="button"
@@ -227,9 +256,10 @@
                     <span class="hidden lg:inline-block text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
                         &larr; / &rarr; Navigasi &bull; P Putar otomatis &bull; Esc Keluar
                     </span>
-                </footer>
+                </div>
             </div>
         @else
+            <div wire:key="exec-normal-root" class="space-y-5">
             {{-- 1. Uniform 8+4 Bento Header (Selaras dengan Receiving, Perencanaan SP, Non-SP & Pergudangan) --}}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                 <div class="lg:col-span-8">
@@ -753,6 +783,7 @@
                     </div>
                 </div>
             @endif
+            </div>
         @endif
     </div>
 </x-filament-panels::page>
