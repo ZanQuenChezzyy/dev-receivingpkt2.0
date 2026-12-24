@@ -225,7 +225,7 @@
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-emerald-500 block">Asset Bebas</span><strong class="font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{{ number_format($d['asset_unused'], 0, ',', '.') }}</strong></div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-[#0054A6] dark:text-[#93C5FD] block">Tim Rotor</span><strong class="font-extrabold tabular-nums">{{ number_format($d['rotor_total'], 0, ',', '.') }}</strong></div>
                     </div>
-                    <x-ramon.chart :id="'c-sp-pic-'.$snapshotId.'-'.$keySuffix" type="bar" :data="$d['chart_data']" :options="$d['chart_options']" :height="$chartH(225, 380)" />
+                    <x-ramon.chart :id="'c-sp-pic-'.$snapshotId.'-'.$keySuffix" type="bar" :data="$d['chart_data']" :options="$d['chart_options']" :height="$chartH(225, 380)" unit="item" />
                     @break
 
                 @case('sp_shp_kataloging')

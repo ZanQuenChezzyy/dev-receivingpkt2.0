@@ -23,11 +23,13 @@
                 easing: 'easeOutQuart',
             }, opts.animation || {});
 
-            // Interaksi hover penuh per indeks (bar/line) atau per irisan (doughnut/pie)
-            opts.interaction = Object.assign({
-                mode: isCircular ? 'nearest' : 'index',
-                intersect: isCircular,
-            }, opts.interaction || {});
+            // Interaksi hover penuh mengikuti sumbu kategori (y untuk horizontal bar, x untuk vertikal)
+            opts.interaction = Object.assign(
+                isCircular
+                    ? { mode: 'nearest', intersect: true }
+                    : { mode: 'index', axis: isHorizontal ? 'y' : 'x', intersect: false },
+                opts.interaction || {},
+            );
 
             // Kursor pointer saat mengarah ke data
             opts.onHover = function (event, elements) {
@@ -104,6 +106,9 @@
 
             opts.plugins.tooltip = Object.assign({
                 enabled: true,
+                mode: opts.interaction.mode,
+                intersect: opts.interaction.intersect,
+                axis: isCircular ? undefined : opts.interaction.axis,
                 padding: 12,
                 cornerRadius: 12,
                 displayColors: true,

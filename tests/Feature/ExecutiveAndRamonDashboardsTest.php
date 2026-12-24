@@ -432,4 +432,10 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
     $component->call('closePresentation')
         ->assertSet('presentationMode', false)
         ->assertSee('Selamat ');
+
+    $analytics = app(RamonDepartmentAnalyticsService::class)->buildAllData();
+    expect($analytics['sp_rol_pic']['chart_options']['indexAxis'] ?? null)->toBe('y')
+        ->and($analytics['sp_rol_pic']['chart_options']['interaction']['axis'] ?? null)->toBe('y')
+        ->and($analytics['sp_balansitas']['chart_options']['indexAxis'] ?? null)->toBe('x')
+        ->and($analytics['sp_balansitas']['chart_options']['interaction']['axis'] ?? null)->toBe('x');
 });

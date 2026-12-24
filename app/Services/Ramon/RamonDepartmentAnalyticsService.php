@@ -1196,6 +1196,11 @@ class RamonDepartmentAnalyticsService
             'responsive' => true,
             'maintainAspectRatio' => false,
             'indexAxis' => $horizontal ? 'y' : 'x',
+            'interaction' => [
+                'mode' => 'index',
+                'axis' => $horizontal ? 'y' : 'x',
+                'intersect' => false,
+            ],
             'plugins' => [
                 'legend' => [
                     'position' => 'bottom',
@@ -1203,8 +1208,15 @@ class RamonDepartmentAnalyticsService
                 ],
             ],
             'scales' => [
-                'x' => ['grid' => ['display' => $horizontal]],
-                'y' => ['beginAtZero' => true, 'title' => ['display' => ! $horizontal, 'text' => $unitLabel]],
+                'x' => [
+                    'beginAtZero' => $horizontal,
+                    'grid' => ['display' => $horizontal],
+                    'title' => ['display' => $horizontal, 'text' => $unitLabel],
+                ],
+                'y' => [
+                    'beginAtZero' => ! $horizontal,
+                    'title' => ['display' => ! $horizontal, 'text' => $unitLabel],
+                ],
             ],
         ];
     }
