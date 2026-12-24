@@ -10,6 +10,7 @@
 @source '../../../../resources/views/auth/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../resources/views/components/filament/**/*';
+@source '../../../../resources/views/components/ramon/**/*';
 @source '../../../../resources/views/livewire/**/*';
 @source '../../../../resources/views/vendor/**/*';
 @source '../../../../vendor/devonab/filament-easy-footer/resources/views/**/*';
@@ -10148,6 +10149,385 @@ html.pkt-page-hidden .pkt-user-pill *::after {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* =========================================================
+   Executive Dashboard (Layout Edit, Presentation Mode,
+   Customizer Modal & Ramon Analytics Cards)
+   ========================================================= */
+
+/* Demote Filament chrome whenever Presentation Mode, Customizer, or Spotlight is active */
+body:has(.exec-pres-overlay) .fi-topbar-ctn,
+body:has(.exec-pres-overlay) .fi-topbar,
+body:has(.exec-pres-overlay) .fi-header,
+body:has(.exec-pres-overlay) .fi-footer,
+body:has(.exec-pres-overlay) footer,
+body:has(.exec-customizer-backdrop) .fi-topbar-ctn,
+body:has(.exec-customizer-backdrop) .fi-topbar,
+body:has(.pkt-spotlight-backdrop) .fi-topbar-ctn,
+body:has(.pkt-spotlight-backdrop) .fi-topbar {
+    display: none !important;
+}
+
+body:has(.exec-pres-overlay) .fi-layout,
+body:has(.exec-pres-overlay) .fi-main-ctn,
+body:has(.exec-pres-overlay) .fi-main,
+body:has(.exec-pres-overlay) .fi-page {
+    transform: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    z-index: auto !important;
+}
+
+/* Hover enlargement & elevation on all Ramon / Executive widget cards */
+.pkt-ramon-card {
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.28s ease;
+    will-change: transform;
+}
+
+.pkt-ramon-card:hover {
+    transform: translateY(-4px) scale(1.01);
+    box-shadow: 0 22px 44px -18px rgba(0, 84, 166, 0.22),
+                0 0 0 1px rgba(0, 84, 166, 0.22) !important;
+    border-color: rgba(0, 84, 166, 0.35) !important;
+    z-index: 10;
+}
+
+.dark .pkt-ramon-card:hover {
+    box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.68),
+                0 0 0 1px rgba(244, 121, 32, 0.38) !important;
+    border-color: rgba(244, 121, 32, 0.48) !important;
+}
+
+/* Layout Edit Mode (SortableJS Drag & Drop) */
+.exec-edit-banner {
+    background: rgba(244, 121, 32, 0.08) !important;
+    border: 1px solid rgba(244, 121, 32, 0.35) !important;
+    color: #1e293b;
+}
+
+.dark .exec-edit-banner {
+    background: rgba(244, 121, 32, 0.13) !important;
+    border-color: rgba(244, 121, 32, 0.45) !important;
+    color: #f1f5f9;
+}
+
+.exec-edit-card-wrap {
+    background: rgba(244, 121, 32, 0.03);
+    border: 1px dashed rgba(244, 121, 32, 0.48);
+}
+
+.dark .exec-edit-card-wrap {
+    background: rgba(255, 255, 255, 0.025);
+    border-color: rgba(244, 121, 32, 0.55);
+}
+
+.exec-edit-bar {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(15, 23, 42, 0.09);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .exec-edit-bar {
+    background: rgba(21, 27, 36, 0.95);
+    border-color: rgba(255, 255, 255, 0.13);
+}
+
+.exec-edit-action-btn {
+    background: rgba(241, 245, 249, 0.95);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    color: #1e293b;
+}
+
+.exec-edit-action-btn:hover {
+    border-color: #0054a6;
+    color: #0054a6;
+    background: rgba(0, 84, 166, 0.08);
+}
+
+.dark .exec-edit-action-btn {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #f1f5f9;
+}
+
+.dark .exec-edit-action-btn:hover {
+    border-color: #f47920;
+    color: #fdba74;
+    background: rgba(244, 121, 32, 0.18);
+}
+
+.exec-drag-pill:hover {
+    border-color: #f47920;
+    color: #f47920;
+    background: rgba(244, 121, 32, 0.12);
+}
+
+.dark .exec-drag-pill:hover {
+    border-color: #f47920;
+    color: #fdba74;
+    background: rgba(244, 121, 32, 0.22);
+}
+
+.exec-edit-hide-btn:hover {
+    border-color: #ef4444;
+    color: #ef4444;
+    background: rgba(239, 68, 68, 0.1);
+}
+
+.dark .exec-edit-hide-btn:hover {
+    border-color: #fb7185;
+    color: #fda4af;
+    background: rgba(244, 63, 94, 0.18);
+}
+
+.exec-drag-handle,
+.exec-modal-drag-handle {
+    touch-action: none;
+    user-select: none;
+}
+
+.exec-sortable-ghost {
+    opacity: 0.35;
+    transform: scale(0.985);
+    border-radius: 26px;
+}
+
+.exec-sortable-chosen {
+    box-shadow: 0 20px 45px -15px rgba(0, 84, 166, 0.28);
+    z-index: 30;
+}
+
+.exec-sortable-drag {
+    opacity: 0.96;
+    cursor: grabbing !important;
+}
+
+/* Presentation Mode Full-Screen Stage (Apple HIG Base vs Elevated Surfaces) */
+.exec-pres-overlay {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 99995 !important;
+    isolation: isolate;
+    background: #eef2f7 !important;
+    color: #0f172a !important;
+}
+
+.dark .exec-pres-overlay {
+    background: #080d17 !important;
+    color: #f8fafc !important;
+}
+
+.exec-pres-ambient {
+    background:
+        radial-gradient(circle at 12% 10%, rgba(0, 84, 166, 0.09), transparent 42%),
+        radial-gradient(circle at 88% 88%, rgba(244, 121, 32, 0.09), transparent 44%);
+}
+
+.dark .exec-pres-ambient {
+    background:
+        radial-gradient(circle at 12% 10%, rgba(0, 84, 166, 0.24), transparent 46%),
+        radial-gradient(circle at 88% 88%, rgba(244, 121, 32, 0.16), transparent 46%);
+}
+
+.exec-pres-topbar {
+    background: rgba(255, 255, 255, 0.92);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.dark .exec-pres-topbar {
+    background: rgba(15, 23, 42, 0.92);
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+.exec-pres-dock {
+    background: rgba(255, 255, 255, 0.92);
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+.dark .exec-pres-dock {
+    background: rgba(15, 23, 42, 0.92);
+    border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+.exec-pres-btn {
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.14);
+    color: #1e293b;
+}
+
+.exec-pres-btn:hover {
+    border-color: #0054a6;
+    color: #0054a6;
+    background: rgba(0, 84, 166, 0.06);
+}
+
+.dark .exec-pres-btn {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #f1f5f9;
+}
+
+.dark .exec-pres-btn:hover {
+    border-color: #f47920;
+    color: #fdba74;
+    background: rgba(244, 121, 32, 0.16);
+}
+
+.exec-pres-btn-primary {
+    background: #0054a6;
+    border: 1px solid #0054a6;
+    color: #ffffff;
+}
+
+.exec-pres-btn-primary:hover {
+    background: #00478e;
+    border-color: #00478e;
+}
+
+.exec-pres-btn-playing {
+    background: #f47920;
+    border: 1px solid #f47920;
+    color: #ffffff;
+}
+
+.exec-pres-btn-playing:hover {
+    background: #dc6815;
+    border-color: #dc6815;
+}
+
+.exec-pres-exit-btn {
+    background: rgba(244, 63, 94, 0.1);
+    border: 1px solid rgba(244, 63, 94, 0.32);
+    color: #be123c;
+}
+
+.exec-pres-exit-btn:hover {
+    background: #e11d48;
+    border-color: #e11d48;
+    color: #ffffff;
+}
+
+.dark .exec-pres-exit-btn {
+    background: rgba(244, 63, 94, 0.18);
+    border-color: rgba(251, 113, 133, 0.4);
+    color: #fecdd3;
+}
+
+.dark .exec-pres-exit-btn:hover {
+    background: #e11d48;
+    border-color: #e11d48;
+    color: #ffffff;
+}
+
+.exec-pres-pill {
+    background: #e2e8f0;
+    color: #334155;
+    border: 1px solid transparent;
+}
+
+.exec-pres-pill:hover {
+    background: #cbd5e1;
+    color: #0f172a;
+}
+
+.dark .exec-pres-pill {
+    background: rgba(255, 255, 255, 0.09);
+    color: #cbd5e1;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark .exec-pres-pill:hover {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+}
+
+.exec-pres-pill-active {
+    background: #f47920;
+    color: #ffffff;
+    border: 1px solid #f47920;
+    box-shadow: 0 4px 12px -2px rgba(244, 121, 32, 0.45);
+}
+
+.exec-pres-stage-card .pkt-bento-card {
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 28px 60px -24px rgba(15, 23, 42, 0.18) !important;
+}
+
+.dark .exec-pres-stage-card .pkt-bento-card {
+    background: linear-gradient(155deg, rgba(20, 32, 54, 0.96) 0%, rgba(13, 22, 38, 0.96) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-top-color: rgba(255, 255, 255, 0.2) !important;
+    box-shadow: 0 32px 68px -22px rgba(0, 0, 0, 0.72) !important;
+}
+
+.exec-pres-side-nav {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    color: #334155;
+    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.2);
+}
+
+.exec-pres-side-nav:hover {
+    background: #0054a6;
+    border-color: #0054a6;
+    color: #ffffff;
+}
+
+.dark .exec-pres-side-nav {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+    color: #e2e8f0;
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.55);
+}
+
+.dark .exec-pres-side-nav:hover {
+    background: #f47920;
+    border-color: #f47920;
+    color: #ffffff;
+}
+
+.exec-customizer-backdrop {
+    z-index: 99990 !important;
+    background: rgba(15, 23, 42, 0.62);
+}
+
+/* Unit Dashboard Spotlight Modal */
+.pkt-spotlight-backdrop {
+    z-index: 99990 !important;
+    background: rgba(15, 23, 42, 0.68);
+}
+
+.pkt-spotlight-close {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    color: #334155;
+}
+
+.pkt-spotlight-close:hover {
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
+.dark .pkt-spotlight-close {
+    background: rgba(21, 27, 36, 0.96);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+}
+
+.dark .pkt-spotlight-close:hover {
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.5);
+}
+
 
 
 

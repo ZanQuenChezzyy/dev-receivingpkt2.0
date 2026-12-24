@@ -409,8 +409,10 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
         ->test(ExecutiveDashboard::class)
         ->call('openPresentation', 'rec_vendor_vpr')
         ->assertSet('presentationMode', true)
+        ->assertSee('exec-pres-overlay', false)
         ->assertSee('Keluar')
-        ->assertSee('Slide ');
+        ->assertSee('Slide ')
+        ->assertDontSee('Selamat ');
 
     $startIndex = (int) $component->get('presentationIndex');
 
@@ -424,5 +426,6 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
     expect((int) $component->get('presentationIndex'))->toBe(0);
 
     $component->call('closePresentation')
-        ->assertSet('presentationMode', false);
+        ->assertSet('presentationMode', false)
+        ->assertSee('Selamat ');
 });

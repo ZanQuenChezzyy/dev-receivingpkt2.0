@@ -554,49 +554,4 @@
             </template>
         @endif
     </div>
-
-    @once
-        <style>
-            .pkt-ramon-card {
-                transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                            box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-                            border-color 0.28s ease;
-                will-change: transform;
-            }
-            .pkt-ramon-card:hover {
-                transform: translateY(-4px) scale(1.01);
-                box-shadow: 0 22px 44px -18px rgba(0, 84, 166, 0.22),
-                            0 0 0 1px rgba(0, 84, 166, 0.22);
-                border-color: rgba(0, 84, 166, 0.35);
-                z-index: 10;
-            }
-            .dark .pkt-ramon-card:hover {
-                box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.65),
-                            0 0 0 1px rgba(244, 121, 32, 0.35);
-                border-color: rgba(244, 121, 32, 0.45);
-            }
-            .pkt-spotlight-backdrop {
-                z-index: 140;
-                background: rgba(15, 23, 42, 0.65);
-            }
-            .pkt-spotlight-close {
-                background: rgba(255, 255, 255, 0.94);
-                border: 1px solid rgba(15, 23, 42, 0.1);
-                color: #334155;
-            }
-            .pkt-spotlight-close:hover {
-                color: #ef4444;
-                border-color: rgba(239, 68, 68, 0.45);
-            }
-            .dark .pkt-spotlight-close {
-                background: rgba(28, 36, 48, 0.95);
-                border-color: rgba(255, 255, 255, 0.15);
-                color: #e2e8f0;
-            }
-            .dark .pkt-spotlight-close:hover {
-                color: #fda4af;
-                border-color: rgba(244, 63, 94, 0.5);
-            }
-        </style>
-    @endonce
 @endif
