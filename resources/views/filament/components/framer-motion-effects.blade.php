@@ -1,14 +1,427 @@
 <script>
-    window.pktEnhanceChartOptions = window.pktEnhanceChartOptions || function (baseOptions, type, unit) {
+    (function initPktLiquidGlassCharts() {
+        const parseColorToRgba = (color, alpha) => {
+            if (!color || typeof color !== 'string') {
+                return `rgba(0, 84, 166, ${alpha})`;
+            }
+            const trimmed = color.trim();
+            const rgbaMatch = trimmed.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+            if (rgbaMatch) {
+                return `rgba(${rgbaMatch[1]}, ${rgbaMatch[2]}, ${rgbaMatch[3]}, ${alpha})`;
+            }
+            const hexMatch = trimmed.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+            if (hexMatch) {
+                let hex = hexMatch[1];
+                if (hex.length === 3) {
+                    hex = hex.split('').map((c) => c + c).join('');
+                }
+                const num = parseInt(hex, 16);
+                const r = (num >> 16) & 255;
+                const g = (num >> 8) & 255;
+                const b = num & 255;
+                return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            }
+            return trimmed;
+        };
+
+        const formatIdNumber = (val, maxDecimals = 2) => {
+            const num = Number(val);
+            if (!Number.isFinite(num)) {
+                return String(val ?? '-');
+            }
+            return num.toLocaleString('id-ID', { maximumFractionDigits: maxDecimals });
+        };
+
+        const resolveDatasetUnit = (unit, label) => {
+            if (unit) {
+                return unit;
+            }
+            const lower = String(label || '').toLowerCase();
+            if (lower.includes('%') || lower.includes('persen')) return '%';
+            if (lower.includes('hari')) return 'hari';
+            if (lower.includes('miliar') || lower.includes('(rp m)')) return 'M';
+            if (lower.includes('juta')) return 'Jt';
+            if (lower.includes('ton')) return 'ton';
+            if (lower.includes('lembar') || lower.includes('lbr')) return 'lbr';
+            if (lower.includes('item') || lower.includes('sku')) return 'item';
+            return '';
+        };
+
+        const formatCompactValue = (val, unit) => {
+            const num = Number(val);
+            if (!Number.isFinite(num)) return '';
+            const abs = Math.abs(num);
+            if (abs >= 1_000_000_000) {
+                return formatIdNumber(num / 1_000_000_000, 1) + ' M';
+            }
+            if (abs >= 1_000_000) {
+                return formatIdNumber(num / 1_000_000, 1) + ' Jt';
+            }
+            if (unit === '%') {
+                return formatIdNumber(num, 1) + '%';
+            }
+            return formatIdNumber(num, abs >= 100 ? 0 : 1);
+        };
+
+        const isDarkMode = () => document.documentElement.classList.contains('dark');
+
+        // External Liquid Glass Tooltip Handler
+        window.pktGlassTooltipHandler = function (context) {
+            const { chart, tooltip } = context;
+            const canvas = chart && chart.canvas ? chart.canvas : null;
+            if (!canvas) {
+                return;
+            }
+            const host = canvas.closest('.pkt-chart-glass-stage') || canvas.parentElement;
+            if (!host) {
+                return;
+            }
+
+            let tooltipEl = host.querySelector('.pkt-chart-glass-tooltip');
+            if (!tooltipEl) {
+                tooltipEl = document.createElement('div');
+                tooltipEl.className = 'pkt-chart-glass-tooltip';
+                tooltipEl.setAttribute('aria-hidden', 'true');
+                host.appendChild(tooltipEl);
+            }
+
+            if (!tooltip || tooltip.opacity === 0 || !tooltip.dataPoints || tooltip.dataPoints.length === 0) {
+                tooltipEl.classList.remove('is-visible');
+                return;
+            }
+
+            const chartType = chart.config.type;
+            const isCircular = ['doughnut', 'pie', 'polarArea'].includes(chartType);
+            const isHorizontal = chart.options && chart.options.indexAxis === 'y';
+            const unitAttr = (canvas.closest('[data-chart-unit]')?.getAttribute('data-chart-unit') || '').trim();
+
+            const titleText = (tooltip.title && tooltip.title.length > 0)
+                ? tooltip.title.join(' • ')
+                : (tooltip.dataPoints[0]?.label || '');
+
+            let rowsHtml = '';
+            let targetVal = null;
+            let actualVal = null;
+            let sumVal = 0;
+
+            tooltip.dataPoints.forEach((dp) => {
+                const ds = dp.dataset || {};
+                const dsLabel = ds.label || dp.label || 'Nilai';
+                const rawVal = isCircular
+                    ? dp.parsed
+                    : (isHorizontal ? dp.parsed.x : dp.parsed.y);
+                const numericVal = Number(rawVal) || 0;
+                sumVal += numericVal;
+
+                const lowerLabel = String(dsLabel).toLowerCase();
+                if (lowerLabel.includes('target')) {
+                    targetVal = numericVal;
+                } else if (actualVal === null) {
+                    actualVal = numericVal;
+                }
+
+                const unitSuffix = resolveDatasetUnit(unitAttr, dsLabel);
+                const formattedSuffix = unitSuffix === '%' ? '%' : (unitSuffix ? ' ' + unitSuffix : '');
+
+                let valueStr = formatIdNumber(numericVal, 2) + formattedSuffix;
+                if (isCircular && Array.isArray(ds.data)) {
+                    const total = ds.data.reduce((acc, v) => acc + (Number(v) || 0), 0);
+                    const pct = total > 0 ? (numericVal / total) * 100 : 0;
+                    valueStr = `${formatIdNumber(numericVal, 0)}${formattedSuffix} (${formatIdNumber(pct, 1)}%)`;
+                }
+
+                const colorCandidate = Array.isArray(ds.backgroundColor)
+                    ? ds.backgroundColor[dp.dataIndex]
+                    : (dp.element?.options?.backgroundColor || ds.borderColor || ds.backgroundColor || '#0054A6');
+                const swatchColor = typeof colorCandidate === 'string'
+                    ? colorCandidate
+                    : (ds.borderColor && typeof ds.borderColor === 'string' ? ds.borderColor : '#0054A6');
+
+                rowsHtml += `
+                    <div class="pkt-chart-tt-row">
+                        <span class="pkt-chart-tt-label">
+                            <span class="pkt-chart-tt-swatch" style="background:${swatchColor}; box-shadow:0 0 8px ${parseColorToRgba(swatchColor, 0.7)};"></span>
+                            <span>${String(dsLabel).replace(/</g, '&lt;')}</span>
+                        </span>
+                        <span class="pkt-chart-tt-val">${valueStr}</span>
+                    </div>
+                `;
+            });
+
+            let footerHtml = '';
+            if (!isCircular && tooltip.dataPoints.length >= 2) {
+                const suffixUnit = unitAttr === '%' ? '%' : (unitAttr ? ' ' + unitAttr : '');
+                if (targetVal !== null && targetVal > 0 && actualVal !== null) {
+                    const ratio = (actualVal / targetVal) * 100;
+                    footerHtml = `<div class="pkt-chart-tt-footer"><span>Capaian vs Target</span><span>${formatIdNumber(ratio, 1)}%</span></div>`;
+                } else {
+                    footerHtml = `<div class="pkt-chart-tt-footer"><span>Total</span><span>${formatIdNumber(sumVal, 2)}${suffixUnit}</span></div>`;
+                }
+            }
+
+            tooltipEl.innerHTML = `
+                <div class="pkt-chart-tt-title">${String(titleText).replace(/</g, '&lt;')}</div>
+                <div class="pkt-chart-tt-body">${rowsHtml}</div>
+                ${footerHtml}
+            `;
+
+            tooltipEl.classList.add('is-visible');
+
+            const canvasRect = canvas.getBoundingClientRect();
+            const hostRect = host.getBoundingClientRect();
+            const tipWidth = tooltipEl.offsetWidth || 190;
+            const tipHeight = tooltipEl.offsetHeight || 72;
+
+            let left = (canvasRect.left - hostRect.left) + tooltip.caretX;
+            let top = (canvasRect.top - hostRect.top) + tooltip.caretY - tipHeight - 14;
+
+            // Keep horizontally inside the glass stage
+            const minLeft = 10;
+            const maxLeft = Math.max(minLeft, host.clientWidth - tipWidth - 10);
+            left = Math.min(maxLeft, Math.max(minLeft, left - tipWidth / 2));
+
+            // Flip below caret if near the top edge
+            if (top < 8) {
+                top = Math.min(
+                    Math.max(8, host.clientHeight - tipHeight - 8),
+                    (canvasRect.top - hostRect.top) + tooltip.caretY + 14,
+                );
+            }
+
+            tooltipEl.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+        };
+
+        // Custom Liquid Glass Chart.js Plugin
+        const pktLiquidGlassPlugin = {
+            id: 'pktLiquidGlass',
+            beforeDatasetsDraw(chart) {
+                const { ctx, chartArea, data, config, options } = chart;
+                if (!chartArea) {
+                    return;
+                }
+                const dark = isDarkMode();
+                const type = config.type;
+                const isHorizontal = options && options.indexAxis === 'y';
+                const isCircular = ['doughnut', 'pie', 'polarArea'].includes(type);
+
+                // 1. Apply luminous gradients to bars & solid lines (once per layout size / theme)
+                const gradKey = `${Math.round(chartArea.width)}x${Math.round(chartArea.height)}:${dark ? 'd' : 'l'}`;
+                if (chart.$pktGradKey !== gradKey) {
+                    chart.$pktGradKey = gradKey;
+                    (data.datasets || []).forEach((ds) => {
+                        const dsType = ds.type || type;
+                        if (dsType === 'bar') {
+                            if (!ds.$pktOrigBg) {
+                                ds.$pktOrigBg = Array.isArray(ds.backgroundColor)
+                                    ? ds.backgroundColor.slice()
+                                    : ds.backgroundColor;
+                            }
+                            const orig = ds.$pktOrigBg;
+                            const makeBarGrad = (col) => {
+                                if (typeof col !== 'string') return col;
+                                const g = isHorizontal
+                                    ? ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0)
+                                    : ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                                if (isHorizontal) {
+                                    g.addColorStop(0, parseColorToRgba(col, dark ? 0.58 : 0.65));
+                                    g.addColorStop(1, parseColorToRgba(col, dark ? 0.96 : 0.94));
+                                } else {
+                                    g.addColorStop(0, parseColorToRgba(col, dark ? 0.98 : 0.96));
+                                    g.addColorStop(0.68, parseColorToRgba(col, dark ? 0.80 : 0.78));
+                                    g.addColorStop(1, parseColorToRgba(col, dark ? 0.42 : 0.50));
+                                }
+                                return g;
+                            };
+                            ds.backgroundColor = Array.isArray(orig) ? orig.map(makeBarGrad) : makeBarGrad(orig);
+                            ds.borderColor = Array.isArray(orig)
+                                ? orig.map((c) => parseColorToRgba(c, dark ? 0.85 : 0.55))
+                                : parseColorToRgba(orig, dark ? 0.85 : 0.55);
+                            ds.borderWidth = 1.5;
+                            ds.hoverBorderWidth = 2.5;
+                            ds.hoverBorderColor = dark ? 'rgba(255, 255, 255, 0.92)' : 'rgba(15, 23, 42, 0.65)';
+                        } else if (dsType === 'line' && !(Array.isArray(ds.borderDash) && ds.borderDash.length > 0)) {
+                            const lineColor = typeof ds.borderColor === 'string' ? ds.borderColor : '#0054A6';
+                            if (ds.fill !== false || (data.datasets || []).length <= 3) {
+                                const areaGrad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                                areaGrad.addColorStop(0, parseColorToRgba(lineColor, dark ? 0.28 : 0.22));
+                                areaGrad.addColorStop(1, parseColorToRgba(lineColor, 0.01));
+                                ds.backgroundColor = areaGrad;
+                                ds.fill = true;
+                            }
+                        }
+                    });
+                }
+
+                // 2. Draw subtle Liquid Glass hover spotlight band & dashed guide line
+                if (!isCircular && chart.tooltip && chart.tooltip.opacity > 0 && chart.tooltip.dataPoints && chart.tooltip.dataPoints.length > 0) {
+                    const first = chart.tooltip.dataPoints[0];
+                    const scale = isHorizontal ? chart.scales.y : chart.scales.x;
+                    if (scale && first.dataIndex !== undefined) {
+                        const center = scale.getPixelForValue(first.dataIndex);
+                        const bandSize = Math.max(
+                            18,
+                            isHorizontal
+                                ? chartArea.height / Math.max(1, (data.labels || []).length)
+                                : chartArea.width / Math.max(1, (data.labels || []).length),
+                        ) * 0.86;
+
+                        ctx.save();
+                        const bandGrad = isHorizontal
+                            ? ctx.createLinearGradient(chartArea.left, 0, chartArea.right, 0)
+                            : ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                        if (dark) {
+                            bandGrad.addColorStop(0, 'rgba(255, 255, 255, 0.03)');
+                            bandGrad.addColorStop(0.5, 'rgba(244, 121, 32, 0.09)');
+                            bandGrad.addColorStop(1, 'rgba(255, 255, 255, 0.03)');
+                        } else {
+                            bandGrad.addColorStop(0, 'rgba(0, 84, 166, 0.02)');
+                            bandGrad.addColorStop(0.5, 'rgba(0, 84, 166, 0.075)');
+                            bandGrad.addColorStop(1, 'rgba(0, 84, 166, 0.02)');
+                        }
+                        ctx.fillStyle = bandGrad;
+
+                        if (isHorizontal) {
+                            ctx.beginPath();
+                            const y = Math.max(chartArea.top, center - bandSize / 2);
+                            const h = Math.min(chartArea.bottom - y, bandSize);
+                            ctx.roundRect ? ctx.roundRect(chartArea.left, y, chartArea.width, h, 8) : ctx.rect(chartArea.left, y, chartArea.width, h);
+                            ctx.fill();
+                        } else {
+                            ctx.beginPath();
+                            const x = Math.max(chartArea.left, center - bandSize / 2);
+                            const w = Math.min(chartArea.right - x, bandSize);
+                            ctx.roundRect ? ctx.roundRect(x, chartArea.top, w, chartArea.height, 10) : ctx.rect(x, chartArea.top, w, chartArea.height);
+                            ctx.fill();
+                        }
+
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeStyle = dark ? 'rgba(244, 121, 32, 0.35)' : 'rgba(0, 84, 166, 0.28)';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        if (isHorizontal) {
+                            ctx.moveTo(chartArea.left, center);
+                            ctx.lineTo(chartArea.right, center);
+                        } else {
+                            ctx.moveTo(center, chartArea.top);
+                            ctx.lineTo(center, chartArea.bottom);
+                        }
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+            },
+            afterDatasetsDraw(chart) {
+                const { ctx, chartArea, data, config, options } = chart;
+                if (!chartArea) {
+                    return;
+                }
+                const dark = isDarkMode();
+                const type = config.type;
+                const isHorizontal = options && options.indexAxis === 'y';
+                const unitAttr = (chart.canvas?.closest('[data-chart-unit]')?.getAttribute('data-chart-unit') || '').trim();
+
+                // 1. Dynamic center readout for Doughnut charts
+                if (type === 'doughnut') {
+                    const ds = (data.datasets || [])[0];
+                    if (!ds || !Array.isArray(ds.data) || ds.data.length === 0) {
+                        return;
+                    }
+                    const total = ds.data.reduce((acc, v) => acc + (Number(v) || 0), 0);
+                    const centerX = (chartArea.left + chartArea.right) / 2;
+                    const centerY = (chartArea.top + chartArea.bottom) / 2;
+
+                    let mainText = formatIdNumber(total, 0);
+                    let subText = 'Total ' + (unitAttr || 'Data');
+                    if (chart.tooltip && chart.tooltip.opacity > 0 && chart.tooltip.dataPoints && chart.tooltip.dataPoints.length > 0) {
+                        const dp = chart.tooltip.dataPoints[0];
+                        const val = Number(dp.parsed) || 0;
+                        const pct = total > 0 ? (val / total) * 100 : 0;
+                        mainText = formatIdNumber(pct, 1) + '%';
+                        subText = String(dp.label || '').slice(0, 18);
+                    }
+
+                    ctx.save();
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = dark ? '#F8FAFC' : '#0F172A';
+                    ctx.font = '800 22px "Plus Jakarta Sans", system-ui, sans-serif';
+                    ctx.fillText(mainText, centerX, centerY - 8);
+                    ctx.fillStyle = dark ? '#94A3B8' : '#475569';
+                    ctx.font = '600 11px "Plus Jakarta Sans", system-ui, sans-serif';
+                    ctx.fillText(subText, centerX, centerY + 14);
+                    ctx.restore();
+                    return;
+                }
+
+                // 2. Crisp direct value labels for compact bar charts & horizontal PIC charts
+                if (type === 'bar') {
+                    const barDatasets = (data.datasets || []).filter((d) => (d.type || 'bar') === 'bar');
+                    const labelCount = (data.labels || []).length;
+                    const shouldDrawVertical = !isHorizontal && barDatasets.length === 1 && labelCount > 0 && labelCount <= 8;
+                    const shouldDrawHorizontal = isHorizontal && barDatasets.length >= 1 && barDatasets.length <= 2 && labelCount > 0 && labelCount <= 10;
+
+                    if (!shouldDrawVertical && !shouldDrawHorizontal) {
+                        return;
+                    }
+
+                    ctx.save();
+                    ctx.font = '700 10.5px "Plus Jakarta Sans", system-ui, sans-serif';
+                    ctx.fillStyle = dark ? '#E2E8F0' : '#1E293B';
+
+                    (data.datasets || []).forEach((ds, dsIdx) => {
+                        if ((ds.type || 'bar') !== 'bar') return;
+                        if (shouldDrawHorizontal && dsIdx > 0) return;
+                        const meta = chart.getDatasetMeta(dsIdx);
+                        if (!meta || meta.hidden) return;
+                        const unit = resolveDatasetUnit(unitAttr, ds.label);
+
+                        meta.data.forEach((barEl, idx) => {
+                            const val = Number(ds.data[idx]);
+                            if (!Number.isFinite(val) || val === 0) return;
+                            const label = formatCompactValue(val, unit);
+                            if (isHorizontal) {
+                                ctx.textAlign = 'left';
+                                ctx.textBaseline = 'middle';
+                                const textX = Math.min(chartArea.right - 2, barEl.x + 6);
+                                if (textX + ctx.measureText(label).width <= chart.width - 4) {
+                                    ctx.fillText(label, textX, barEl.y);
+                                }
+                            } else {
+                                ctx.textAlign = 'center';
+                                ctx.textBaseline = 'bottom';
+                                const textY = Math.max(chartArea.top + 11, barEl.y - 6);
+                                ctx.fillText(label, barEl.x, textY);
+                            }
+                        });
+                    });
+                    ctx.restore();
+                }
+            },
+        };
+
+        window.filamentChartJsPlugins = window.filamentChartJsPlugins || [];
+        if (!window.filamentChartJsPlugins.some((p) => p && p.id === 'pktLiquidGlass')) {
+            window.filamentChartJsPlugins.push(pktLiquidGlassPlugin);
+        }
+    })();
+
+    window.pktEnhanceChartOptions = function (baseOptions, type, unit) {
         const opts = baseOptions ? JSON.parse(JSON.stringify(baseOptions)) : {};
         const isCircular = ['doughnut', 'pie', 'polarArea'].includes(type);
         const isHorizontal = opts.indexAxis === 'y';
 
         opts.responsive = true;
         opts.maintainAspectRatio = false;
+        opts.layout = Object.assign({
+            padding: isCircular
+                ? { top: 6, right: 8, bottom: 4, left: 8 }
+                : (isHorizontal
+                    ? { top: 4, right: 34, bottom: 2, left: 2 }
+                    : { top: 20, right: 8, bottom: 2, left: 4 }),
+        }, opts.layout || {});
 
         opts.animation = Object.assign({
-            duration: 550,
+            duration: 620,
             easing: 'easeOutQuart',
         }, opts.animation || {});
 
@@ -29,125 +442,117 @@
         opts.elements = opts.elements || {};
         if (type === 'bar') {
             opts.elements.bar = Object.assign({
-                borderRadius: 9,
+                borderRadius: 10,
                 borderSkipped: false,
-                hoverBorderWidth: 2,
-                hoverBorderColor: 'rgba(244, 121, 32, 0.9)',
+                hoverBorderWidth: 2.5,
             }, opts.elements.bar || {});
         } else if (type === 'line') {
             opts.elements.line = Object.assign({
-                tension: 0.35,
-                borderWidth: 2.5,
+                tension: 0.36,
+                borderWidth: 2.75,
+                borderCapStyle: 'round',
             }, opts.elements.line || {});
             opts.elements.point = Object.assign({
                 radius: 4,
                 hoverRadius: 9,
                 hoverBorderWidth: 3,
-                hitRadius: 14,
+                hitRadius: 16,
             }, opts.elements.point || {});
         } else if (isCircular) {
             opts.elements.arc = Object.assign({
-                hoverOffset: 14,
-                borderWidth: 2,
-                borderRadius: 5,
+                hoverOffset: 16,
+                borderWidth: 2.5,
+                borderRadius: 6,
             }, opts.elements.arc || {});
+            opts.cutout = opts.cutout || '64%';
         }
 
+        // Crisp theme-aware scales (subtle dashed lines, zero tick hairlines, legible bold labels)
+        if (!isCircular) {
+            opts.scales = opts.scales || {};
+            const gridColorFn = () => document.documentElement.classList.contains('dark')
+                ? 'rgba(148, 163, 184, 0.14)'
+                : 'rgba(15, 23, 42, 0.08)';
+            const tickColorFn = () => document.documentElement.classList.contains('dark')
+                ? '#CBD5E1'
+                : '#334155';
+            const titleColorFn = () => document.documentElement.classList.contains('dark')
+                ? '#94A3B8'
+                : '#475569';
+
+            ['x', 'y'].forEach((axis) => {
+                opts.scales[axis] = opts.scales[axis] || {};
+                const isValAxis = (isHorizontal && axis === 'x') || (!isHorizontal && axis === 'y');
+                opts.scales[axis].border = Object.assign({ display: false }, opts.scales[axis].border || {});
+                opts.scales[axis].grid = Object.assign(
+                    {
+                        display: isValAxis,
+                        color: gridColorFn,
+                        tickLength: 0,
+                        lineWidth: 1,
+                        drawTicks: false,
+                    },
+                    opts.scales[axis].grid || {},
+                );
+                opts.scales[axis].grid.color = gridColorFn;
+                opts.scales[axis].grid.tickLength = 0;
+
+                opts.scales[axis].ticks = Object.assign(
+                    {
+                        padding: 8,
+                        font: {
+                            family: '"Plus Jakarta Sans", system-ui, sans-serif',
+                            size: isValAxis ? 11 : 11.5,
+                            weight: isValAxis ? '600' : '700',
+                        },
+                    },
+                    opts.scales[axis].ticks || {},
+                );
+                opts.scales[axis].ticks.color = tickColorFn;
+
+                if (opts.scales[axis].title && opts.scales[axis].title.display) {
+                    opts.scales[axis].title.color = titleColorFn;
+                    opts.scales[axis].title.font = {
+                        family: '"Plus Jakarta Sans", system-ui, sans-serif',
+                        size: 11,
+                        weight: '700',
+                    };
+                }
+            });
+        }
+
+        // Clean legible legend
         opts.plugins = opts.plugins || {};
         opts.plugins.legend = Object.assign({
             position: 'bottom',
         }, opts.plugins.legend || {});
-        opts.plugins.legend.labels = Object.assign({
-            usePointStyle: true,
-            pointStyle: 'circle',
-            boxWidth: 10,
-            boxHeight: 10,
-            padding: 14,
-            font: { size: 11, weight: '600' },
-        }, opts.plugins.legend.labels || {});
+        opts.plugins.legend.labels = Object.assign(
+            {
+                usePointStyle: true,
+                pointStyle: 'circle',
+                boxWidth: 9,
+                boxHeight: 9,
+                padding: 16,
+                font: {
+                    family: '"Plus Jakarta Sans", system-ui, sans-serif',
+                    size: 11.5,
+                    weight: '700',
+                },
+            },
+            opts.plugins.legend.labels || {},
+        );
+        opts.plugins.legend.labels.color = () => document.documentElement.classList.contains('dark')
+            ? '#E2E8F0'
+            : '#1E293B';
 
-        const formatNum = (val) => {
-            const num = Number(val);
-            if (!Number.isFinite(num)) {
-                return String(val ?? '-');
-            }
-            return num.toLocaleString('id-ID', { maximumFractionDigits: 2 });
-        };
-
-        const resolveUnitSuffix = (ctx) => {
-            if (unit) {
-                return ' ' + unit;
-            }
-            const label = String((ctx && ctx.dataset && ctx.dataset.label) || '').toLowerCase();
-            if (label.includes('%') || label.includes('persen')) return '%';
-            if (label.includes('hari')) return ' hari';
-            if (label.includes('miliar') || label.includes('(rp m)')) return ' M';
-            if (label.includes('juta')) return ' Jt';
-            if (label.includes('ton')) return ' ton';
-            if (label.includes('item') || label.includes('sku')) return ' item';
-            return '';
-        };
-
-        opts.plugins.tooltip = Object.assign({
-            enabled: true,
+        // Use external CSS Liquid Glass tooltip
+        opts.plugins.tooltip = {
+            enabled: false,
+            external: window.pktGlassTooltipHandler,
             mode: opts.interaction.mode,
             intersect: opts.interaction.intersect,
             axis: isCircular ? undefined : opts.interaction.axis,
-            padding: 12,
-            cornerRadius: 12,
-            displayColors: true,
-            boxWidth: 10,
-            boxHeight: 10,
-            boxPadding: 6,
-            titleMarginBottom: 6,
-            bodySpacing: 5,
-            caretPadding: 8,
-            caretSize: 6,
-            backgroundColor: () => document.documentElement.classList.contains('dark')
-                ? 'rgba(15, 23, 42, 0.96)'
-                : 'rgba(255, 255, 255, 0.98)',
-            titleColor: () => document.documentElement.classList.contains('dark') ? '#F8FAFC' : '#0F172A',
-            bodyColor: () => document.documentElement.classList.contains('dark') ? '#CBD5E1' : '#334155',
-            footerColor: () => document.documentElement.classList.contains('dark') ? '#FDBA74' : '#0054A6',
-            borderColor: () => document.documentElement.classList.contains('dark')
-                ? 'rgba(244, 121, 32, 0.45)'
-                : 'rgba(0, 84, 166, 0.22)',
-            borderWidth: 1,
-            titleFont: { size: 12, weight: '700' },
-            bodyFont: { size: 11.5, weight: '500' },
-            footerFont: { size: 11, weight: '700' },
-            callbacks: {
-                label: function (ctx) {
-                    const dsLabel = ctx.dataset.label || '';
-                    const raw = isCircular
-                        ? ctx.parsed
-                        : (isHorizontal ? ctx.parsed.x : ctx.parsed.y);
-                    const suffix = resolveUnitSuffix(ctx);
-                    if (isCircular && ctx.dataset && Array.isArray(ctx.dataset.data)) {
-                        const total = ctx.dataset.data.reduce((acc, v) => acc + (Number(v) || 0), 0);
-                        const pct = total > 0 ? ((Number(raw) || 0) / total) * 100 : 0;
-                        return ` ${ctx.label}: ${formatNum(raw)}${suffix} (${pct.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%)`;
-                    }
-                    return dsLabel
-                        ? ` ${dsLabel}: ${formatNum(raw)}${suffix}`
-                        : ` ${formatNum(raw)}${suffix}`;
-                },
-                footer: function (items) {
-                    if (isCircular || !items || items.length < 2) {
-                        return '';
-                    }
-                    const sum = items.reduce((acc, it) => {
-                        const val = isHorizontal ? it.parsed.x : it.parsed.y;
-                        return acc + (Number(val) || 0);
-                    }, 0);
-                    const hasLineTarget = items.some((it) => String(it.dataset.label || '').toLowerCase().includes('target'));
-                    if (hasLineTarget) {
-                        return '';
-                    }
-                    return 'Total: ' + formatNum(sum) + (unit ? ' ' + unit : '');
-                },
-            },
-        }, opts.plugins.tooltip || {});
+        };
 
         return opts;
     };

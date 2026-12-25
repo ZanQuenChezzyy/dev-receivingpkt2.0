@@ -10528,6 +10528,193 @@ body:has(.exec-pres-overlay) .fi-page {
     border-color: rgba(244, 63, 94, 0.5);
 }
 
+/* =========================================================
+   Luminous Liquid Glass Chart Stage & External Tooltip
+   (Executive + All 4 Unit Dashboards, Light & Dark Mode)
+   ========================================================= */
+.pkt-chart-glass-stage {
+    position: relative;
+    background: linear-gradient(160deg, rgba(248, 251, 255, 0.86) 0%, rgba(238, 245, 253, 0.62) 100%);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        inset 0 -1px 0 rgba(0, 84, 166, 0.04);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.pkt-chart-glass-stage:hover {
+    border-color: rgba(0, 84, 166, 0.24);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.98),
+        0 8px 24px -14px rgba(0, 84, 166, 0.18);
+}
+
+.dark .pkt-chart-glass-stage {
+    background: linear-gradient(160deg, rgba(16, 30, 52, 0.72) 0%, rgba(9, 17, 31, 0.62) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-top-color: rgba(255, 255, 255, 0.16);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.10),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+
+.dark .pkt-chart-glass-stage:hover {
+    border-color: rgba(244, 121, 32, 0.36);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 10px 28px -14px rgba(0, 0, 0, 0.65);
+}
+
+/* External True CSS Liquid Glass Tooltip */
+.pkt-chart-glass-tooltip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 40;
+    min-width: 175px;
+    max-width: 280px;
+    padding: 0.65rem 0.8rem;
+    border-radius: 14px;
+    pointer-events: none;
+    opacity: 0;
+    will-change: transform, opacity;
+    transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 248, 255, 0.80) 100%);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid rgba(0, 84, 166, 0.20);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        0 18px 36px -12px rgba(15, 23, 42, 0.22);
+    color: #0f172a;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.pkt-chart-glass-tooltip.is-visible {
+    opacity: 1;
+}
+
+.dark .pkt-chart-glass-tooltip {
+    background: linear-gradient(145deg, rgba(16, 29, 50, 0.88) 0%, rgba(8, 16, 30, 0.84) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-top-color: rgba(244, 121, 32, 0.42);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 20px 42px -12px rgba(0, 0, 0, 0.72);
+    color: #f8fafc;
+}
+
+.pkt-chart-tt-title {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    padding-bottom: 0.38rem;
+    margin-bottom: 0.38rem;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    color: #0f172a;
+}
+
+.dark .pkt-chart-tt-title {
+    border-bottom-color: rgba(255, 255, 255, 0.12);
+    color: #f8fafc;
+}
+
+.pkt-chart-tt-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+}
+
+.pkt-chart-tt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    font-size: 0.7rem;
+}
+
+.pkt-chart-tt-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    color: #334155;
+    font-weight: 600;
+    min-width: 0;
+}
+
+.dark .pkt-chart-tt-label {
+    color: #cbd5e1;
+}
+
+.pkt-chart-tt-swatch {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.pkt-chart-tt-val {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+    white-space: nowrap;
+}
+
+.dark .pkt-chart-tt-val {
+    color: #ffffff;
+}
+
+.pkt-chart-tt-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.42rem;
+    padding-top: 0.38rem;
+    border-top: 1px dashed rgba(0, 84, 166, 0.22);
+    font-size: 0.68rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #0054a6;
+}
+
+.dark .pkt-chart-tt-footer {
+    border-top-color: rgba(244, 121, 32, 0.35);
+    color: #fdba74;
+}
+
+/* Sharper KPI sub-card glass framing inside chart cards */
+.pkt-ramon-card .pkt-glass-subcard {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.dark .pkt-ramon-card .pkt-glass-subcard {
+    background: rgba(255, 255, 255, 0.045);
+    border-color: rgba(255, 255, 255, 0.10);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .pkt-chart-glass-tooltip,
+    .pkt-chart-glass-stage {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+    .pkt-chart-glass-tooltip {
+        background: #ffffff !important;
+    }
+    .dark .pkt-chart-glass-tooltip {
+        background: #0f172a !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pkt-chart-glass-tooltip,
+    .pkt-chart-glass-stage {
+        transition: none !important;
+    }
+}
+
 
 
 

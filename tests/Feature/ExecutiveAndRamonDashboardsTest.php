@@ -448,7 +448,10 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
     $chartBlade = file_get_contents(resource_path('views/components/ramon/chart.blade.php'));
     expect($globalJs)->toContain('window.pktEnhanceChartOptions')
         ->toContain('window.pktExecPresentation')
+        ->toContain('pktLiquidGlass')
+        ->toContain('window.pktGlassTooltipHandler')
         ->and($chartBlade)->not->toContain('<script>')
+        ->toContain('pkt-chart-glass-stage')
         ->toContain("typeof window.pktEnhanceChartOptions === 'function'");
 
     $vp = User::factory()->create(['is_active' => true, 'npk' => '998009']);
@@ -457,6 +460,7 @@ it('harmonizes /executive UI with unit dashboards and supports presentation mode
     Livewire::actingAs($vp)
         ->test(ReceivingRamonAnalyticsWidget::class)
         ->assertSee('fi-wi-chart-canvas-ctn', false)
+        ->assertSee('pkt-chart-glass-stage', false)
         ->assertSee("typeof window.pktEnhanceChartOptions === 'function'", false)
         ->assertDontSee('<script>', false);
 });

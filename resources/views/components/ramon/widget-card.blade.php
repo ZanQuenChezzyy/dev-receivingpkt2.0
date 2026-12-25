@@ -125,7 +125,7 @@
                     <h3 class="{{ $presentation ? 'text-xl sm:text-2xl' : 'text-sm sm:text-base' }} font-extrabold text-[#10141A] dark:text-white mt-1.5 leading-snug tracking-tight">
                         {{ $meta['title'] }}
                     </h3>
-                    <p class="{{ $presentation ? 'text-xs sm:text-sm' : 'text-[11px]' }} text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p class="{{ $presentation ? 'text-xs sm:text-sm' : 'text-[11px]' }} text-slate-500 dark:text-slate-500 dark:text-slate-300 mt-0.5">
                         {{ $meta['description'] }}
                     </p>
                 </div>
@@ -153,15 +153,15 @@
                     @php($d = $ramonData['sp_balansitas'])
                     <div class="grid grid-cols-3 gap-2.5 text-xs">
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-2.5 sm:p-3">
-                            <span class="text-[10px] text-slate-400 font-semibold block">Capaian</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 font-semibold block">Capaian</span>
                             <strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums text-[#F47920]">Rp {{ number_format($d['actual'], 0, ',', '.') }} M</strong>
                         </div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-2.5 sm:p-3">
-                            <span class="text-[10px] text-slate-400 font-semibold block">Target / D1</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 font-semibold block">Target / D1</span>
                             <strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums text-[#0054A6] dark:text-[#93C5FD]">{{ number_format($d['target'], 0, ',', '.') }} / {{ number_format($d['d1_target'], 0, ',', '.') }} M</strong>
                         </div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-2.5 sm:p-3">
-                            <span class="text-[10px] text-slate-400 font-semibold block">Realisasi</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 font-semibold block">Realisasi</span>
                             <strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{{ number_format($d['realization_pct'], 0) }}%</strong>
                         </div>
                     </div>
@@ -182,10 +182,10 @@
                 @case('sp_investasi_curve')
                     @php($d = $ramonData['sp_investasi'])
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-400 block">Total Item</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums">{{ number_format($d['total_items'], 0, ',', '.') }}</strong> <span class="text-[10px] text-slate-400">({{ $d['carryover'] }} CO / {{ $d['baru'] }} Baru)</span></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-400 block">RKAP</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums text-[#0054A6] dark:text-[#93C5FD]">Rp {{ number_format($d['total_rkap_b'], 1, ',', '.') }} M</strong></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-400 block">Realisasi</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">Rp {{ number_format($d['total_real_b'], 1, ',', '.') }} M ({{ $d['real_pct'] }}%)</strong></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-400 block">Prognosa</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums text-[#F47920]">Rp {{ number_format($d['total_prog_b'], 1, ',', '.') }} M ({{ $d['prog_pct'] }}%)</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Total Item</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums">{{ number_format($d['total_items'], 0, ',', '.') }}</strong> <span class="text-[10px] text-slate-500 dark:text-slate-300">({{ $d['carryover'] }} CO / {{ $d['baru'] }} Baru)</span></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">RKAP</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums text-[#0054A6] dark:text-[#93C5FD]">Rp {{ number_format($d['total_rkap_b'], 1, ',', '.') }} M</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Realisasi</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">Rp {{ number_format($d['total_real_b'], 1, ',', '.') }} M ({{ $d['real_pct'] }}%)</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Prognosa</span><strong class="{{ $presentation ? 'text-xl' : 'text-base' }} font-extrabold tabular-nums text-[#F47920]">Rp {{ number_format($d['total_prog_b'], 1, ',', '.') }} M ({{ $d['prog_pct'] }}%)</strong></div>
                     </div>
                     <x-ramon.chart :id="'c-sp-inv-'.$ramonData['year'].'-'.$keySuffix" type="bar" :data="$d['chart_data']" :options="$d['chart_options']" :height="$chartH(265, 410)" unit="M" />
                     @break
@@ -219,7 +219,7 @@
                 @case('sp_rol_pic')
                     @php($d = $ramonData['sp_rol_pic'])
                     <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 text-center text-xs">
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">Total ROL</span><strong class="font-extrabold tabular-nums">{{ number_format($d['total_rol'], 0, ',', '.') }}</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Total ROL</span><strong class="font-extrabold tabular-nums">{{ number_format($d['total_rol'], 0, ',', '.') }}</strong></div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-rose-500 block">Critical</span><strong class="font-extrabold tabular-nums text-rose-600 dark:text-rose-400">{{ number_format($d['critical'], 0, ',', '.') }}</strong></div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-amber-500 block">MMM Urgent</span><strong class="font-extrabold tabular-nums text-amber-600 dark:text-amber-400">{{ number_format($d['mmm_urgent'], 0, ',', '.') }}</strong></div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-emerald-500 block">Asset Bebas</span><strong class="font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">{{ number_format($d['asset_unused'], 0, ',', '.') }}</strong></div>
@@ -238,9 +238,9 @@
                             </div>
                             <div class="h-2.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-[#0054A6] transition-all duration-500" style="width: {{ min(100, $d['shp_pct']) }}%"></div></div>
                             <div class="grid grid-cols-3 gap-2 mt-2.5 text-center">
-                                <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2.5"><span class="text-[10px] text-slate-400 block">V1 → PD</span><strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ number_format($d['v1_to_pd_count'], 0, ',', '.') }}</strong><span class="block text-[9.5px] text-slate-400">Hemat {{ number_format($d['v1_to_pd_saving_b'], 1, ',', '.') }} M</span></div>
-                                <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2.5"><span class="text-[10px] text-slate-400 block">PD → V1</span><strong class="text-[#0054A6] dark:text-[#93C5FD] tabular-nums">{{ number_format($d['pd_to_v1_count'], 0, ',', '.') }}</strong><span class="block text-[9.5px] text-slate-400">{{ number_format($d['pd_to_v1_value_b'], 1, ',', '.') }} M</span></div>
-                                <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2.5"><span class="text-[10px] text-slate-400 block">Obsolete X</span><strong class="text-rose-600 dark:text-rose-400 tabular-nums">{{ number_format($d['obsolete_count'], 0, ',', '.') }}</strong><span class="block text-[9.5px] text-slate-400">{{ number_format($d['obsolete_value_b'], 1, ',', '.') }} M</span></div>
+                                <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2.5"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">V1 → PD</span><strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ number_format($d['v1_to_pd_count'], 0, ',', '.') }}</strong><span class="block text-[9.5px] text-slate-500 dark:text-slate-300">Hemat {{ number_format($d['v1_to_pd_saving_b'], 1, ',', '.') }} M</span></div>
+                                <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2.5"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">PD → V1</span><strong class="text-[#0054A6] dark:text-[#93C5FD] tabular-nums">{{ number_format($d['pd_to_v1_count'], 0, ',', '.') }}</strong><span class="block text-[9.5px] text-slate-500 dark:text-slate-300">{{ number_format($d['pd_to_v1_value_b'], 1, ',', '.') }} M</span></div>
+                                <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2.5"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Obsolete X</span><strong class="text-rose-600 dark:text-rose-400 tabular-nums">{{ number_format($d['obsolete_count'], 0, ',', '.') }}</strong><span class="block text-[9.5px] text-slate-500 dark:text-slate-300">{{ number_format($d['obsolete_value_b'], 1, ',', '.') }} M</span></div>
                             </div>
                         </div>
                         <div>
@@ -260,7 +260,7 @@
                     @if (! empty($d['vessels']))
                         <div class="overflow-x-auto pt-2 border-t border-slate-100 dark:border-white/[0.06]">
                             <table class="w-full text-[11px]">
-                                <thead class="text-slate-400 uppercase border-b border-slate-200 dark:border-white/10">
+                                <thead class="text-slate-500 dark:text-slate-300 uppercase border-b border-slate-200 dark:border-white/10">
                                     <tr>
                                         <th class="text-left py-1.5 pr-2">Material</th>
                                         <th class="text-right py-1.5 px-2">Qty (Ton)</th>
@@ -289,7 +289,7 @@
                     @php($d = $ramonData['nonsp_critical'])
                     <div class="overflow-x-auto flex-1">
                         <table class="w-full text-xs">
-                            <thead class="text-[10.5px] uppercase text-slate-400 border-b border-slate-200 dark:border-white/10">
+                            <thead class="text-[10.5px] uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-white/10">
                                 <tr>
                                     <th class="text-left py-2 pr-2">Material</th>
                                     <th class="text-right py-2 px-2">Safety</th>
@@ -318,7 +318,7 @@
                         </table>
                     </div>
                     @if (! empty($d['notes']))
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ $d['notes'] }}</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-500 dark:text-slate-300">{{ $d['notes'] }}</p>
                     @endif
                     @break
 
@@ -326,12 +326,12 @@
                     @php($d = $ramonData['nonsp_karung'])
                     <div class="grid grid-cols-2 gap-2.5 text-xs">
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3">
-                            <span class="text-[10px] text-slate-400 font-semibold block">Karung Urea (Rp {{ number_format($d['urea']['value_billion'], 1, ',', '.') }} M)</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 font-semibold block">Karung Urea (Rp {{ number_format($d['urea']['value_billion'], 1, ',', '.') }} M)</span>
                             <strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums">{{ number_format($d['urea']['total_stock'], 0, ',', '.') }} lbr</strong>
                             <span class="block text-[10px] text-slate-500">Kap. {{ number_format($d['urea']['capacity'], 0, ',', '.') }} lbr</span>
                         </div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3">
-                            <span class="text-[10px] text-slate-400 font-semibold block">Karung NPK (Rp {{ number_format($d['npk']['value_billion'], 1, ',', '.') }} M)</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 font-semibold block">Karung NPK (Rp {{ number_format($d['npk']['value_billion'], 1, ',', '.') }} M)</span>
                             <strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums text-[#F47920]">{{ number_format($d['npk']['total_stock'], 0, ',', '.') }} lbr</strong>
                             <span class="block text-[10px] text-slate-500">Kap. {{ number_format($d['npk']['capacity'], 0, ',', '.') }} lbr</span>
                         </div>
@@ -347,9 +347,9 @@
                 @case('rec_sla_receiving')
                     @php($d = $ramonData['rec_sla'])
                     <div class="grid grid-cols-3 gap-2 text-xs text-center">
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">Barang</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">{{ number_format($d['latest_barang'], 1, ',', '.') }}%</strong></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">Jasa</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#F47920] tabular-nums">{{ number_format($d['latest_jasa'], 1, ',', '.') }}%</strong></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">Target</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{{ number_format($d['target_pct'], 0) }}%</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Barang</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">{{ number_format($d['latest_barang'], 1, ',', '.') }}%</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Jasa</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#F47920] tabular-nums">{{ number_format($d['latest_jasa'], 1, ',', '.') }}%</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Target</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">{{ number_format($d['target_pct'], 0) }}%</strong></div>
                     </div>
                     <x-ramon.chart :id="'c-rec-sla-'.$snapshotId.'-'.$keySuffix" type="line" :data="$d['chart_data']" :options="$d['chart_options']" :height="$chartH(225, 390)" unit="%" />
                     @break
@@ -366,7 +366,7 @@
                                     <span class="font-extrabold tabular-nums">{{ $v['count'] }} ({{ $v['pct'] }}%)</span>
                                 </div>
                             @endforeach
-                            <div class="text-[10.5px] text-slate-500 dark:text-slate-400 pt-1">Total rekanan: <strong>{{ number_format($d['total'], 0, ',', '.') }}</strong> ({{ $d['as_of'] }})</div>
+                            <div class="text-[10.5px] text-slate-500 dark:text-slate-500 dark:text-slate-300 pt-1">Total rekanan: <strong>{{ number_format($d['total'], 0, ',', '.') }}</strong> ({{ $d['as_of'] }})</div>
                         </div>
                     </div>
                     @break
@@ -389,11 +389,11 @@
                     @php($d = $ramonData['rec_nonstock'])
                     <div class="grid grid-cols-2 gap-2.5 text-xs">
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3">
-                            <span class="text-[10px] text-slate-400 block">Penurunan Non-Stock</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 block">Penurunan Non-Stock</span>
                             <strong class="{{ $presentation ? 'text-2xl' : 'text-lg' }} font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">Rp {{ number_format($d['non_stock_b'], 1, ',', '.') }} M</strong>
                         </div>
                         <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3">
-                            <span class="text-[10px] text-slate-400 block">Penurunan ND</span>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-300 block">Penurunan ND</span>
                             <strong class="{{ $presentation ? 'text-2xl' : 'text-lg' }} font-extrabold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">Rp {{ number_format($d['nd_b'], 1, ',', '.') }} M</strong>
                         </div>
                     </div>
@@ -403,9 +403,9 @@
                 @case('wh_pelayanan_material')
                     @php($d = $ramonData['wh_pelayanan'])
                     <div class="grid grid-cols-3 gap-2 text-center text-xs">
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">Bulanan</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">{{ number_format($d['monthly_pct'], 2, ',', '.') }}%</strong></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">Target</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#F47920] tabular-nums">{{ number_format($d['target_pct'], 0) }}%</strong></div>
-                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-400 block">MIR Aktif</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums">{{ number_format($d['open_mir'], 0, ',', '.') }}</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Bulanan</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#0054A6] dark:text-[#93C5FD] tabular-nums">{{ number_format($d['monthly_pct'], 2, ',', '.') }}%</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">Target</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold text-[#F47920] tabular-nums">{{ number_format($d['target_pct'], 0) }}%</strong></div>
+                        <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2"><span class="text-[10px] text-slate-500 dark:text-slate-300 block">MIR Aktif</span><strong class="{{ $presentation ? 'text-lg' : 'text-sm' }} font-extrabold tabular-nums">{{ number_format($d['open_mir'], 0, ',', '.') }}</strong></div>
                     </div>
                     <x-ramon.chart :id="'c-wh-pm-'.$snapshotId.'-'.$keySuffix" type="bar" :data="$d['chart_data']" :options="$d['chart_options']" :height="$chartH(225, 385)" unit="%" />
                     @break
@@ -413,14 +413,14 @@
                 @case('wh_inventory_abc')
                     @php($d = $ramonData['wh_inventory'])
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span class="font-semibold text-slate-500 dark:text-slate-400">Live 6 SLoc: <strong class="text-[#10141A] dark:text-white">{{ number_format($d['grand_items'], 0, ',', '.') }} item</strong></span>
+                        <span class="font-semibold text-slate-500 dark:text-slate-500 dark:text-slate-300">Live 6 SLoc: <strong class="text-[#10141A] dark:text-white">{{ number_format($d['grand_items'], 0, ',', '.') }} item</strong></span>
                         <span class="font-extrabold text-[#F47920] tabular-nums {{ $presentation ? 'text-base' : '' }}">Rp {{ number_format($d['grand_value_b'], 1, ',', '.') }} M</span>
                     </div>
                     <x-ramon.chart :id="'c-wh-abc-'.$snapshotId.'-'.$keySuffix" type="bar" :data="$d['chart_data']" :options="$d['chart_options']" :height="$chartH(235, 380)" unit="M" />
                     @if (! empty($d['hist_columns']))
                         <div class="overflow-x-auto pt-2 border-t border-slate-100 dark:border-white/[0.06]">
                             <table class="w-full text-[11px]">
-                                <thead class="text-slate-400 uppercase border-b border-slate-200 dark:border-white/10">
+                                <thead class="text-slate-500 dark:text-slate-300 uppercase border-b border-slate-200 dark:border-white/10">
                                     <tr>
                                         <th class="text-left py-1 pr-2">Laju Pakai (Rp M)</th>
                                         @foreach ($d['hist_columns'] as $col)
@@ -450,7 +450,7 @@
                         <div class="grid grid-cols-4 gap-2 text-center text-[10.5px]">
                             @foreach ($d['reductions'] as $r)
                                 <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-xl p-2">
-                                    <span class="text-slate-400 block">{{ $r['year'] }}</span>
+                                    <span class="text-slate-500 dark:text-slate-300 block">{{ $r['year'] }}</span>
                                     <strong class="text-emerald-600 dark:text-emerald-400 tabular-nums">{{ number_format((float) $r['value_billion'], 1, ',', '.') }} M</strong>
                                 </div>
                             @endforeach
@@ -465,11 +465,11 @@
                             <div class="pkt-glass-subcard {{ $subHoverClass }} rounded-2xl p-3">
                                 <div class="flex items-center justify-between">
                                     <span class="font-mono text-[11px] font-bold text-[#0054A6] dark:text-[#93C5FD]">{{ $c['sloc'] }}</span>
-                                    <span class="text-[10px] text-slate-400">{{ $c['group_code'] }}</span>
+                                    <span class="text-[10px] text-slate-500 dark:text-slate-300">{{ $c['group_code'] }}</span>
                                 </div>
                                 <div class="font-bold text-[#10141A] dark:text-white truncate mt-1">{{ $c['name'] }}</div>
                                 <div class="flex justify-between mt-2 text-[11px] tabular-nums">
-                                    <span class="text-slate-500 dark:text-slate-400">{{ number_format($c['sku'], 0, ',', '.') }} SKU</span>
+                                    <span class="text-slate-500 dark:text-slate-500 dark:text-slate-300">{{ number_format($c['sku'], 0, ',', '.') }} SKU</span>
                                     <span class="font-bold text-[#F47920]">{{ number_format($c['value_b'], 1, ',', '.') }} M</span>
                                 </div>
                             </div>
@@ -489,7 +489,7 @@
                                         <span class="font-bold text-[#10141A] dark:text-white">Arahan #{{ $idx + 1 }}</span>
                                     </div>
                                     <p class="text-slate-700 dark:text-slate-200 leading-relaxed">{{ $bod['instruction'] ?? '' }}</p>
-                                    <p class="text-[11px] text-slate-500 dark:text-slate-400"><strong>Tindak Lanjut:</strong> {{ $bod['action_plan'] ?? '-' }}</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-500 dark:text-slate-300"><strong>Tindak Lanjut:</strong> {{ $bod['action_plan'] ?? '-' }}</p>
                                 </div>
                                 <span class="px-2.5 py-1 rounded-full text-[10.5px] font-bold shrink-0 {{ $isClosed ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300' }}">
                                     {{ $bod['status'] ?? 'In Progress' }}
